@@ -37,7 +37,7 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 |---|---|---|---|
 | **Architecture** `architecture` | Components + connections in one system snapshot | [type-architecture.md](type-architecture.md) ~1.4k · `example-architecture.html` | where it runs on hosts/pods → deployment; before/after → architecture-delta |
 | **Architecture delta** `architecture-delta` | Structural change between Before / After topologies, with a Changes ledger | [type-architecture-delta.md](type-architecture-delta.md) ~3.6k · `example-architecture-delta.html` | only attribute changes → table |
-| **IT current-state** `it-state` | Legacy IT landscape by phase or department; the before picture | [type-it-state.md](type-it-state.md) ~7.5k · `example-it-state.html` |  |
+| **IT current-state** `it-state` | Legacy IT landscape by phase or department; the before picture | [type-it-state.md](type-it-state.md) ~7.4k · `example-it-state.html` |  |
 | **Flowchart** `flowchart` | Decision logic with branches | [type-flowchart.md](type-flowchart.md) ~0.2k · `example-flowchart.html` | several teams/handoffs → swimlane; states of one thing → state |
 | **Sequence** `sequence` | Time-ordered messages between actors | [type-sequence.md](type-sequence.md) ~1.7k · `example-sequence.html` |  |
 | **State machine** `state` | States + transitions + guards | [type-state.md](type-state.md) ~0.4k · `example-state.html` |  |
@@ -46,20 +46,20 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | **Swimlane** `swimlane` | Cross-functional process with handoffs | [type-swimlane.md](type-swimlane.md) ~0.2k · `example-swimlane.html` |  |
 | **Quadrant** `quadrant` | Two-axis positioning / prioritization | [type-quadrant.md](type-quadrant.md) ~1.5k · `example-quadrant.html` |  |
 | **Radar / Spider** `radar` | Multiple entities scored across 3–5 quantitative criteria | [type-radar.md](type-radar.md) ~1.4k · `example-radar.html` |  |
-| **Polar chart** `polar` | One series across cyclic categories; angle = category, radius = magnitude | [type-polar.md](type-polar.md) ~2k · `example-polar.html` |  |
-| **Loop** `loop` | Reinforcing cycle; the last step feeds the first | [type-loop.md](type-loop.md) ~3.2k · `example-loop.html` |  |
+| **Polar chart** `polar` | One series across cyclic categories; angle = category, radius = magnitude | [type-polar.md](type-polar.md) ~1.9k · `example-polar.html` |  |
+| **Loop** `loop` | Reinforcing cycle; the last step feeds the first | [type-loop.md](type-loop.md) ~3.1k · `example-loop.html` |  |
 | **Nested** `nested` | Hierarchy through containment / scope | [type-nested.md](type-nested.md) ~0.3k · `example-nested.html` |  |
 | **Tree** `tree` | Parent → children relationships | [type-tree.md](type-tree.md) ~0.3k · `example-tree.html` | people/teams → org-chart; many-to-many deps → dependency |
 | **Org chart** `org-chart` | Human/agent/team ownership, reporting, routing, escalation | [type-org-chart.md](type-org-chart.md) ~0.7k · `example-org-chart.html` |  |
 | **Layer stack** `layers` | Stacked abstraction levels | [type-layers.md](type-layers.md) ~0.3k · `example-layers.html` |  |
-| **Exploded axonometric** `exploded` | Parts of one object pulled apart along one axis: teardown, assembly order | [type-exploded.md](type-exploded.md) ~2.8k · `example-exploded.html` |  |
-| **Axonometric plan** `axonometric-plan` | One floor or site seen from above at an angle | [type-axonometric-plan.md](type-axonometric-plan.md) ~1.8k · `example-axonometric-plan.html` |  |
+| **Exploded axonometric** `exploded` | Parts of one object pulled apart along one axis: teardown, assembly order | [type-exploded.md](type-exploded.md) ~2.7k · `example-exploded.html` |  |
+| **Axonometric plan** `axonometric-plan` | One floor or site seen from above at an angle | [type-axonometric-plan.md](type-axonometric-plan.md) ~1.7k · `example-axonometric-plan.html` |  |
 | **Venn** `venn` | Overlap between sets | [type-venn.md](type-venn.md) ~0.4k · `example-venn.html` |  |
 | **Pyramid / funnel** `pyramid` | Ranked hierarchy or conversion drop-off | [type-pyramid.md](type-pyramid.md) ~0.4k · `example-pyramid.html` |  |
 | **Bar chart** `bar` | Quantitative comparison across categories | [type-bar.md](type-bar.md) ~3.4k · `example-bar.html` |  |
 | **Waterfall** `waterfall` | A start total bridged to an end total by signed contributions | [type-waterfall.md](type-waterfall.md) ~2.2k · `example-waterfall.html` |  |
 | **Treemap** `treemap` | Part-of-whole where relative sizes are the story | [type-treemap.md](type-treemap.md) ~4.4k · `example-treemap.html` |  |
-| **Heatmap** `heatmap` | Cross-tabulated data; fill encodes value per cell | [type-heatmap.md](type-heatmap.md) ~1.9k · `example-heatmap.html` |  |
+| **Heatmap** `heatmap` | Cross-tabulated data; fill encodes value per cell | [type-heatmap.md](type-heatmap.md) ~1.8k · `example-heatmap.html` |  |
 | **Line chart** `line` | Trends over time; slopegraph, ridgeline, streamgraph, bump variants | [type-line.md](type-line.md) ~10.8k · `example-line.html` |  |
 | **Gantt** `gantt` | Tasks and phases on a timeline | [type-gantt.md](type-gantt.md) ~0.6k · `example-gantt.html` |  |
 | **Scatter plot** `scatter` | Correlation or distribution; bubble and beeswarm variants | [type-scatter.md](type-scatter.md) ~5.1k · `example-scatter.html` |  |
@@ -68,7 +68,7 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | **Medallion** `medallion` | Multi-tier data storage with quality levels and access policies | [type-medallion.md](type-medallion.md) ~5.5k · `example-medallion.html` |  |
 | **Data flow** `data-flow` | Role-scoped data flow: who does what at each pipeline step | [type-data-flow.md](type-data-flow.md) ~5.2k · `example-data-flow.html` |  |
 | **DP integration** `dp-integration` | Integration topology of a data platform — sources → core → consumers | [type-dp-integration.md](type-dp-integration.md) ~5.5k · `example-dp-integration.html` |  |
-| **DP security matrix** `dp-security-matrix` | Per-role / per-component access permissions matrix | [type-dp-security-matrix.md](type-dp-security-matrix.md) ~4.8k · `example-dp-security-matrix.html` |  |
+| **DP security matrix** `dp-security-matrix` | Per-role / per-component access permissions matrix | [type-dp-security-matrix.md](type-dp-security-matrix.md) ~4.7k · `example-dp-security-matrix.html` |  |
 | **Sankey** `sankey` | A quantity splitting and merging across stages; band width = amount | [type-sankey.md](type-sankey.md) ~2.2k · `example-sankey.html` |  |
 | **Fishbone** `fishbone` | Causes of one observed effect, grouped by category | [type-fishbone.md](type-fishbone.md) ~1.4k · `example-fishbone.html` |  |
 | **Wardley map** `wardley` | Value chain against evolution — build, buy, what is moving | [type-wardley.md](type-wardley.md) ~1.4k · `example-wardley.html` |  |

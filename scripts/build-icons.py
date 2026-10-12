@@ -44,12 +44,14 @@ def vendor_path(slot: str, source: str, source_id: str) -> pathlib.Path:
     safe = re.sub(r"[^\w\-]", "_", slot)
     return VENDOR_DIR / "url" / f"{safe}.svg"
 
-TABLER_URL = "https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/{name}.svg"
-TABLER_URL_FALLBACK = "https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/{name}.svg"
-SI_URL = "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/{slug}.svg"
-SI_CDN_URL = "https://cdn.jsdelivr.net/npm/simple-icons/icons/{slug}.svg"
-LOGZ_URL = "https://raw.githubusercontent.com/log-z/logos/main/website-logos/{name}.svg"
-DEVICON_URL = "https://raw.githubusercontent.com/devicons/devicon/master/icons/{name}/{name}-{variant}.svg"
+TABLER_URL = "https://raw.githubusercontent.com/tabler/tabler-icons/a4ce1404bc6d24d3c365afe7b258d6bf6f48d62d/icons/outline/{name}.svg"
+TABLER_URL_FALLBACK = "https://raw.githubusercontent.com/tabler/tabler-icons/a4ce1404bc6d24d3c365afe7b258d6bf6f48d62d/icons/{name}.svg"
+SI_URL = "https://raw.githubusercontent.com/simple-icons/simple-icons/dc7b10662a0a2cfdfc9305e2a2b06c023c30724a/icons/{slug}.svg"
+SI_CDN_URL = "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/{slug}.svg"
+LOGZ_URL = "https://raw.githubusercontent.com/log-z/logos/6881928961b8782c37e4915d81e8f1b8538c062e/website-logos/{name}.svg"
+DEVICON_URL = "https://raw.githubusercontent.com/devicons/devicon/6a37858047b0e8d9c9c0e68f4a071fc410652e89/icons/{name}/{name}-{variant}.svg"
+# Every upstream is pinned to an immutable commit or exact npm version. Bump
+# them deliberately and re-run the build, never by tracking a branch.
 # For "url" source: source_id is the full URL; blurb should note license
 
 

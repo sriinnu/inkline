@@ -25,22 +25,17 @@ Use it from an **editable clone** (this checkout). Managed marketplace installs 
 
 ## R0. Install
 
-**Managed (recommended):**
-
-```bash
-claude plugin marketplace add sriinnu/inkline
-claude plugin install inkline@inkline
-```
-
-**Editable (to change the default skin in-tree):** clone the repo and register the checkout as a local marketplace, so edits apply on the next session.
+The README's [Install](../README.md#install) table covers every host (Claude Code, Codex, Pi, OpenChamber/OpenCode, ribhu). For editing the default skin in-tree, clone once and point each host at the checkout:
 
 ```bash
 git clone https://github.com/sriinnu/inkline.git ~/code/inkline
-claude plugin marketplace add ~/code/inkline
-claude plugin install inkline@inkline
+claude plugin marketplace add ~/code/inkline          # Claude Code
+codex plugin marketplace add ~/code/inkline           # Codex
+pi install ~/code/inkline                             # Pi (loaded in place, not copied)
+python ~/code/inkline/scripts/install-skill.py opencode ribhu --link   # OpenChamber/OpenCode, ribhu
 ```
 
-If you only want a different look per client, keep the managed install and use `/inkline:profile` instead of editing `style-guide.md`.
+If you only want a different look per client, keep managed installs and use the profile command instead of editing `style-guide.md`.
 
 ---
 

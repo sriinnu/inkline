@@ -1,6 +1,6 @@
 # ADR 0008 — Native host manifests share one plugin root
 
-> **Superseded in Inkline:** Inkline ships Claude Code manifests only and versions by hand; this record is kept as history from diagram-design.
+> **In Inkline:** the decision stands for Claude Code, Codex and Pi (Factory Droid dropped); OpenCode/OpenChamber and ribhu read the same `skills/inkline/` folder via `scripts/install-skill.py`, and ribhu's slash commands live in `hosts/ribhu/extensions/`. Versions are bumped by hand across `.claude-plugin/` and `.codex-plugin/`.
 
 **Status:** accepted (v2.5.14)
 

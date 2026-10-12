@@ -1,0 +1,10 @@
+{
+  "slash": "/inkline-doctor",
+  "description": "Check the environment is ready for Inkline",
+  "prompt": "Use the `inkline` skill (call the skill tool, or read its SKILL.md). Then read `references/doctor.md` relative to the skill directory and follow it as the source of truth. Run the Inkline doctor checks: {args}",
+  "capabilities": [
+    "karma:fs-read",
+    "karma:fs-write",
+    "karma:bash"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "inkline",
+  "owner": {
+    "name": "sriinnu"
+  },
+  "metadata": {
+    "description": "Inkline: editorial diagrams in one house style"
+  },
+  "plugins": [
+    {
+      "name": "inkline",
+      "source": "./"
+    }
+  ]
+}

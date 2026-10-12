@@ -9,19 +9,39 @@
 
 <p align="center"><em>Diagrams drawn in one confident line.</em></p>
 
-Inkline is a Claude Code plugin that turns a plain-language description into an editorial diagram: a single
+<p align="center"><strong>New here?</strong> Start with <a href="docs/getting-started.md">Getting started</a>: install for your agent, first diagram, export, update.</p>
+
+Inkline is a diagram skill for Claude Code, Codex, Pi, OpenChamber/OpenCode and ribhu. It turns a plain-language description into an editorial diagram: a single
 self-contained HTML file with inline SVG, exportable to SVG or PNG, always in the same house style.
 
 ## Install
 
-```bash
-claude plugin marketplace add sriinnu/inkline
-claude plugin install inkline@inkline
-```
+Step-by-step per agent, with checks, updates and troubleshooting: **[docs/getting-started.md](docs/getting-started.md)**. Quick reference:
 
+One skill folder (`skills/inkline/`) serves every host; each host gets only the thin adapter it needs.
 The repo is private, so the installing machine needs GitHub access to `sriinnu/inkline` (for example `gh auth login`).
 
-From a local checkout instead: `claude plugin marketplace add <path-to-inkline>`.
+| Host | Install | Commands |
+|---|---|---|
+| **Claude Code** | `claude plugin marketplace add sriinnu/inkline` then `claude plugin install inkline@inkline` | `/inkline:export-diagram`, `/inkline:import-*`, `/inkline:profile`, `/inkline:doctor` |
+| **Codex** | `codex plugin marketplace add sriinnu/inkline` then `codex plugin add inkline@inkline` | skill only; ask in chat |
+| **Pi** | `pi install git:github.com/sriinnu/inkline` | `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/profile`, `/doctor` |
+| **OpenChamber / OpenCode** | `python scripts/install-skill.py opencode` | skill only; ask in chat |
+| **ribhu** | `/skills add sriinnu/inkline --skill inkline` inside ribhu, or `python scripts/install-skill.py ribhu` then `/skills allow inkline` | `/inkline-export`, `/inkline-import-*`, `/inkline-profile`, `/inkline-doctor` |
+| **Anything that reads `~/.agents/skills`** (Cursor, Cline, …) | `python scripts/install-skill.py agents` | skill only |
+
+`install-skill.py` copies by default; add `--link` to link a checkout so edits apply live, and `--uninstall` to remove.
+It only ever replaces a previous Inkline install. Install each host from one route: OpenCode, for example, also scans
+`~/.agents/skills`, so `opencode` plus `agents` would list the skill twice.
+
+### Where each adapter lives
+
+| Path | Used by |
+|---|---|
+| `.claude-plugin/` + `commands/` | Claude Code |
+| `.codex-plugin/` + `.agents/plugins/marketplace.json` | Codex |
+| `prompts/` (+ `skills/` by convention) | Pi |
+| `hosts/ribhu/extensions/*.json` | ribhu slash commands |
 
 ## Use
 
@@ -36,6 +56,7 @@ Just ask: *"draw an architecture diagram of the order service"*, *"sequence diag
 | `/inkline:import-excalidraw` | Redraw an `.excalidraw` board |
 | `/inkline:profile` | Save, load or switch brand profiles (per client or project) |
 | `/inkline:doctor` | Check that the environment is ready |
+| `/inkline:from-repo [path] [focus]` | Map a repository and draw an overview + detail diagram set |
 
 **44 types:** architecture, architecture delta, flowchart, sequence, state machine, ER, DB schema, UML class,
 timeline, Gantt, swimlane, kanban, user journey, story map, deployment, dependency graph, data flow, medallion,
@@ -56,11 +77,24 @@ beeswarm, heatmap, treemap, marimekko, Sankey, fishbone, Wardley map, and more.
 Type: **Fraunces** for titles, **IBM Plex Sans** for labels, **IBM Plex Mono** for technical detail.
 One accent per diagram, hairline rules, generous whitespace.
 
+## How Inkline picks a diagram
+
+Agents don't read all 44 type references. `skills/inkline/scripts/pick_type.py "<request>"` scores the request against a
+curated catalog (`references/catalog.json`: keywords per type, behavior patterns and domain variants, plus terms
+generated from each reference) and names the 2–3 files to load. When it isn't confident it says so, and the agent reads
+the one-page `references/catalog.md` instead. Routing is measured on an independent, frozen request set
+(`scripts/fixtures/`): **93% precision when confident**, the right type in the top 3 for 83%.
+
+**Industrial pack:** UNS / MQTT topic tree, Purdue / ISA-95 levels, ISA-18.2 alarm lifecycle
+([`pack-industrial.md`](skills/inkline/references/pack-industrial.md)).
+
 ## Make it yours
 
 - **Restyle:** every color and font lives in [`skills/inkline/references/style-guide.md`](skills/inkline/references/style-guide.md). Change it there, then run `python scripts/verify-contrast.py`.
 - **Per-client looks:** use `/inkline:profile` instead of editing the default.
-- **New diagram type:** add `skills/inkline/references/type-<name>.md` (layout rules) and `skills/inkline/assets/example-<name>.html` (a reference rendering), then list it in the type table in `skills/inkline/SKILL.md`. Copy an existing type as a starting point.
+- **Better routing:** add trigger phrases to `skills/inkline/references/catalog.json`, run `python scripts/build-catalog.py`, then `python scripts/test-pick-type.py`. Never tune on `pick-type-blind2.json`; it is the honest score.
+- **Draw in code:** `skills/inkline/scripts/inkline_draw.py` (see its docstring) enforces the connector rules and writes light, dark or auto-theme files.
+- **New diagram type:** add `skills/inkline/references/type-<name>.md` (layout rules) and `skills/inkline/assets/example-<name>.html` (a reference rendering), then add it to `skills/inkline/references/catalog.json` and run `python scripts/build-catalog.py`. Copy an existing type as a starting point.
 
 ## Develop
 
@@ -69,6 +103,8 @@ Python 3.10+. Checks live in `scripts/`:
 ```bash
 python scripts/verify-contrast.py
 python scripts/lint-skin.py --all --baseline
+python scripts/test-pick-type.py
+python scripts/build-catalog.py --check
 claude plugin validate .
 ```
 

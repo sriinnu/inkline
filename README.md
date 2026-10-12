@@ -9,7 +9,7 @@
 
 <p align="center"><em>Diagrams drawn in one confident line.</em></p>
 
-<p align="center"><strong>New here?</strong> Start with <a href="docs/getting-started.md">Getting started</a>: install for your agent, first diagram, export, update.</p>
+<p align="center"><strong>New here?</strong> Start with <a href="docs/getting-started.md">Getting started</a>: install for your agent, first diagram, export, update. The <a href="https://github.com/sriinnu/inkline/wiki">wiki</a> covers diagram types, export, brand profiles, troubleshooting and contributing.</p>
 
 Inkline is a diagram skill for Claude Code, Codex, Pi, OpenChamber/OpenCode and ribhu. It turns a plain-language description into an editorial diagram: a single
 self-contained HTML file with inline SVG, exportable to SVG or PNG, always in the same house style.
@@ -105,9 +105,14 @@ python scripts/verify-contrast.py
 python scripts/lint-skin.py --all --baseline
 python scripts/test-pick-type.py
 python scripts/build-catalog.py --check
+python scripts/verify-doctor.py
+python scripts/verify-motion.py --shipped
+python scripts/verify-semantic-motion.py   # also enforces the 40,000-byte SKILL.md cap
 claude plugin validate .
 python scripts/package-skill.py   # dist/inkline-skill.zip for Claude chat (Settings → Capabilities → Skills)
 ```
+
+Architecture decisions are recorded in [`docs/adr/`](docs/adr/). The full contributor guide is on the [wiki](https://github.com/sriinnu/inkline/wiki/Contributing).
 
 ## License
 

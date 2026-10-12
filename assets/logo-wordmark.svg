@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" role="img" aria-label="Inkline">
+  <title>Inkline</title>
+  <g transform="translate(32 32) scale(0.5)"><rect width="512" height="512" rx="112" fill="#1b2733"/><g transform="translate(-22 0)">
+<circle cx="190" cy="148" r="46" fill="#13a08b"/>
+<path d="M162 236 Q162 222 176 222 H204 Q218 222 218 236 V316 C218 338 232 350 256 352 L414 378 L256 398 C200 402 162 374 162 320 Z" fill="#f7f5f0"/></g></g>
+  <text x="340" y="205" font-family="'Fraunces', Georgia, serif" font-size="150" font-weight="400" fill="#1b2733" letter-spacing="-2">Inkline</text>
+</svg>

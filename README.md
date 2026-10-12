@@ -106,6 +106,7 @@ python scripts/lint-skin.py --all --baseline
 python scripts/test-pick-type.py
 python scripts/build-catalog.py --check
 claude plugin validate .
+python scripts/package-skill.py   # dist/inkline-skill.zip for Claude chat (Settings → Capabilities → Skills)
 ```
 
 ## License

@@ -18,8 +18,19 @@ spec.loader.exec_module(pick_type)
 CATALOG = json.loads((SKILL / "references" / "catalog.json").read_text(encoding="utf-8"))
 TOP1_MIN = 0.90
 FIXTURES = ROOT / "scripts" / "fixtures"
-# Independent sets written without seeing the catalog. blind2 is frozen: never tune keywords on it.
-HELD_OUT = {"pick-type-heldout.json": (0.90, 0.95), "pick-type-blind2.json": (0.90, 0.80)}  # (precision when confident, top-3)
+# Independent sets written without seeing the catalog. blind2 and blind3 are frozen:
+# never tune keywords on them. blind3 (66 requests: English, German, Spanish, French)
+# was written by an author who never saw the catalog or the router.
+# Floors per set: precision when confident, top-3, top-1, and the most low-confidence
+# answers allowed. Top-1 and the low-confidence rate are the numbers a user feels;
+# precision alone hides how often the router has to fall back to catalog.md.
+# The top-1 and low-confidence floors sit at the measured values so they catch
+# regressions; raise them only when a change earns it on a set it was not tuned on.
+HELD_OUT = {
+    "pick-type-heldout.json": (0.90, 0.95, 0.95, 0.15),
+    "pick-type-blind2.json": (0.90, 0.80, 0.65, 0.55),
+    "pick-type-blind3.json": (0.90, 0.75, 0.70, 0.55),
+}
 
 CASES = [
     ("Draw an architecture diagram of this repo: services, data stores, and how requests flow", "architecture"),
@@ -77,6 +88,13 @@ CASES = [
     ("postgres database schema with tables, columns and foreign keys", "db-schema"),
     ("defense in depth security layers with residual risk", "layers"),
     ("job lifecycle with retries, waits and cancellation", "state"),
+    ("pie chart of revenue by region", "bar"),
+    ("mind map of our product ideas", "tree"),
+    ("network diagram of the office", "deployment"),
+    ("C4 system context for the payments platform", "architecture"),
+    ("ER diagram from this SQL DDL", "er"),
+    ("Flussdiagramm für den Freigabeprozess", "flowchart"),
+    ("Klassendiagramm der Bestellung", "uml-class"),
 ]
 
 
@@ -105,18 +123,27 @@ def main() -> int:
     print(f"top-1 {top1}/{len(CASES)} = {rate:.0%}")
     if rate < TOP1_MIN:
         failures.append(f"top-1 accuracy {rate:.0%} < {TOP1_MIN:.0%}")
-    for name, (prec_min, top3_min) in HELD_OUT.items():
+    for name, (prec_min, top3_min, top1_min, low_max) in HELD_OUT.items():
         cases = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
-        conf = right = top3 = 0
+        conf = right = top3 = first = 0
         for case in cases:
             results = pick_type.pick(case["request"], CATALOG)
             got = [r["type"] for r in results]
             top3 += case["expected"] in got
+            first += got[:1] == [case["expected"]]
             if pick_type.is_confident(results):
                 conf += 1
                 right += got[:1] == [case["expected"]]
         prec, recall = right / max(conf, 1), top3 / len(cases)
-        print(f"{name}: confident {conf}/{len(cases)}, precision {prec:.0%}, top-3 {recall:.0%}")
+        top1_rate, low_rate = first / len(cases), (len(cases) - conf) / len(cases)
+        print(
+            f"{name}: top-1 {first}/{len(cases)} = {top1_rate:.0%}, low-confidence {low_rate:.0%}, "
+            f"precision when confident {prec:.0%}, top-3 {recall:.0%}"
+        )
+        if top1_rate < top1_min:
+            failures.append(f"{name}: top-1 {top1_rate:.0%} < {top1_min:.0%}")
+        if low_rate > low_max:
+            failures.append(f"{name}: low-confidence {low_rate:.0%} > {low_max:.0%}")
         if prec < prec_min:
             failures.append(f"{name}: precision when confident {prec:.0%} < {prec_min:.0%}")
         if recall < top3_min:

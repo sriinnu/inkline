@@ -1,0 +1,26 @@
+%% Release plan for a mobile checkout rewrite.
+gantt
+    title Checkout rewrite — Q3 release
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    excludes weekends
+    todayMarker off
+
+    section Discovery
+    Audit current funnel      :done, audit, 2026-07-01, 5d
+    Interview support team    :done, interviews, after audit, 3d
+
+    section Build
+    Payments API <b>v2</b>    :crit, active, api, after interviews, 10d
+    Checkout UI               :ui, after interviews, 12d
+    Wallet integration        :crit, wallet, after api ui, 6d
+    Load testing              :8d
+
+    section Launch
+    Beta to 5% of users       :beta, after wallet, 7d
+    Code freeze               :milestone, freeze, after beta, 0d
+    Public launch             :milestone, crit, launch, after freeze, 0d
+    Hypercare                 :hypercare, after launch, until retro
+    Retrospective             :retro, 2026-09-15, 1d
+
+    click api href "https://example.invalid/do-not-follow"

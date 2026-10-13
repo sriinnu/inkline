@@ -20,31 +20,10 @@ HELPER = ROOT / "skills/inkline/scripts/export_svg.py"
 EXPORT_MD = ROOT / "skills/inkline/references/export.md"
 ASSETS = ROOT / "skills/inkline/assets"
 
-# Shipped assets the helper refuses (loudly) because their markup is not
-# well-formed XML for reasons outside the CSS carry: the first `</svg>` match
-# stops at a nested icon <svg>, or a comment contains `--`. Keep this list
-# exact so a newly unexportable asset, or a fixed one, shows up here.
-KNOWN_UNEXPORTABLE = frozenset(
-    {
-        # nested icon <svg> truncates the first-</svg> extraction
-        "example-datalake.html",
-        "example-datalake-dark.html",
-        "example-datalake-full.html",
-        "example-high-level.html",
-        "example-high-level-dark.html",
-        "example-high-level-full.html",
-        "example-high-level-vertical.html",
-        "example-high-level-vertical-dark.html",
-        "example-high-level-vertical-full.html",
-        # `--` inside an XML comment
-        "example-slopegraph.html",
-        "example-slopegraph-dark.html",
-        "example-slopegraph-full.html",
-        "example-streamgraph.html",
-        "example-streamgraph-dark.html",
-        "example-streamgraph-full.html",
-    }
-)
+# Every shipped example exports. This list held 15 assets the helper used to
+# refuse (a nested icon <svg> truncated the root, or a comment held `--`); both
+# are fixed, so it is empty. Add a name here only with a reason next to it.
+KNOWN_UNEXPORTABLE: frozenset[str] = frozenset()
 
 # Motion files named in #202; they use valueless HTML attributes.
 MOTION_FILES = (
@@ -599,6 +578,108 @@ class ExportSvgStandaloneTests(unittest.TestCase):
                 self.assertTrue(source.is_file(), f"{name} is listed but not shipped")
                 with self.assertRaises(ValueError):
                     self.mod.export_svg_document(source.read_text(encoding="utf-8"), source)
+
+    def test_nested_svg_root_is_extracted_by_depth(self) -> None:
+        html = """<html><body>
+        <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="t d"><title id="t">t</title><desc id="d">d</desc>
+          <svg x="0" y="0" width="8" height="8" viewBox="0 0 24 24"><path d="M0 0h24"/></svg>
+          <svg x="10" y="0" width="8" height="8" viewBox="0 0 24 24"/>
+          <rect id="after-icons" width="4" height="4"/>
+        </svg></body></html>"""
+        root = self.mod.extract_first_svg(html)
+        self.assertIn('id="after-icons"', root)
+        self.assertTrue(root.rstrip().endswith("</svg>"))
+        self.assertEqual(root.count("<svg"), 3)
+        ET.fromstring(self.mod.export_svg_document(html, Path("nested-icons.html")))
+
+    def test_commented_svg_is_not_taken_as_root(self) -> None:
+        html = """<html><body><!-- <svg id="old"></svg> -->
+        <svg id="real" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"></svg>
+        </body></html>"""
+        self.assertIn('id="real"', self.mod.extract_first_svg(html))
+        with self.assertRaises(ValueError):
+            self.mod.extract_first_svg("<svg viewBox='0 0 1 1'><svg></svg>")
+
+    def test_double_dash_comments_become_legal_xml(self) -> None:
+        html = """<html><body>
+        <svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="t d"><title id="t">t</title><desc id="d">d</desc>
+          <!-- series -- annotated --- here -->
+          <!-- ends with a dash- -->
+          <rect width="10" height="10"/>
+        </svg></body></html>"""
+        svg = self.mod.export_svg_document(html, Path("dashes.html"))
+        ET.fromstring(svg)
+        self.assertIn("series - - annotated", svg)
+
+    def test_auto_theme_dark_palette_stays_conditional(self) -> None:
+        html = """<html><head><style>
+        :root { --paper: #f7f5f0; --ink: #1b2733; }
+        @media (prefers-color-scheme: dark) { :root { --paper: #1b2733; --ink: #f7f5f0; } .node { stroke: var(--ink); } }
+        @media print { .frame { padding: 0; } .eyebrow { display: none; } }
+        .node { fill: var(--paper); }
+        </style></head><body>
+        <svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="t d"><title id="t">t</title><desc id="d">d</desc>
+          <rect class="node" width="10" height="10"/>
+        </svg></body></html>"""
+        svg = self.mod.export_svg_document(html, Path("auto.html"))
+        ET.fromstring(svg)
+        css = embedded_css(svg)
+        # Split with the exporter's own brace-aware splitter, so the captured
+        # block ends where the @media block ends, not at the last `}`.
+        segments = self.mod.split_group_rules(css)
+        dark = [inner for prelude, inner in segments if "prefers-color-scheme: dark" in prelude]
+        self.assertEqual(len(dark), 1, "dark palette lost its @media wrapper")
+        self.assertIn("#auto-root { --paper: #1b2733", dark[0])
+        self.assertIn("#auto-root .node { stroke: var(--ink); }", dark[0])
+        self.assertNotIn("fill: var(--paper)", dark[0])
+        unconditional = "".join(inner for prelude, inner in segments if not prelude)
+        self.assertIn("--paper: #f7f5f0", unconditional)
+        self.assertIn("#auto-root .node { fill: var(--paper); }", unconditional)
+        self.assertNotIn("--paper: #1b2733", unconditional)
+        self.assertNotIn("stroke: var(--ink)", unconditional)
+        # A group rule holding only page chrome leaves nothing behind.
+        self.assertNotIn("@media print", css)
+
+
+    def test_braces_inside_css_strings_do_not_end_a_group(self) -> None:
+        html = """<html><head><style>
+        @media (prefers-color-scheme: dark) { .node::after { content: "}"; } .edge { stroke: red; } }
+        .node { fill: #fff; }
+        </style></head><body>
+        <svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="t d"><title id="t">t</title><desc id="d">d</desc>
+          <rect class="node edge" width="10" height="10"/>
+        </svg></body></html>"""
+        svg = self.mod.export_svg_document(html, Path("strings.html"))
+        ET.fromstring(svg)
+        segments = self.mod.split_group_rules(embedded_css(svg))
+        dark = "".join(inner for prelude, inner in segments if prelude)
+        flat = "".join(inner for prelude, inner in segments if not prelude)
+        self.assertIn("stroke: red", dark)
+        self.assertNotIn("stroke: red", flat)
+
+    def test_svg_string_in_page_script_is_not_the_root(self) -> None:
+        html = """<html><head><script>const icon = '<svg id="icon"><path d="M0 0"/></svg>';</script>
+        <style>.box { fill: #fff; }</style></head><body>
+        <svg id="real" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="t d"><title id="t">t</title><desc id="d">d</desc>
+          <rect class="box" width="10" height="10"/>
+        </svg></body></html>"""
+        self.assertIn('id="real"', self.mod.extract_first_svg(html))
+        ET.fromstring(self.mod.export_svg_document(html, Path("script-icon.html")))
+
+    def test_quoted_gt_in_root_attribute(self) -> None:
+        html = """<html><head><style>.box { fill: #fff; }</style></head><body>
+        <svg id="d" aria-label="a > b" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg" role="img">
+          <rect class="box" width="10" height="10"/>
+        </svg></body></html>"""
+        svg = self.mod.export_svg_document(html, Path("quoted-gt.html"))
+        root = ET.fromstring(svg)
+        self.assertEqual(root.get("aria-label"), "a > b")
+        self.assertEqual(root[0].tag, "{http://www.w3.org/2000/svg}defs")
 
 
 if __name__ == "__main__":

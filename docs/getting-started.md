@@ -36,6 +36,17 @@ python -m playwright install chromium
 
 ## 2. Install for your agent
 
+**One command for every agent.** From a clone, `python3 scripts/install.py` shows which agents you have and where Inkline
+is installed; `python3 scripts/install.py install` installs it into each one through the route below, and `update` and
+`uninstall` work the same way. Name agents to limit it (`install codex ribhu`); add `--dry-run` to see the commands first.
+Without a clone:
+
+```bash
+gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/scripts/install.py | python3 - install
+```
+
+That keeps a clone in `~/.inkline/src` for the folder-based agents. The per-agent steps below are what it runs.
+
 Jump to yours. Every route installs the same skill folder, `skills/inkline/`.
 
 ### Claude Code

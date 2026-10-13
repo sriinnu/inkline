@@ -24,6 +24,8 @@ The SVG-only export keeps the source `<title>` and `<desc>` with the diagram. Th
 
 Inlining several exported SVGs in one host document also requires namespaced `<defs>` IDs (markers, patterns, gradients, filters, clip paths, masks, symbols). The export procedure prefixes those IDs with the source file slug and rewrites matching `url(#…)` / `href="#…"` references, so a light figure next to its `-dark` twin does not silently share arrowheads. The accessible-name guarantee alone is not enough.
 
+**Themes.** A light or dark source exports in that palette. An auto-theme source (`theme="auto"`, one file that follows the viewer) exports one SVG whose dark palette stays inside `@media (prefers-color-scheme: dark)`, so the SVG follows the viewer too. A PNG is a raster and cannot follow the viewer: it captures light by default, and the PNG procedure below takes `dark` to capture the dark palette.
+
 If the user explicitly asks for "a screenshot of the whole page including the cards", that's a different request — fall back to a normal full-page screenshot via the user's OS or browser.
 
 ## SVG export procedure
@@ -118,8 +120,8 @@ Don't auto-install. The user asked for one feature, not a system change.
 ### Rasterize
 
 Write the snippet below to a temp file and run it with the interpreter that
-passed detection: `python3 <tmp.py> <src.html> <out.png>` or
-`python <tmp.py> <src.html> <out.png>`:
+passed detection: `python3 <tmp.py> <src.html> <out.png> [scale] [light|dark]` or
+`python <tmp.py> <src.html> <out.png> [scale] [light|dark]`:
 
 ```python
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
@@ -127,10 +129,13 @@ import sys, pathlib
 
 src, out = sys.argv[1], sys.argv[2]
 scale = int(sys.argv[3]) if len(sys.argv) > 3 else 2
+scheme = sys.argv[4] if len(sys.argv) > 4 else "light"
+if scheme not in ("light", "dark"):
+    raise SystemExit("color scheme must be 'light' or 'dark'")
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page(device_scale_factor=scale)
+    page = browser.new_page(device_scale_factor=scale, color_scheme=scheme)
     page.goto(pathlib.Path(src).resolve().as_uri() + "?motion=static", wait_until="domcontentloaded")
     try:
         page.wait_for_load_state("networkidle", timeout=15000)
@@ -155,7 +160,7 @@ with sync_playwright() as p:
 
 If the `networkidle` wait times out (a stalled font or stylesheet behind a proxy), the snippet cancels the outstanding load with `window.stop()` and captures with fallback typography, printing a warning to stderr — pass that warning on to the user. Any other error propagates and fails the export normally. The URL requests the complete static motion frame, waits for font readiness, and rejects a motion root that has not reached `data-frame="static"`; ordinary script-free diagrams need no motion root.
 
-Default `device_scale_factor=2` for crisp output. Accept `1` for compact assets or `3` for print/retina hero use, passed as a third CLI arg.
+Default `device_scale_factor=2` for crisp output. Accept `1` for compact assets or `3` for print/retina hero use, passed as a third CLI arg. The fourth arg picks the color scheme the page renders in: `light` (default) or `dark`. It only changes an auto-theme source; a light or dark source renders in its own palette either way. For both palettes of an auto-theme diagram, export twice, to `<name>.png` and `<name>-dark.png`.
 
 The overflow release matters for the wide presets. `min-width` equals the viewBox width (see [`output-spec.md`](output-spec.md)), so a `doc-wide` or `slide-16x9` SVG is 1280px inside a 1200px frame, and its `.diagram-container` scroller clips the last 80px on screen. The screenshot covers the SVG's box but not what an ancestor clipped, so without the release the PNG comes out full size with a blank right edge. This is the screen-side counterpart of the templates' `@media print` rule.
 

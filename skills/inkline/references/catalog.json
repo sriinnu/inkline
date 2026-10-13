@@ -136,7 +136,11 @@
     "setup",
     "big picture",
     "context diagram",
-    "c4"
+    "c4",
+    "system context",
+    "container diagram",
+    "architekturdiagramm",
+    "systemarchitektur"
    ],
    "avoid": "where it runs on hosts/pods → deployment; before/after → architecture-delta"
   },
@@ -208,7 +212,9 @@
     "decide",
     "entscheidung",
     "ablaufdiagramm",
-    "what to do when"
+    "what to do when",
+    "flussdiagramm",
+    "programmablaufplan"
    ],
    "avoid": "several teams/handoffs → swimlane; states of one thing → state"
   },
@@ -270,7 +276,9 @@
     "packml",
     "zustand",
     "zustände",
-    "transition"
+    "transition",
+    "zustandsdiagramm",
+    "zustandsautomat"
    ]
   },
   {
@@ -290,7 +298,8 @@
     "cardinalit",
     "one to many",
     "many to many",
-    "no sql details"
+    "no sql details",
+    "er-diagramm"
    ],
    "avoid": "real tables, SQL types, indexes → db-schema"
   },
@@ -456,7 +465,10 @@
     "topic structure",
     "folder structure",
     "namespace",
-    "unified namespace"
+    "unified namespace",
+    "mind map",
+    "mindmap",
+    "baumdiagramm"
    ],
    "avoid": "people/teams → org-chart; many-to-many deps → dependency"
   },
@@ -557,7 +569,8 @@
     "shared by",
     "overlap between",
     "in common",
-    "schnittmenge"
+    "schnittmenge",
+    "mengendiagramm"
    ]
   },
   {
@@ -596,7 +609,14 @@
     "by team",
     "compare amounts",
     "balkendiagramm",
-    "top 10"
+    "top 10",
+    "pie chart",
+    "pie",
+    "donut chart",
+    "doughnut chart",
+    "säulendiagramm",
+    "tortendiagramm",
+    "kreisdiagramm"
    ]
   },
   {
@@ -675,7 +695,8 @@
     "over the last",
     "one line per",
     "per day over",
-    "verlauf"
+    "verlauf",
+    "liniendiagramm"
    ]
   },
   {
@@ -696,7 +717,8 @@
     "kalenderwochen",
     "zeitplan",
     "inbetriebnahme",
-    "bars over"
+    "bars over",
+    "gantt-diagramm"
    ]
   },
   {
@@ -715,7 +737,8 @@
     "each batch one dot",
     "one dot per",
     "vs reject",
-    "plot x against y"
+    "plot x against y",
+    "streudiagramm"
    ]
   },
   {
@@ -954,7 +977,11 @@
     "azure",
     "aws",
     "on prem",
-    "infrastructure diagram"
+    "infrastructure diagram",
+    "network diagram",
+    "network topology",
+    "terraform",
+    "netzwerkplan"
    ]
   },
   {
@@ -993,7 +1020,8 @@
     "abstraction",
     "implements",
     "composes",
-    "extends"
+    "extends",
+    "klassendiagramm"
    ]
   },
   {

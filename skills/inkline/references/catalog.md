@@ -49,14 +49,14 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | **Polar chart** `polar` | One series across cyclic categories; angle = category, radius = magnitude | [type-polar.md](type-polar.md) ~1.9k · `example-polar.html` |  |
 | **Loop** `loop` | Reinforcing cycle; the last step feeds the first | [type-loop.md](type-loop.md) ~3.1k · `example-loop.html` |  |
 | **Nested** `nested` | Hierarchy through containment / scope | [type-nested.md](type-nested.md) ~0.3k · `example-nested.html` |  |
-| **Tree** `tree` | Parent → children relationships | [type-tree.md](type-tree.md) ~0.3k · `example-tree.html` | people/teams → org-chart; many-to-many deps → dependency |
+| **Tree** `tree` | Parent → children relationships | [type-tree.md](type-tree.md) ~0.4k · `example-tree.html` | people/teams → org-chart; many-to-many deps → dependency |
 | **Org chart** `org-chart` | Human/agent/team ownership, reporting, routing, escalation | [type-org-chart.md](type-org-chart.md) ~0.7k · `example-org-chart.html` |  |
 | **Layer stack** `layers` | Stacked abstraction levels | [type-layers.md](type-layers.md) ~0.3k · `example-layers.html` |  |
 | **Exploded axonometric** `exploded` | Parts of one object pulled apart along one axis: teardown, assembly order | [type-exploded.md](type-exploded.md) ~2.7k · `example-exploded.html` |  |
 | **Axonometric plan** `axonometric-plan` | One floor or site seen from above at an angle | [type-axonometric-plan.md](type-axonometric-plan.md) ~1.7k · `example-axonometric-plan.html` |  |
 | **Venn** `venn` | Overlap between sets | [type-venn.md](type-venn.md) ~0.4k · `example-venn.html` |  |
 | **Pyramid / funnel** `pyramid` | Ranked hierarchy or conversion drop-off | [type-pyramid.md](type-pyramid.md) ~0.4k · `example-pyramid.html` |  |
-| **Bar chart** `bar` | Quantitative comparison across categories | [type-bar.md](type-bar.md) ~3.4k · `example-bar.html` |  |
+| **Bar chart** `bar` | Quantitative comparison across categories | [type-bar.md](type-bar.md) ~3.5k · `example-bar.html` |  |
 | **Waterfall** `waterfall` | A start total bridged to an end total by signed contributions | [type-waterfall.md](type-waterfall.md) ~2.2k · `example-waterfall.html` |  |
 | **Treemap** `treemap` | Part-of-whole where relative sizes are the story | [type-treemap.md](type-treemap.md) ~4.4k · `example-treemap.html` |  |
 | **Heatmap** `heatmap` | Cross-tabulated data; fill encodes value per cell | [type-heatmap.md](type-heatmap.md) ~1.8k · `example-heatmap.html` |  |

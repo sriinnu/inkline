@@ -1,0 +1,45 @@
+%% Order domain model for the checkout service.
+classDiagram
+    direction LR
+    namespace Billing {
+        class PaymentMethod {
+            <<interface>>
+            +authorize(amount Money) Result~Receipt~
+            +refund(receipt Receipt) bool
+        }
+        class CardPayment {
+            -String token
+            +authorize(amount Money) Result~Receipt~
+            +refund(receipt Receipt) bool
+        }
+    }
+    class Order {
+        +UUID id
+        +List~LineItem~ items
+        #OrderStatus status
+        +total() Money
+        +place()$
+    }
+    class LineItem
+    LineItem : +int quantity
+    LineItem : ~Money unitPrice
+    class OrderStatus {
+        <<enumeration>>
+        DRAFT
+        PLACED
+        SHIPPED
+    }
+    class Customer["Customer <i>account</i>"]
+    <<abstract>> Repository
+
+    PaymentMethod <|.. CardPayment : implements
+    Order "1" *-- "1..*" LineItem : contains
+    Customer "1" o-- "0..*" Order : places
+    Order --> OrderStatus
+    Order ..> PaymentMethod : pays with
+    Repository <|-- Order
+    Customer -- Order
+    Order ()-- Auditable
+    note for Order "Totals are computed, never stored"
+    cssClass "Order" focal
+    link Customer "https://example.invalid/customer"

@@ -11,6 +11,10 @@
 - Accent on **one** node: root OR critical leaf. Not both.
 - Draw connectors before nodes.
 
+## Mind map requests
+
+A mind map is a tree: the central topic is the root and ideas branch from it. Draw it root at left, children to the right, so long idea labels have room. Keep the tree limits above; if the map is wider, split it into one tree per main branch. Inkline has no radial layout, so say in one line that the mind map was drawn as a tree.
+
 ## Anti-patterns
 - Tree 5+ levels deep on a single page (illegible — split).
 - Nodes of wildly varying widths — pick 2 widths max.

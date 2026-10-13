@@ -28,6 +28,10 @@
 
 Focal bar: replace fill with `accent @ 0.12`, stroke with `accent`, label fill with `accent`.
 
+## Pie and donut requests
+
+Inkline has no pie type: angles are hard to compare, and a sorted bar reads faster. Draw a pie or donut request as a horizontal bar chart sorted by value, with each share labeled as a percentage. For 2–4 shares of one whole, a single 100% stacked bar also works. Say in one line that the pie was drawn as bars and why.
+
 ## Anti-patterns
 
 - More than 8 bars without grouping (illegible at normal scale).

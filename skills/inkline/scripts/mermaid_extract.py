@@ -6,8 +6,10 @@ fetches, or executes Mermaid, JavaScript, URLs, directives, or label content.
 Every label and directive value is untrusted data. Click targets and styling are
 counted and discarded; retained labels are emitted only as inert text.
 
-Supported grammars are flowchart/graph, sequenceDiagram, stateDiagram-v2, and
-erDiagram. Inputs may be .mmd, .mermaid, or Markdown files containing fenced
+Supported grammars are flowchart/graph, sequenceDiagram, stateDiagram-v2,
+erDiagram, gantt, classDiagram, and quadrantChart. Statements the gantt,
+classDiagram, and quadrantChart parsers do not model are counted with their
+line numbers for the fidelity ledger instead of being silently dropped. Inputs may be .mmd, .mermaid, or Markdown files containing fenced
 ``mermaid`` blocks.
 
 Usage:
@@ -36,21 +38,29 @@ MAX_EDGES = 5000
 # with others. Real statements are a few hundred characters at most; the cap
 # keeps per-statement parsing work bounded.
 MAX_STATEMENT_CHARS = 4096
-SUPPORTED_KINDS = "flowchart, sequenceDiagram, stateDiagram-v2, erDiagram"
+SUPPORTED_KINDS = (
+    "flowchart, sequenceDiagram, stateDiagram-v2, erDiagram, gantt, "
+    "classDiagram, quadrantChart"
+)
 UNSUPPORTED_KINDS = {
     "pie",
     "mindmap",
     "gitgraph",
-    "quadrantchart",
     "timeline",
     "c4context",
     "sankey",
     "sankey-beta",
-    "gantt",
     "journey",
-    "classdiagram",
     "statediagram",
 }
+# Drawable-node and edge ceilings per grammar, taken from the target type's
+# complexity budget; every other grammar keeps the generic 9-node/12-edge one.
+BUDGETS = {
+    "gantt": (12, 12),
+    "classDiagram": (7, 8),
+    "quadrantChart": (12, 12),
+}
+DEFAULT_BUDGET = (9, 12)
 MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdown", ".mkd"}
 MERMAID_SUFFIXES = {".mmd", ".mermaid"}
 
@@ -107,8 +117,14 @@ class Diagram:
     edges: list[Edge] = field(default_factory=list)
     fragments: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    meta: dict[str, str] = field(default_factory=dict)
+    unsupported_lines: list[int] = field(default_factory=list)
     discarded: dict[str, int] = field(
-        default_factory=lambda: {"style_directives": 0, "click_handlers": 0}
+        default_factory=lambda: {
+            "style_directives": 0,
+            "click_handlers": 0,
+            "unsupported_statements": 0,
+        }
     )
     _nodes_by_id: dict[str, Node] = field(default_factory=dict, init=False, repr=False)
     _state_descriptions: dict[str, list[str]] = field(default_factory=dict, init=False, repr=False)
@@ -334,6 +350,12 @@ def _kind_and_direction(
             return "stateDiagram-v2", "TD", position
         if re.match(r"^erDiagram\b", text, re.I):
             return "erDiagram", "TD", position
+        if re.match(r"^gantt\b", text, re.I):
+            return "gantt", "LR", position
+        if re.match(r"^classDiagram(?:-v2)?\b", text, re.I):
+            return "classDiagram", "TD", position
+        if re.match(r"^quadrantChart\b", text, re.I):
+            return "quadrantChart", "none", position
         token = text.split(maxsplit=1)[0]
         if token.casefold() in UNSUPPORTED_KINDS:
             _fail(
@@ -1076,18 +1098,436 @@ def _parse_er(
             _fail(f"malformed edge at line {line_number}")
 
 
+def _bounded_statements(
+    lines: list[tuple[int, str]], header_position: int
+) -> list[tuple[int, str]]:
+    """Non-empty stripped lines after the header, each within the statement cap."""
+    statements: list[tuple[int, str]] = []
+    for line_number, raw in lines[header_position + 1 :]:
+        text = raw.strip()
+        if not text:
+            continue
+        if len(text) > MAX_STATEMENT_CHARS:
+            _statement_too_long(line_number)
+        statements.append((line_number, text))
+    return statements
+
+
+def _record_unsupported(diagram: Diagram, line_number: int) -> None:
+    """Keep a ledger entry for a statement the grammar does not model."""
+    diagram.discarded["unsupported_statements"] += 1
+    diagram.unsupported_lines.append(line_number)
+
+
+def _accessibility_meta(diagram: Diagram, text: str) -> bool:
+    match = re.match(r"^(accTitle|accDescr)\s*:\s*(.+)$", text, re.I)
+    if match is None:
+        return False
+    key = "accessible title" if match.group(1).casefold() == "acctitle" else "accessible description"
+    diagram.meta[key] = clean_label(match.group(2))
+    return True
+
+
+GANTT_TAGS = ("done", "active", "crit", "milestone", "vert")
+# Mermaid's gantt lexer matches these keywords case-sensitively, so a task named
+# "Weekday standups" or "Title review" stays a task.
+GANTT_META = ("title", "dateFormat", "axisFormat", "excludes", "includes", "weekday")
+GANTT_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+# Renderer configuration with no content: counted with the style directives.
+GANTT_RENDERER = ("todaymarker", "tickinterval", "displaymode", "topaxis", "inclusiveenddates")
+GANTT_ID = re.compile(r"[A-Za-z0-9_][\w-]*")
+GANTT_DURATION = re.compile(r"\d+(?:\.\d+)?\s*[A-Za-z]+")
+
+
+def _gantt_references(value: str, keyword: str, line_number: int) -> list[str]:
+    references = value[len(keyword) :].split()
+    if not references or not all(GANTT_ID.fullmatch(item) for item in references):
+        _fail(f"malformed task at line {line_number}")
+    return references
+
+
+def _parse_gantt(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    section: str | None = None
+    previous: str | None = None
+    explicit_ids: set[str] = set()
+    # (dependency, task, label, style, line) resolved after every task is known.
+    pending: list[tuple[str, str, str, str, int]] = []
+    for line_number, text in _bounded_statements(lines, header_position):
+        lowered = text.casefold()
+        keyword = lowered.split(maxsplit=1)[0]
+        if lowered.startswith("click "):
+            diagram.discarded["click_handlers"] += 1
+            continue
+        if keyword in GANTT_RENDERER:
+            diagram.discarded["style_directives"] += 1
+            continue
+        if _accessibility_meta(diagram, text):
+            continue
+        word, _, rest = text.partition(" ")
+        if word in GANTT_META and (word != "weekday" or rest.strip().casefold() in GANTT_WEEKDAYS):
+            diagram.meta[word] = clean_label(rest.strip())
+            continue
+        if keyword == "section":
+            label = clean_label(text.split(maxsplit=1)[1]) if " " in text else ""
+            section = f"section-{sum(node.container for node in diagram.nodes) + 1}"
+            diagram.add_node(section, label or section, "container", container=True)
+            continue
+        name, separator, spec = text.partition(":")
+        if not separator or not name.strip():
+            _record_unsupported(diagram, line_number)
+            continue
+        tokens = [token.strip() for token in spec.split(",")]
+        tags: list[str] = []
+        while tokens and tokens[0].casefold() in GANTT_TAGS:
+            tags.append(tokens.pop(0).casefold())
+        if not tokens or len(tokens) > 3 or not all(tokens):
+            _fail(f"malformed task at line {line_number}")
+        task_id = None
+        if len(tokens) == 3:
+            task_id = tokens.pop(0)
+            if not GANTT_ID.fullmatch(task_id):
+                _fail(f"malformed task at line {line_number}")
+        start = tokens[0] if len(tokens) == 2 else None
+        end = tokens[-1]
+        node_id = task_id or f"__task_{len(diagram.nodes) + 1}"
+        if task_id is not None:
+            if task_id in explicit_ids:
+                _fail(f"duplicate task id `{task_id}` at line {line_number}")
+            explicit_ids.add(task_id)
+        shape = "milestone" if "milestone" in tags else "marker" if "vert" in tags else "task"
+        node = diagram.add_node(node_id, clean_label(name), shape, section)
+        if task_id is not None:
+            node.fields.append(f"id: {task_id}")
+        if start is None:
+            if previous is None:
+                node.fields.append("start: unspecified")
+            else:
+                node.fields.append("start: after previous task")
+                pending.append((previous, node_id, "after (implicit)", "dashed", line_number))
+        elif start.casefold().startswith("after "):
+            references = _gantt_references(start, "after ", line_number)
+            node.fields.append("start: after " + " ".join(references))
+            for reference in references:
+                pending.append((reference, node_id, "after", "solid", line_number))
+        else:
+            node.fields.append(f"start: {clean_label(start)}")
+        if end.casefold().startswith("until "):
+            references = _gantt_references(end, "until ", line_number)
+            node.fields.append("end: until " + " ".join(references))
+            for reference in references:
+                pending.append((node_id, reference, "until", "solid", line_number))
+        elif GANTT_DURATION.fullmatch(end):
+            node.fields.append(f"duration: {end.replace(' ', '')}")
+        else:
+            node.fields.append(f"end: {clean_label(end)}")
+        if tags:
+            node.fields.append("status: " + ", ".join(tags))
+        previous = node_id
+
+    for source, target, label, style, line_number in pending:
+        for reference in (source, target):
+            if reference not in diagram.node_map or diagram.node_map[reference].container:
+                _fail(f"unknown task id `{reference}` at line {line_number}")
+        diagram.add_edge(source, target, label, style)
+
+
+# A class name starts with a letter or underscore (any script) and may hold inner
+# dashes; it never ends in one, so `order-item-->Cart` still splits at the arrow.
+CLASS_NAME = r"[^\W\d](?:[\w-]*\w)?"
+# Generic arguments: type names, commas, dots, brackets and nested tildes only.
+CLASS_GENERIC_BODY = r"~[\w,.\[\]~]*?~"
+CLASS_GENERIC = rf"(?:{CLASS_GENERIC_BODY})?"
+CLASS_RELATIONSHIP = re.compile(
+    rf"^({CLASS_NAME}){CLASS_GENERIC}\s*(?:\"([^\"]*)\"\s*)?"
+    r"(<\||\*|o|<)?(--|\.\.)(\|>|\*|o|>)?"
+    rf"\s*(?:\"([^\"]*)\"\s*)?({CLASS_NAME}){CLASS_GENERIC}\s*(?::\s*(.*))?$"
+)
+CLASS_LOLLIPOP = re.compile(
+    rf"^{CLASS_NAME}\s*(?:\(\)\s*(?:--|\.\.)|(?:--|\.\.)\s*\(\))\s*{CLASS_NAME}"
+)
+CLASS_DECLARATION = re.compile(
+    rf"^class\s+({CLASS_NAME})({CLASS_GENERIC_BODY})?"
+    r"(?:\s*\[\s*\"([^\"]*)\"\s*\])?(:::[\w-]+)?\s*"
+    r"(?:\{(.*?)(\})?)?\s*$"
+)
+CLASS_MARKERS = {
+    "<|": "inheritance",
+    "|>": "inheritance",
+    "*": "composition",
+    "o": "aggregation",
+    "<": "association",
+    ">": "association",
+}
+
+
+GENERIC_ARGUMENTS = re.compile(r"<[^<>]*>")
+SAFE_GENERIC_ARGUMENTS = re.compile(r"<[\w ,.\[\]]*>")
+
+
+def _class_generics(text: str) -> str:
+    """Render Mermaid's `List~int~` generic notation as `List<int>`.
+
+    A tilde that opens an identifier is an opening bracket; any other tilde
+    closes one, so nested generics like `List~List~int~~` stay balanced. The
+    rewrite only happens when every bracketed argument is plain type text, so
+    a label can never gain markup-like `<...>` from tildes; otherwise the
+    tildes are kept as written.
+    """
+    output = []
+    for index, character in enumerate(text):
+        if character != "~":
+            output.append(character)
+            continue
+        following = text[index + 1 : index + 2]
+        output.append("<" if following.isalnum() or following == "_" else ">")
+    rewritten = "".join(output)
+    probe = rewritten
+    while GENERIC_ARGUMENTS.search(probe):
+        if any(not SAFE_GENERIC_ARGUMENTS.fullmatch(m.group(0)) for m in GENERIC_ARGUMENTS.finditer(probe)):
+            return text
+        probe = GENERIC_ARGUMENTS.sub("", probe)
+    return text if "<" in probe or ">" in probe else rewritten
+
+
+def _class_text(value: str) -> str:
+    return _class_generics(clean_label(value))
+
+
+def _class_node(
+    diagram: Diagram, node_id: str, parent: str | None = None, label: str = ""
+) -> Node:
+    """Add or reuse a class without overwriting an annotation-derived shape."""
+    existing = diagram.node_map.get(node_id)
+    shape = existing.shape if existing is not None else "class"
+    return diagram.add_node(node_id, label or node_id, shape, parent)
+
+
+def _class_member(node: Node, value: str) -> None:
+    # A leading `~` is the package/internal visibility marker, not a generic.
+    text = value.strip()
+    visibility = "~" if text.startswith("~") else ""
+    member = visibility + _class_text(text[len(visibility) :])
+    if member:
+        node.fields.append(member)
+
+
+def _class_annotation(diagram: Diagram, node: Node, value: str, line_number: int) -> None:
+    annotation = value.strip().casefold()
+    if re.fullmatch(r"[a-z][a-z0-9 _-]{0,31}", annotation):
+        node.shape = re.sub(r"[ _]+", "-", annotation)
+    else:
+        _record_unsupported(diagram, line_number)
+
+
+def _parse_class(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    namespaces: list[str] = []
+    current: Node | None = None
+    for line_number, text in _bounded_statements(lines, header_position):
+        lowered = text.casefold()
+        if current is not None:
+            if text == "}":
+                current = None
+                continue
+            annotation = re.fullmatch(r"<<(.+)>>", text)
+            if annotation:
+                _class_annotation(diagram, current, annotation.group(1), line_number)
+            else:
+                _class_member(current, text)
+            continue
+        if text == "}":
+            if namespaces:
+                namespaces.pop()
+            continue
+        parent = namespaces[-1] if namespaces else None
+        # `class` declares a class in this grammar, so only these are styling.
+        if lowered.startswith(("style ", "classdef ", "cssclass ", "linkstyle ")):
+            diagram.discarded["style_directives"] += 1
+            continue
+        if lowered.startswith(("click ", "link ", "callback ")):
+            diagram.discarded["click_handlers"] += 1
+            continue
+        if _accessibility_meta(diagram, text):
+            continue
+        direction_match = re.match(r"^direction\s+(TD|TB|LR|RL|BT)$", text, re.I)
+        if direction_match:
+            diagram.direction = direction_match.group(1).upper()
+            continue
+        namespace = re.match(r"^namespace\s+([A-Za-z_][\w.-]*)\s*\{$", text)
+        if namespace:
+            node_id = namespace.group(1)
+            diagram.add_node(node_id, node_id, "container", parent, container=True)
+            namespaces.append(node_id)
+            continue
+        declaration = CLASS_DECLARATION.match(text)
+        if declaration:
+            node_id, generic, label, style, opening, closing = declaration.groups()
+            display = _class_text(label) if label is not None else node_id + _class_generics(generic or "")
+            node = _class_node(diagram, node_id, parent, display)
+            if style:
+                diagram.discarded["style_directives"] += 1
+            inline = (opening or "").strip()
+            if inline:
+                annotation = re.fullmatch(r"<<(.+)>>", inline)
+                if annotation:
+                    _class_annotation(diagram, node, annotation.group(1), line_number)
+                else:
+                    _class_member(node, inline)
+            if opening is not None and closing is None:
+                current = node
+            continue
+        relationship = CLASS_RELATIONSHIP.match(text)
+        if relationship:
+            source, source_card, left, line, right, target_card, target, label = relationship.groups()
+            _class_node(diagram, source)
+            _class_node(diagram, target)
+            if left and not right:
+                # Normalize so the relationship marker always sits at the target.
+                source, target = target, source
+                source_card, target_card = target_card, source_card
+            marker = right or left
+            dashed = line == ".."
+            if marker is None:
+                arrowhead = "none"
+            else:
+                arrowhead = CLASS_MARKERS[marker]
+                if dashed and arrowhead == "inheritance":
+                    arrowhead = "realization"
+                elif dashed and arrowhead == "association":
+                    arrowhead = "dependency"
+            label_parts = []
+            if source_card or target_card:
+                label_parts.append(
+                    f"{clean_label(source_card or '') or '?'} {line} "
+                    f"{clean_label(target_card or '') or '?'}"
+                )
+            if label:
+                label_parts.append(_class_text(label))
+            diagram.add_edge(
+                source,
+                target,
+                " · ".join(part for part in label_parts if part),
+                "dashed" if dashed else "solid",
+                arrowhead,
+                bidirectional=bool(left and right),
+                undirected=marker is None,
+            )
+            continue
+        if CLASS_LOLLIPOP.match(text):
+            _record_unsupported(diagram, line_number)
+            continue
+        note = re.match(rf'^note\s+(?:for\s+{CLASS_NAME}\s+)?"(.*)"$', text, re.I)
+        if note:
+            diagram.notes.append(clean_label(note.group(1)))
+            continue
+        stereotype = re.match(rf"^<<(.+?)>>\s*({CLASS_NAME})$", text)
+        if stereotype:
+            node = _class_node(diagram, stereotype.group(2), parent)
+            _class_annotation(diagram, node, stereotype.group(1), line_number)
+            continue
+        member = re.match(rf"^({CLASS_NAME})\s*:\s*(.+)$", text)
+        if member:
+            node = _class_node(diagram, member.group(1))
+            _class_member(node, member.group(2))
+            continue
+        if "--" in text or ".." in text:
+            _fail(f"malformed edge at line {line_number}")
+        _record_unsupported(diagram, line_number)
+    if current is not None:
+        _fail(f"unterminated class block `{current.id}`")
+
+
+QUADRANT_NUMBER = re.compile(r"-?(?:\d+(?:\.\d*)?|\.\d+)")
+QUADRANT_POINT = re.compile(
+    r"^(.+?)\s*(:::[\w-]+)?\s*:\s*\[([^\],]*),([^\]]*)\]\s*(.*)$"
+)
+
+
+def _quadrant_axis(diagram: Diagram, axis: str, value: str) -> None:
+    low, separator, high = value.partition("-->")
+    diagram.meta[f"{axis} low"] = clean_label(low)
+    if separator:
+        diagram.meta[f"{axis} high"] = clean_label(high)
+
+
+def _quadrant_of(x: float, y: float) -> str:
+    if x == 0.5 or y == 0.5:
+        return "on axis"
+    if y > 0.5:
+        return "quadrant-1" if x > 0.5 else "quadrant-2"
+    return "quadrant-4" if x > 0.5 else "quadrant-3"
+
+
+def _parse_quadrant(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    points: list[tuple[Node, str]] = []
+    for line_number, text in _bounded_statements(lines, header_position):
+        lowered = text.casefold()
+        if lowered.startswith(("classdef ", "style ")):
+            diagram.discarded["style_directives"] += 1
+            continue
+        if _accessibility_meta(diagram, text):
+            continue
+        title = re.match(r"^title\s+(.+)$", text, re.I)
+        if title:
+            diagram.meta["title"] = clean_label(title.group(1))
+            continue
+        axis = re.match(r"^([xy])-axis\s+(.+)$", text, re.I)
+        if axis:
+            _quadrant_axis(diagram, f"{axis.group(1).casefold()}-axis", axis.group(2))
+            continue
+        quadrant = re.match(r"^quadrant-([1-4])\s+(.+)$", text, re.I)
+        if quadrant:
+            diagram.meta[f"quadrant-{quadrant.group(1)}"] = clean_label(quadrant.group(2))
+            continue
+        point = QUADRANT_POINT.match(text)
+        if point:
+            name, style, raw_x, raw_y, trailing = point.groups()
+            coordinates = []
+            for raw in (raw_x.strip(), raw_y.strip()):
+                if not QUADRANT_NUMBER.fullmatch(raw):
+                    _fail(f"malformed point at line {line_number}")
+                coordinates.append(float(raw) + 0.0)
+            x, y = coordinates
+            if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+                _fail(f"point out of range at line {line_number} (x and y must be within 0..1)")
+            if style or trailing:
+                # `:::class` and inline `radius:` / `color:` styling.
+                diagram.discarded["style_directives"] += 1
+            node = diagram.add_node(
+                f"point-{len(diagram.nodes) + 1}", clean_label(name), "point"
+            )
+            node.fields.extend([f"x: {x:g}", f"y: {y:g}"])
+            points.append((node, _quadrant_of(x, y)))
+            continue
+        if re.search(r":\s*\[", text):
+            _fail(f"malformed point at line {line_number}")
+        _record_unsupported(diagram, line_number)
+    for node, quadrant_name in points:
+        label = diagram.meta.get(quadrant_name)
+        node.fields.append(f"{quadrant_name} ({label})" if label else quadrant_name)
+
+
+PARSERS = {
+    "flowchart": _parse_flowchart,
+    "sequenceDiagram": _parse_sequence,
+    "stateDiagram-v2": _parse_state,
+    "erDiagram": _parse_er,
+    "gantt": _parse_gantt,
+    "classDiagram": _parse_class,
+    "quadrantChart": _parse_quadrant,
+}
+
+
 def parse_block(block: SourceBlock) -> Diagram:
     lines = _prepared_lines(block)
     kind, direction, header_position = _kind_and_direction(lines)
     diagram = Diagram(block.index, kind, block.source_line, direction=direction)
-    if kind == "flowchart":
-        _parse_flowchart(diagram, lines, header_position)
-    elif kind == "sequenceDiagram":
-        _parse_sequence(diagram, lines, header_position)
-    elif kind == "stateDiagram-v2":
-        _parse_state(diagram, lines, header_position)
-    else:
-        _parse_er(diagram, lines, header_position)
+    PARSERS[kind](diagram, lines, header_position)
     _finalize_degrees(diagram)
     return diagram
 
@@ -1155,13 +1595,29 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
     ]
     entry_points = [name(node) for node in leaves if node.out_degree and not node.in_degree]
     terminals = [name(node) for node in leaves if node.in_degree and not node.out_degree]
-    orphans = [name(node) for node in leaves if not node.in_degree and not node.out_degree]
+    # Gantt tasks without dependencies and quadrant points are complete as they
+    # stand, so "unconnected" would wrongly mark them as droppable.
+    orphans = (
+        []
+        if diagram.kind in {"gantt", "quadrantChart"}
+        else [name(node) for node in leaves if not node.in_degree and not node.out_degree]
+    )
+    # A class diagram with no operations and no inheritance/realization is ER.
+    uml_content = any(
+        "(" in member for node in diagram.nodes for member in node.fields
+    ) or any(edge.arrowhead in {"inheritance", "realization"} for edge in diagram.edges)
     candidates = {
         "flowchart": ["flowchart" if shapes.get("rhombus") else "architecture", "architecture"],
         "sequenceDiagram": ["sequence"],
         "stateDiagram-v2": ["state machine"],
         "erDiagram": ["ER / data model"],
+        "gantt": ["gantt"],
+        "classDiagram": ["UML class", "ER / data model"]
+        if uml_content
+        else ["ER / data model", "UML class"],
+        "quadrantChart": ["quadrant"],
     }[diagram.kind]
+    node_budget, edge_budget = BUDGETS.get(diagram.kind, DEFAULT_BUDGET)
     candidates = list(dict.fromkeys(candidates))
     collapsible = [
         {
@@ -1196,8 +1652,10 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
         "orphans": orphans[:6],
         "type_candidates": candidates,
         "collapsible_groups": collapsible[:8],
-        "over_node_budget": drawable > 9,
-        "over_edge_budget": len(diagram.edges) > 12,
+        "node_budget": node_budget,
+        "edge_budget": edge_budget,
+        "over_node_budget": drawable > node_budget,
+        "over_edge_budget": len(diagram.edges) > edge_budget,
     }
 
 
@@ -1247,14 +1705,31 @@ def digest(
                 f"{info['edges_dangling']} dangling), cycle: {info['has_cycle']}",
                 f"- shapes: {info['shapes']}",
                 f"- type candidates: {', '.join(info['type_candidates'])}",
-                f"- budget: nodes {'OVER' if info['over_node_budget'] else 'ok'} (max 9), "
-                f"edges {'OVER' if info['over_edge_budget'] else 'ok'} (max 12)",
+                f"- budget: nodes {'OVER' if info['over_node_budget'] else 'ok'} "
+                f"(max {info['node_budget']}), "
+                f"edges {'OVER' if info['over_edge_budget'] else 'ok'} "
+                f"(max {info['edge_budget']})",
             ]
         )
+        if diagram.meta:
+            output.append(
+                "- meta: "
+                + "; ".join(
+                    f"{key}: {_escape_table(value)}" for key, value in diagram.meta.items()
+                )
+            )
         if diagram.discarded["style_directives"] or diagram.discarded["click_handlers"]:
             output.append(
                 f"- discarded: {diagram.discarded['style_directives']} style directives, "
                 f"{diagram.discarded['click_handlers']} click handlers"
+            )
+        if diagram.unsupported_lines:
+            shown = ", ".join(str(line) for line in diagram.unsupported_lines[:12])
+            more = len(diagram.unsupported_lines) - 12
+            output.append(
+                f"- unsupported (not in IR; ledger each): "
+                f"{len(diagram.unsupported_lines)} statement(s) at line(s) {shown}"
+                + (f" … +{more} more" if more > 0 else "")
             )
         if diagram.fragments:
             fragments = ", ".join(
@@ -1355,7 +1830,9 @@ def to_json(path: Path, blocks: list[SourceBlock], selected: list[Diagram]) -> s
                     "source_line": diagram.source_line,
                     "direction": diagram.direction,
                     "analysis": analyze(diagram),
+                    "meta": diagram.meta,
                     "discarded": diagram.discarded,
+                    "unsupported_lines": diagram.unsupported_lines,
                     "fragments": diagram.fragments,
                     "notes": diagram.notes,
                     "nodes": [asdict(node) for node in diagram.nodes],

@@ -29,6 +29,9 @@ FLOW = ROOT / "scripts/fixtures/sample-flowchart.mmd"
 README_FIXTURE = ROOT / "scripts/fixtures/sample-readme-with-mermaid.md"
 ADVERSARIAL = ROOT / "scripts/fixtures/sample-adversarial.mmd"
 EXAMPLE = ROOT / "skills/inkline/assets/example-import-mermaid.html"
+GANTT = ROOT / "scripts/fixtures/sample-gantt.mmd"
+CLASS = ROOT / "scripts/fixtures/sample-class.mmd"
+QUADRANT = ROOT / "scripts/fixtures/sample-quadrant.mmd"
 
 
 def fail(message: str) -> None:
@@ -154,6 +157,9 @@ def check_files() -> None:
         README_FIXTURE,
         ADVERSARIAL,
         EXAMPLE,
+        GANTT,
+        CLASS,
+        QUADRANT,
     ):
         if not path.is_file():
             fail(f"missing {path.relative_to(ROOT)}")
@@ -789,7 +795,11 @@ def check_adversarial(tmp: Path) -> None:
             fail(f"chained/multi-target edge missing: {pair}")
     if not any(edge["label"] == "label --> remains text" for edge in edges):
         fail("arrow text inside a quoted edge label was split as syntax")
-    if diagram["discarded"] != {"style_directives": 4, "click_handlers": 1}:
+    if diagram["discarded"] != {
+        "style_directives": 4,
+        "click_handlers": 1,
+        "unsupported_statements": 0,
+    }:
         fail(f"discard counts wrong: {diagram['discarded']}")
     serialized = json.dumps(payload)
     if "example.invalid" in serialized:
@@ -893,6 +903,306 @@ C--xDave: cross
     ok("quoted participants, create, and the full sequence arrow vocabulary parse")
 
 
+def check_gantt(tmp: Path) -> None:
+    payload = json.loads(run_extract([str(GANTT), "--json"]))
+    diagram = payload["diagrams"][0]
+    analysis = diagram["analysis"]
+    nodes = {node["id"]: node for node in diagram["nodes"]}
+    edges = {(edge["source"], edge["target"]): edge for edge in diagram["edges"]}
+
+    if diagram["kind"] != "gantt" or diagram["direction"] != "LR":
+        fail("gantt kind or time direction was not retained")
+    if diagram["meta"] != {
+        "title": "Checkout rewrite — Q3 release",
+        "dateFormat": "YYYY-MM-DD",
+        "axisFormat": "%b %d",
+        "excludes": "weekends",
+    }:
+        fail(f"gantt title/dateFormat/axisFormat/excludes wrong: {diagram['meta']}")
+    if analysis["containers"] != 3 or nodes["api"]["parent"] != "section-2":
+        fail("gantt sections were not parsed as containers")
+    if nodes["api"]["label"] != "Payments API v2":
+        fail(f"gantt task label markup was not stripped: {nodes['api']['label']!r}")
+    if nodes["api"]["fields"] != [
+        "id: api",
+        "start: after interviews",
+        "duration: 10d",
+        "status: crit, active",
+    ]:
+        fail(f"gantt task id/start/duration/status wrong: {nodes['api']['fields']}")
+    if nodes["audit"]["fields"][1:3] != ["start: 2026-07-01", "duration: 5d"]:
+        fail("gantt explicit start date was not retained")
+    for milestone in ("freeze", "launch"):
+        if nodes[milestone]["shape"] != "milestone":
+            fail(f"gantt milestone {milestone} was not given the milestone shape")
+    # `after a b` fans in; an `after` chain runs audit → … → hypercare.
+    for pair in (
+        ("api", "wallet"),
+        ("ui", "wallet"),
+        ("audit", "interviews"),
+        ("wallet", "beta"),
+        ("beta", "freeze"),
+        ("freeze", "launch"),
+        ("launch", "hypercare"),
+    ):
+        if pair not in edges or edges[pair]["label"] != "after":
+            fail(f"gantt `after` dependency missing: {pair}")
+    if edges.get(("hypercare", "retro"), {}).get("label") != "until":
+        fail("gantt `until` end dependency was not resolved")
+    implicit = edges.get(("wallet", "__task_8"))
+    if implicit is None or implicit["label"] != "after (implicit)" or implicit["style"] != "dashed":
+        fail("gantt task with no start did not depend on the previous task")
+    if analysis["orphans"]:
+        fail("gantt tasks without dependencies were reported as droppable orphans")
+    if (analysis["node_budget"], analysis["edge_budget"]) != (12, 12):
+        fail("gantt budget does not follow type-gantt.md (12 tasks)")
+    if diagram["discarded"] != {
+        "style_directives": 1,
+        "click_handlers": 1,
+        "unsupported_statements": 0,
+    }:
+        fail(f"gantt discard counts wrong: {diagram['discarded']}")
+    if "example.invalid" in json.dumps(payload):
+        fail("gantt click URL crossed the trust boundary into output")
+
+    digest = run_extract([str(GANTT)])
+    for needle in (
+        "type candidates: gantt",
+        "budget: nodes ok (max 12), edges ok (max 12)",
+        "- meta: title: Checkout rewrite — Q3 release",
+    ):
+        if needle not in digest:
+            fail(f"gantt digest missing {needle!r}")
+
+    chain = tmp / "gantt-chain.mmd"
+    chain.write_text(
+        """gantt
+dateFormat YYYY-MM-DD
+section Only
+First :a, 2026-01-01, 2d
+Second :2d
+Third :c, after a, 1d
+Gate :milestone, m1, after c, 0d
+Plain milestone :milestone, 2026-01-09, 0d
+Notes for the team
+vert marker :vert, v1, 2026-01-05, 0d
+""",
+        encoding="utf-8",
+    )
+    chain_payload = json.loads(run_extract([str(chain), "--json"]))["diagrams"][0]
+    chain_edges = [(edge["source"], edge["target"]) for edge in chain_payload["edges"]]
+    if chain_edges != [("a", "__task_3"), ("a", "c"), ("c", "m1")]:
+        fail(f"gantt after/implicit chain wrong: {chain_edges}")
+    chain_nodes = {node["label"]: node for node in chain_payload["nodes"]}
+    if chain_nodes["Plain milestone"]["shape"] != "milestone":
+        fail("gantt milestone without an id lost its shape")
+    if chain_nodes["Gate"]["fields"][-1] != "status: milestone":
+        fail("gantt milestone status tag was not retained")
+    if chain_payload["unsupported_lines"] != [9] or chain_payload["discarded"]["unsupported_statements"] != 1:
+        fail(f"gantt prose line was not recorded for the ledger: {chain_payload['unsupported_lines']}")
+    if "unsupported (not in IR; ledger each): 1 statement(s) at line(s) 9" not in run_extract([str(chain)]):
+        fail("gantt digest did not surface the unsupported statement")
+
+    unknown = tmp / "gantt-unknown.mmd"
+    unknown.write_text("gantt\nTask :t1, after missing, 2d\n", encoding="utf-8")
+    expect_error([str(unknown)], "unknown task id `missing` at line 2")
+    malformed = tmp / "gantt-malformed.mmd"
+    malformed.write_text("gantt\nTask :a, b, c, d, e\n", encoding="utf-8")
+    expect_error([str(malformed)], "malformed task at line 2")
+    duplicate = tmp / "gantt-duplicate.mmd"
+    duplicate.write_text("gantt\nOne :a, 2026-01-01, 1d\nTwo :a, 2026-01-02, 1d\n", encoding="utf-8")
+    expect_error([str(duplicate)], "duplicate task id `a` at line 3")
+    ok("gantt parses: meta, sections, tags, milestones, after/until chains, ledger")
+
+
+def check_class_diagram(tmp: Path) -> None:
+    payload = json.loads(run_extract([str(CLASS), "--json"]))
+    diagram = payload["diagrams"][0]
+    analysis = diagram["analysis"]
+    nodes = {node["id"]: node for node in diagram["nodes"]}
+    edges = {(edge["source"], edge["target"]): edge for edge in diagram["edges"]}
+
+    if diagram["kind"] != "classDiagram" or diagram["direction"] != "LR":
+        fail("classDiagram kind or direction was not retained")
+    if nodes["PaymentMethod"]["shape"] != "interface" or nodes["OrderStatus"]["shape"] != "enumeration":
+        fail("class annotations were not retained as shapes")
+    if nodes["Repository"]["shape"] != "abstract":
+        fail("one-line `<<abstract>> Class` annotation was lost or overwritten")
+    if nodes["PaymentMethod"]["parent"] != "Billing" or nodes["Billing"]["shape"] != "container":
+        fail("namespace was not parsed as a container")
+    if nodes["Order"]["fields"] != [
+        "+UUID id",
+        "+List<LineItem> items",
+        "#OrderStatus status",
+        "+total() Money",
+        "+place()$",
+    ]:
+        fail(f"class block members or generics wrong: {nodes['Order']['fields']}")
+    if nodes["LineItem"]["fields"] != ["+int quantity", "~Money unitPrice"]:
+        fail(f"one-line members or `~` visibility wrong: {nodes['LineItem']['fields']}")
+    if "+authorize(amount Money) Result<Receipt>" not in nodes["CardPayment"]["fields"]:
+        fail("generic return type was not rendered as <...>")
+    if nodes["Customer"]["label"] != "Customer account":
+        fail(f"class label markup was not stripped: {nodes['Customer']['label']!r}")
+
+    expected = {
+        ("CardPayment", "PaymentMethod"): ("realization", "dashed", "implements"),
+        ("LineItem", "Order"): ("composition", "solid", "1..* -- 1 · contains"),
+        ("Order", "Customer"): ("aggregation", "solid", "0..* -- 1 · places"),
+        ("Order", "OrderStatus"): ("association", "solid", ""),
+        ("Order", "PaymentMethod"): ("dependency", "dashed", "pays with"),
+        ("Order", "Repository"): ("inheritance", "solid", ""),
+        ("Customer", "Order"): ("none", "solid", ""),
+    }
+    for pair, (arrowhead, style, label) in expected.items():
+        edge = edges.get(pair)
+        if edge is None or (edge["arrowhead"], edge["style"], edge["label"]) != (arrowhead, style, label):
+            fail(f"class relationship {pair} wrong: {edge}")
+    if not edges[("Customer", "Order")]["undirected"]:
+        fail("plain `--` link was not marked undirected")
+    if diagram["notes"] != ["Totals are computed, never stored"]:
+        fail("class note was not retained as inert text")
+    if diagram["unsupported_lines"] != [42]:
+        fail(f"lollipop interface was not recorded for the ledger: {diagram['unsupported_lines']}")
+    if diagram["discarded"]["style_directives"] != 1 or diagram["discarded"]["click_handlers"] != 1:
+        fail(f"class cssClass/link discards wrong: {diagram['discarded']}")
+    if "example.invalid" in json.dumps(payload):
+        fail("class link URL crossed the trust boundary into output")
+    if analysis["type_candidates"] != ["UML class", "ER / data model"]:
+        fail(f"class type candidates wrong: {analysis['type_candidates']}")
+    if (analysis["node_budget"], analysis["edge_budget"]) != (7, 8):
+        fail("class budget does not follow type-uml-class.md (7 classes, 8 relationships)")
+    digest = run_extract([str(CLASS)])
+    for needle in ("budget: nodes ok (max 7), edges ok (max 8)", "Result&lt;Receipt&gt;"):
+        if needle not in digest:
+            fail(f"class digest missing {needle!r}")
+
+    edge_cases = tmp / "class-edges.mmd"
+    edge_cases.write_text(
+        """classDiagram
+class Box~T~ {
+  +List~List~int~~ grid
+  +Map~K, V~ index
+  +get(i int) T
+}
+class Empty{}
+Box~T~ "1" <|--|> "many" Crate
+Crate "0..1" --o Pallet : stacked on
+Pallet <-- "*" Truck
+Truck --* Fleet
+Fleet "1" <.. Depot
+Box : +<img src=x onerror=alert(1)>size() int
+""",
+        encoding="utf-8",
+    )
+    case_payload = json.loads(run_extract([str(edge_cases), "--json"]))["diagrams"][0]
+    case_nodes = {node["id"]: node for node in case_payload["nodes"]}
+    case_edges = [
+        (edge["source"], edge["target"], edge["arrowhead"], edge["label"], edge["bidirectional"])
+        for edge in case_payload["edges"]
+    ]
+    if case_nodes["Box"]["label"] != "Box<T>":
+        fail(f"generic class name wrong: {case_nodes['Box']['label']!r}")
+    if case_nodes["Box"]["fields"][:2] != ["+List<List<int>> grid", "+Map<K, V> index"]:
+        fail(f"nested/multi-arg generics wrong: {case_nodes['Box']['fields']}")
+    if case_nodes["Box"]["fields"][-1] != "+size() int":
+        fail(f"HTML in a member was not stripped: {case_nodes['Box']['fields'][-1]!r}")
+    if case_nodes["Empty"]["fields"]:
+        fail("empty `class X{}` gained members")
+    if case_edges != [
+        ("Box", "Crate", "inheritance", "1 -- many", True),
+        ("Crate", "Pallet", "aggregation", "0..1 -- ? · stacked on", False),
+        ("Truck", "Pallet", "association", "* -- ?", False),
+        ("Truck", "Fleet", "composition", "", False),
+        ("Depot", "Fleet", "dependency", "? .. 1", False),
+    ]:
+        fail(f"class cardinality or marker normalization wrong: {case_edges}")
+
+    data_only = tmp / "class-data-only.mmd"
+    data_only.write_text("classDiagram\nA : +int id\nA --> B\n", encoding="utf-8")
+    data_payload = json.loads(run_extract([str(data_only), "--json"]))["diagrams"][0]
+    if data_payload["analysis"]["type_candidates"][0] != "ER / data model":
+        fail("class diagram without operations or inheritance did not prefer ER")
+
+    malformed = tmp / "class-malformed.mmd"
+    malformed.write_text("classDiagram\nA <|--\n", encoding="utf-8")
+    expect_error([str(malformed)], "malformed edge at line 2")
+    unterminated = tmp / "class-unterminated.mmd"
+    unterminated.write_text("classDiagram\nclass A {\n+int x\n", encoding="utf-8")
+    expect_error([str(unterminated)], "unterminated class block `A`")
+    ok("classDiagram parses: members, generics, annotations, namespaces, relationships")
+
+
+def check_quadrant(tmp: Path) -> None:
+    payload = json.loads(run_extract([str(QUADRANT), "--json"]))
+    diagram = payload["diagrams"][0]
+    analysis = diagram["analysis"]
+    points = {node["label"]: node for node in diagram["nodes"]}
+
+    if diagram["kind"] != "quadrantChart" or diagram["direction"] != "none":
+        fail("quadrantChart kind was not retained")
+    if diagram["meta"] != {
+        "title": "Roadmap bets — impact vs effort",
+        "x-axis low": "Low Effort",
+        "x-axis high": "High Effort",
+        "y-axis low": "Low Impact",
+        "y-axis high": "High Impact",
+        "quadrant-1": "Plan carefully",
+        "quadrant-2": "Do first",
+        "quadrant-3": "Fill-ins",
+        "quadrant-4": "Avoid",
+    }:
+        fail(f"quadrant title/axes/quadrant labels wrong: {diagram['meta']}")
+    if len(points) != 6 or diagram["edges"]:
+        fail("quadrant points were mis-parsed")
+    if points["One-click reorder"]["fields"] != ["x: 0.2", "y: 0.85", "quadrant-2 (Do first)"]:
+        fail(f"quadrant point fields wrong: {points['One-click reorder']['fields']}")
+    if points["Search rewrite"]["fields"][-1] != "on axis":
+        fail("a point on the 0.5 midline was not flagged as on-axis")
+    if "Dark theme" not in points or points["Dark theme"]["fields"][-1] != "quadrant-3 (Fill-ins)":
+        fail("`:::class` leaked into a point name or its quadrant was wrong")
+    if diagram["discarded"]["style_directives"] != 3:
+        fail(f"inline point styling/classDef were not discarded: {diagram['discarded']}")
+    if analysis["orphans"] or analysis["type_candidates"] != ["quadrant"]:
+        fail("quadrant points were offered as droppable orphans or wrong candidates")
+
+    edges = tmp / "quadrant-edges.mmd"
+    edges.write_text(
+        """quadrantChart
+x-axis Only Low
+Origin: [0, 0]
+Corner: [1, 1]
+Edge "<b>bold</b>": [1.0, 0.0]
+Negative zero: [-0, 0.25]
+""",
+        encoding="utf-8",
+    )
+    edge_payload = json.loads(run_extract([str(edges), "--json"]))["diagrams"][0]
+    edge_points = {node["label"]: node["fields"] for node in edge_payload["nodes"]}
+    if edge_payload["meta"] != {"x-axis low": "Only Low"}:
+        fail(f"x-axis with only a low label wrong: {edge_payload['meta']}")
+    if edge_points.get("Origin") != ["x: 0", "y: 0", "quadrant-3"]:
+        fail(f"point at 0 wrong: {edge_points.get('Origin')}")
+    if edge_points.get("Corner") != ["x: 1", "y: 1", "quadrant-1"]:
+        fail(f"point at 1 wrong: {edge_points.get('Corner')}")
+    if 'Edge "bold"' not in edge_points:
+        fail(f"point label markup was not stripped: {list(edge_points)}")
+    if edge_points.get("Negative zero", [""])[0] != "x: 0":
+        fail("-0 was not normalized to 0")
+
+    for name, line, message in (
+        ("over", "Too far: [1.01, 0.5]", "point out of range at line 2"),
+        ("under", "Too low: [0.5, -0.1]", "point out of range at line 2"),
+        ("text", "Words: [high, 0.5]", "malformed point at line 2"),
+        ("nan", "Not a number: [nan, 0.5]", "malformed point at line 2"),
+        ("missing", "Missing: [0.5]", "malformed point at line 2"),
+    ):
+        bad = tmp / f"quadrant-{name}.mmd"
+        bad.write_text(f"quadrantChart\n{line}\n", encoding="utf-8")
+        expect_error([str(bad)], message)
+    ok("quadrantChart parses: title, axes, quadrant labels, points, 0..1 bounds")
+
+
 def check_errors_and_limits(tmp: Path) -> None:
     bad = tmp / "not-mermaid.txt"
     bad.write_text("flowchart TD\nA --> B\n", encoding="utf-8")
@@ -918,8 +1228,13 @@ def check_errors_and_limits(tmp: Path) -> None:
     pie.write_text('pie title Pets\n  "Dogs" : 4\n', encoding="utf-8")
     expect_error(
         [str(pie)],
-        "unsupported diagram kind: `pie` (supported: flowchart, sequenceDiagram, stateDiagram-v2, erDiagram)",
+        "unsupported diagram kind: `pie` (supported: flowchart, sequenceDiagram, "
+        "stateDiagram-v2, erDiagram, gantt, classDiagram, quadrantChart)",
     )
+    for kind in ("mindmap", "timeline", "journey", "gitGraph"):
+        still_unsupported = tmp / f"{kind}.mmd"
+        still_unsupported.write_text(f"{kind}\n  root\n", encoding="utf-8")
+        expect_error([str(still_unsupported)], f"unsupported diagram kind: `{kind}`")
 
     malformed = tmp / "malformed.mmd"
     malformed.write_text("flowchart TD\nA -->\n", encoding="utf-8")
@@ -1022,6 +1337,50 @@ def check_errors_and_limits(tmp: Path) -> None:
     ok("all documented exit-2 paths and resource caps fire specifically")
 
 
+def check_review_regressions(tmp: Path) -> None:
+    """Valid Mermaid the first 1.2.0 parsers rejected or misread."""
+    names = tmp / "class-names.mmd"
+    names.write_text(
+        "classDiagram\n"
+        "  class order-item\n"
+        '  Order "1" --> "*" order-item : contains\n'
+        "  Änderung --> Bestellung\n"
+        "  order-item-->Cart\n"
+        "  class Box~List~int~~\n"
+        "  Box : +List~Map~K,V~~ items\n"
+        "  Foo : +bar~img/src=x/onerror=alert(1)~ baz\n",
+        encoding="utf-8",
+    )
+    diagram = json.loads(run_extract([str(names), "--json"]))["diagrams"][0]
+    nodes = {node["id"]: node for node in diagram["nodes"]}
+    edges = {(edge["source"], edge["target"]) for edge in diagram["edges"]}
+    for pair in (("Order", "order-item"), ("Änderung", "Bestellung"), ("order-item", "Cart")):
+        if pair not in edges:
+            fail(f"class relationship with a dashed or non-ASCII name was lost: {pair} not in {sorted(edges)}")
+    if nodes["Box"]["label"] != "Box<List<int>>" or nodes["Box"]["fields"] != ["+List<Map<K,V>> items"]:
+        fail(f"nested generics wrong: {nodes['Box']}")
+    if any("<" in field for field in nodes["Foo"]["fields"]):
+        fail(f"tilde text that is not a type became markup-like brackets: {nodes['Foo']['fields']}")
+
+    gantt = tmp / "gantt-keyword-names.mmd"
+    gantt.write_text(
+        "gantt\n"
+        "  dateFormat YYYY-MM-DD\n"
+        "  axisFormat %H:%M\n"
+        "  weekday monday\n"
+        "  Weekday standups : s1, 2024-01-01, 5d\n"
+        "  Title review : t2, after s1, 1d\n",
+        encoding="utf-8",
+    )
+    diagram = json.loads(run_extract([str(gantt), "--json"]))["diagrams"][0]
+    labels = {node["label"] for node in diagram["nodes"]}
+    if not {"Weekday standups", "Title review"} <= labels:
+        fail(f"a task whose name starts with a gantt keyword was swallowed: {sorted(labels)}")
+    if diagram["meta"].get("axisFormat") != "%H:%M" or diagram["meta"].get("weekday") != "monday":
+        fail(f"gantt meta keywords not parsed: {diagram['meta']}")
+    ok("class names with dashes and non-ASCII letters, safe generics, and keyword-named gantt tasks")
+
+
 def check_docs_and_wiring() -> None:
     import_text = IMPORT_REF.read_text(encoding="utf-8")
     for needle in (
@@ -1099,6 +1458,10 @@ def main() -> int:
         check_legacy_stdout_encoding(tmp)
         check_sequence_grammar_forms(tmp)
         check_adversarial(tmp)
+        check_gantt(tmp)
+        check_class_diagram(tmp)
+        check_quadrant(tmp)
+        check_review_regressions(tmp)
         check_errors_and_limits(tmp)
         check_docs_and_wiring()
     print("\nAll Mermaid import gates passed.")

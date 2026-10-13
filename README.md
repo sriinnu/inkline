@@ -18,6 +18,20 @@ self-contained HTML file with inline SVG, exportable to SVG or PNG, always in th
 
 Step-by-step per agent, with checks, updates and troubleshooting: **[docs/getting-started.md](docs/getting-started.md)**. Quick reference:
 
+**Fastest:** one command installs Inkline into every agent it finds on this machine, each through its own route:
+
+```bash
+python3 scripts/install.py                 # status: which agents you have, where Inkline is installed
+python3 scripts/install.py install         # install everywhere (or name agents: install codex ribhu)
+python3 scripts/install.py update          # later, update everywhere
+```
+
+No checkout? Pipe it straight from GitHub (needs `gh auth login`, because the repo is private):
+
+```bash
+gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/scripts/install.py | python3 - install
+```
+
 One skill folder (`skills/inkline/`) serves every host; each host gets only the thin adapter it needs.
 The repo is private, so the installing machine needs GitHub access to `sriinnu/inkline` (for example `gh auth login`).
 
@@ -82,8 +96,10 @@ One accent per diagram, hairline rules, generous whitespace.
 Agents don't read all 44 type references. `skills/inkline/scripts/pick_type.py "<request>"` scores the request against a
 curated catalog (`references/catalog.json`: keywords per type, behavior patterns and domain variants, plus terms
 generated from each reference) and names the 2–3 files to load. When it isn't confident it says so, and the agent reads
-the one-page `references/catalog.md` instead. Routing is measured on an independent, frozen request set
-(`scripts/fixtures/`): **93% precision when confident**, the right type in the top 3 for 83%.
+the one-page `references/catalog.md` instead. Routing is measured on two independent, frozen request sets
+(`scripts/fixtures/pick-type-blind2.json` and `blind3.json`, the second in four languages): the first pick is right
+for **68% and 71%**, and **93–94% when the router is confident**. About half of requests fall below the
+confidence bar, and for those the agent reads the catalog page.
 
 **Industrial pack:** UNS / MQTT topic tree, Purdue / ISA-95 levels, ISA-18.2 alarm lifecycle
 ([`pack-industrial.md`](skills/inkline/references/pack-industrial.md)).
@@ -98,16 +114,11 @@ the one-page `references/catalog.md` instead. Routing is measured on an independ
 
 ## Develop
 
-Python 3.10+. Checks live in `scripts/`:
+Python 3.10+, standard library only. Every check lives in `scripts/`, and one command runs them all; CI runs the same
+command on every push and pull request (`.github/workflows/checks.yml`):
 
 ```bash
-python scripts/verify-contrast.py
-python scripts/lint-skin.py --all --baseline
-python scripts/test-pick-type.py
-python scripts/build-catalog.py --check
-python scripts/verify-doctor.py
-python scripts/verify-motion.py --shipped
-python scripts/verify-semantic-motion.py   # also enforces the 40,000-byte SKILL.md cap
+python scripts/run-all.py          # every verify, test and lint script (-k <name> to filter, --list to preview)
 claude plugin validate .
 python scripts/package-skill.py   # dist/inkline-skill.zip for Claude chat (Settings → Capabilities → Skills)
 ```

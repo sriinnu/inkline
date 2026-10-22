@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""install.py finds agents, gives each one route, and never replaces a folder it does not own.
+
+Runs against a throwaway home with stub agent CLIs on PATH, so no real agent is touched.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+INSTALL = ROOT / "scripts" / "install.py"
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}")
+    sys.exit(1)
+
+
+def stub(bin_dir: Path, name: str) -> None:
+    if os.name == "nt":
+        (bin_dir / f"{name}.cmd").write_text("@exit /b 1\n", encoding="utf-8")
+    else:
+        path = bin_dir / name
+        path.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        path.chmod(0o755)
+
+
+def run(home: Path, *args: str) -> str:
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PATH": str(home / "bin")}
+    proc = subprocess.run([sys.executable, "-I", str(INSTALL), *args], capture_output=True, text=True, env=env)
+    return proc.stdout + proc.stderr
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        bin_dir = home / "bin"
+        bin_dir.mkdir()
+        for name in ("kiro-cli", "gemini", "codex"):
+            stub(bin_dir, name)
+        (home / ".cursor").mkdir()
+        foreign = home / ".qwen" / "skills" / "inkline"
+        foreign.mkdir(parents=True)
+        (foreign / "SKILL.md").write_text("---\nname: someone-else\n---\n", encoding="utf-8")
+
+        status = run(home)
+        if "read here by: gemini, cursor" not in status:
+            fail(f"status must name the agents that read ~/.agents/skills:\n{status}")
+
+        plan = run(home, "install", "--dry-run")
+        if "- kiro: install" not in plan or "- agents: install" not in plan:
+            fail(f"dry run must plan kiro and the shared folder:\n{plan}")
+        if "- codex: covered by ~/.agents/skills" not in plan or "codex plugin" in plan:
+            fail(f"codex must use the shared folder instead of a duplicate plugin:\n{plan}")
+        if "qwen" in plan or "claude" in plan or (home / ".agents").exists():
+            fail(f"dry run touched an undetected agent or wrote files:\n{plan}")
+
+        out = run(home, "install", "kiro", "agents")
+        for folder in (".kiro/skills/inkline", ".agents/skills/inkline"):
+            if not (home / folder / "SKILL.md").is_file():
+                fail(f"install did not create {folder}:\n{out}")
+
+        out = run(home, "install", "qwen")
+        stub(bin_dir, "qwen")
+        out = run(home, "install", "qwen")
+        if "someone-else" not in (foreign / "SKILL.md").read_text(encoding="utf-8"):
+            fail(f"a folder that is not an Inkline install was replaced:\n{out}")
+
+        out = run(home, "uninstall", "kiro", "agents")
+        if (home / ".kiro/skills/inkline").exists() or (home / ".agents/skills/inkline").exists():
+            fail(f"uninstall left a copy behind:\n{out}")
+    print("OK install: shared-folder detection, one route per agent, safe replace and uninstall")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

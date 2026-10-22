@@ -1,6 +1,6 @@
 # User Journey Map
 
-**Best for:** what a person does across the stages of an experience and how it *feels* at each one. The sentiment curve is the load-bearing element — without it this is just a process diagram with extra rows, so if you can't name a sentiment for every stage, use **Process** or **Timeline** instead.
+**Best for:** what a person does across the stages of an experience and how it *feels* at each one. The sentiment curve is the load-bearing element — without it this is just a process diagram with extra rows, so if you can't name a sentiment for every stage, use **Process** or **Timeline** instead. If the claim is what staff and systems do behind each stage, use **Service blueprint** (`type-service-blueprint.md`).
 
 ## Layout conventions
 

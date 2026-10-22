@@ -19,8 +19,16 @@ Each agent gets its own native route, so updates keep working the normal way:
     pi        Pi package (git:github.com/sriinnu/inkline)
     opencode  skill folder ~/.config/opencode/skills/inkline
     ribhu     skill folder ~/.ribhu/skills/inkline plus /inkline-* commands
-    agents    shared folder ~/.agents/skills/inkline (Cursor, Cline, ...); only when named,
-              because Codex, Pi and OpenCode read it too and would list Inkline twice
+    kiro      skill folder ~/.kiro/skills/inkline
+    qwen      skill folder ~/.qwen/skills/inkline
+    cline     skill folder ~/.cline/skills/inkline
+    agents    shared folder ~/.agents/skills/inkline, read by Gemini CLI, Copilot, Cursor,
+              Windsurf, Roo, Kilo, Factory Droid, Goose, Zed, Junie, Augment and Amp.
+              Installed when one of those is found, and skipped when Codex, Pi or
+              OpenCode already has Inkline, because they read it too (--force overrides)
+
+Without Python, `npx skills add sriinnu/inkline -g -s inkline` installs the skill folder
+for the agents the skills CLI knows; import and export still need Python.
 
 Folder installs copy from this checkout, or from a managed clone at ~/.inkline/src
 when run without one. `update` pulls that managed clone; it never touches your own
@@ -43,10 +51,23 @@ MANAGED_CLONE = Path.home() / ".inkline" / "src"
 FOLDERS = {
     "opencode": Path.home() / ".config" / "opencode" / "skills" / "inkline",
     "ribhu": Path.home() / ".ribhu" / "skills" / "inkline",
+    "kiro": Path.home() / ".kiro" / "skills" / "inkline",
+    "qwen": Path.home() / ".qwen" / "skills" / "inkline",
+    "cline": Path.home() / ".cline" / "skills" / "inkline",
     "agents": Path.home() / ".agents" / "skills" / "inkline",
 }
 # agent -> CLI that must be on PATH for the agent to count as present
-BINARIES = {"claude": "claude", "codex": "codex", "pi": "pi", "opencode": "opencode", "ribhu": "ribhu", "agents": None}
+BINARIES = {
+    "claude": "claude", "codex": "codex", "pi": "pi", "opencode": "opencode", "ribhu": "ribhu",
+    "kiro": "kiro-cli", "qwen": "qwen", "cline": "cline", "agents": None,
+}
+# Agents with no route of their own that read ~/.agents/skills: a CLI on PATH or a config folder.
+SHARED_ROOT_ONLY = {
+    "gemini": ("gemini", ".gemini"), "copilot": ("copilot", ".copilot"), "cursor": ("cursor-agent", ".cursor"),
+    "windsurf": (None, ".codeium/windsurf"), "roo": (None, ".roo"), "kilo": (None, ".kilo"),
+    "droid": ("droid", ".factory"), "goose": ("goose", ".config/goose"), "zed": ("zed", ".config/zed"),
+    "junie": ("junie", ".junie"), "augment": ("auggie", ".augment"), "amp": ("amp", ".config/amp"),
+}
 ORDER = list(BINARIES)
 # Agents that also scan ~/.agents/skills; installing "agents" next to them duplicates the skill.
 SHARED_ROOT_READERS = ("codex", "pi", "opencode")
@@ -121,7 +142,15 @@ def is_inkline_folder(path: Path) -> bool:
         return False
 
 
+def shared_root_agents() -> list[str]:
+    """Agents found on this machine that only see Inkline through ~/.agents/skills."""
+    return [name for name, (binary, folder) in SHARED_ROOT_ONLY.items()
+            if (binary and shutil.which(binary)) or (Path.home() / folder).is_dir()]
+
+
 def present(agent: str) -> bool:
+    if agent == "agents":
+        return bool(shared_root_agents())
     binary = BINARIES[agent]
     return binary is not None and shutil.which(binary) is not None
 
@@ -220,8 +249,10 @@ def act(run: Runner, agent: str, action: str, link: bool) -> int:
 def print_status(run: Runner) -> None:
     print(f"{'agent':10}{'on PATH':10}inkline")
     for agent in ORDER:
-        found = "n/a" if BINARIES[agent] is None else ("yes" if present(agent) else "no")
+        found = "yes" if present(agent) else "no"
         print(f"{agent:10}{found:10}{state(run, agent)}")
+    readers = shared_root_agents()
+    print(f"\nagents = ~/.agents/skills, read here by: {', '.join(readers) if readers else 'none found'}")
 
 
 def main() -> int:
@@ -249,6 +280,10 @@ def main() -> int:
         targets = list(dict.fromkeys(args.agents))
     elif args.action == "install":
         targets = [a for a in ORDER if present(a)]
+        if "agents" in targets and "codex" in targets and not state(run, "codex").startswith("installed"):
+            # Codex reads ~/.agents/skills too, and its plugin adds no commands: one copy serves both.
+            targets.remove("codex")
+            print("- codex: covered by ~/.agents/skills, which it reads; plugin skipped so Inkline loads once")
     else:
         targets = [a for a in ORDER if state(run, a).startswith("installed")]
     if not targets:
@@ -257,14 +292,16 @@ def main() -> int:
 
     status = 0
     for agent in targets:
-        if args.action != "uninstall" and agent != "agents" and BINARIES[agent] and not present(agent):
+        if args.action != "uninstall" and agent != "agents" and not present(agent):
             print(f"- {agent}: skipped, `{BINARIES[agent]}` is not on PATH")
             continue
         if agent == "agents" and args.action == "install" and not args.force:
             dupes = [a for a in SHARED_ROOT_READERS if state(run, a).startswith("installed")]
             if dupes:
+                readers = shared_root_agents()
                 print(f"- agents: skipped, {', '.join(dupes)} already have Inkline and also read ~/.agents/skills "
-                      "(it would load twice). Pass --force to install anyway.")
+                      "(it would load twice). Pass --force to install anyway"
+                      + (f"; {', '.join(readers)} see Inkline only through it." if readers else "."))
                 continue
         if args.action == "install" and state(run, agent).startswith("installed") and agent not in FOLDERS:
             print(f"- {agent}: already installed (use `update`)")

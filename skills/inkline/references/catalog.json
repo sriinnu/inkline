@@ -103,6 +103,86 @@
     "order lifecycle",
     "waits and retries"
    ]
+  },
+  {
+   "name": "ML training / serving pipeline",
+   "type": "data-flow",
+   "keywords": [
+    "ml pipeline",
+    "training pipeline",
+    "model training",
+    "model serving",
+    "feature store",
+    "model registry",
+    "mlops",
+    "inference",
+    "retraining",
+    "training serving skew",
+    "model deployment"
+   ]
+  },
+  {
+   "name": "RAG pipeline",
+   "type": "data-flow",
+   "keywords": [
+    "rag",
+    "retrieval augmented",
+    "retrieval-augmented",
+    "vector store",
+    "vector database",
+    "embeddings",
+    "chunking",
+    "reranker",
+    "rerank",
+    "citations",
+    "semantic search"
+   ]
+  },
+  {
+   "name": "Agent loop",
+   "type": "loop",
+   "keywords": [
+    "agent loop",
+    "ai agent",
+    "llm agent",
+    "tool calls",
+    "tool calling",
+    "plan act observe",
+    "react loop",
+    "agentic",
+    "coding agent",
+    "tool use",
+    "stop condition"
+   ]
+  },
+  {
+   "name": "Incident timeline / postmortem",
+   "type": "timeline",
+   "keywords": [
+    "incident timeline",
+    "postmortem",
+    "post-mortem",
+    "outage",
+    "incident review",
+    "time to detect",
+    "time to mitigate",
+    "mttr",
+    "sev1",
+    "root cause timeline",
+    "rca"
+   ]
+  },
+  {
+   "name": "Runbook decision flow",
+   "type": "flowchart",
+   "keywords": [
+    "runbook",
+    "playbook",
+    "alert fires",
+    "remediation",
+    "incident response",
+    "triage steps"
+   ]
   }
  ],
  "types": [
@@ -949,6 +1029,26 @@
    ]
   },
   {
+   "id": "service-blueprint",
+   "name": "Service blueprint",
+   "use_when": "What the customer sees vs what staff and systems do behind it, stage by stage, split by a line of visibility",
+   "keywords": [
+    "service blueprint",
+    "frontstage",
+    "backstage",
+    "line of visibility",
+    "onstage",
+    "offstage",
+    "support processes",
+    "customer actions",
+    "physical evidence",
+    "behind the scenes",
+    "service design",
+    "line of interaction"
+   ],
+   "avoid": "how it feels per stage → journey; team handoffs without a customer view → swimlane"
+  },
+  {
    "id": "deployment",
    "name": "Deployment",
    "use_when": "Where software runs — zones, hosts, artifacts, replicas, ports",
@@ -1087,7 +1187,6 @@
    "property",
    "reconnect",
    "redesign",
-   "service",
    "snapshot",
    "structural",
    "survive",
@@ -1133,7 +1232,6 @@
    "onboard",
    "rout",
    "should",
-   "support",
    "tree",
    "triage",
    "user"
@@ -1287,7 +1385,6 @@
    "pass",
    "reinforc",
    "ring",
-   "shar",
    "state",
    "work",
    "writ"
@@ -1319,7 +1416,6 @@
    "first",
    "hierarchical",
    "implement",
-   "load",
    "parent",
    "pattern",
    "semantic",
@@ -1343,8 +1439,7 @@
    "report",
    "role",
    "rout",
-   "structure",
-   "support"
+   "structure"
   ],
   "layers": [
    "abstraction",
@@ -1408,7 +1503,6 @@
    "meet",
    "overlap",
    "sets",
-   "shar",
    "style",
    "viable"
   ],
@@ -1525,10 +1619,8 @@
    "once",
    "rate",
    "scan",
-   "service",
    "sprint",
    "stand",
-   "support",
    "tabulat",
    "ticket",
    "trace",
@@ -1633,7 +1725,6 @@
    "cover",
    "division",
    "divisional",
-   "does",
    "enter",
    "gate",
    "handoff",
@@ -1665,7 +1756,6 @@
    "policy",
    "promot",
    "quality",
-   "stag",
    "storage",
    "tier",
    "tool",
@@ -1677,7 +1767,6 @@
    "canonical",
    "case",
    "consum",
-   "does",
    "engine",
    "initiat",
    "move",
@@ -1765,7 +1854,6 @@
    "small",
    "split",
    "splitt",
-   "stag",
    "thicknes",
    "volume",
    "width"
@@ -1829,7 +1917,6 @@
    "kanban",
    "lane",
    "limit",
-   "load",
    "moving",
    "plus",
    "progres",
@@ -1844,20 +1931,54 @@
   ],
   "journey": [
    "bear",
+   "behind",
+   "blueprint",
+   "claim",
    "curve",
-   "does",
    "element",
    "experience",
    "extra",
    "feel",
-   "load",
    "name",
    "person",
    "rows",
    "sentiment",
-   "stag",
+   "staff",
    "stage",
    "timeline"
+  ],
+  "service-blueprint": [
+   "above",
+   "action",
+   "actually",
+   "backstage",
+   "bear",
+   "behind",
+   "below",
+   "bill",
+   "check",
+   "custom",
+   "element",
+   "even",
+   "failure",
+   "fraud",
+   "frontstage",
+   "grid",
+   "hidden",
+   "line",
+   "look",
+   "queue",
+   "retry",
+   "runs",
+   "sees",
+   "simple",
+   "split",
+   "staff",
+   "stage",
+   "stay",
+   "still",
+   "though",
+   "visibility"
   ],
   "deployment": [
    "actually",
@@ -1920,7 +2041,6 @@
    "servic",
    "several",
    "shap",
-   "shar",
    "specifically",
    "structurally",
    "tree"

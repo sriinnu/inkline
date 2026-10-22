@@ -1,0 +1,3 @@
+# Not a workflow: label config that lives next to workflows.
+bug:
+  color: red

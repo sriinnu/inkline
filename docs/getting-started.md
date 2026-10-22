@@ -46,6 +46,8 @@ gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/sc
 ```
 
 That keeps a clone in `~/.inkline/src` for the folder-based agents. The per-agent steps below are what it runs.
+On Windows PowerShell, use `python` in place of `python3`. Without Python, `npx skills add sriinnu/inkline -g -s inkline`
+installs the skill folder (skill only; the scripts for export and import still need Python).
 
 Jump to yours. Every route installs the same skill folder, `skills/inkline/`.
 
@@ -128,13 +130,25 @@ python ~/code/inkline/scripts/install-skill.py ribhu
 > ribhu ties an allow to the exact contents of `SKILL.md`. After every Inkline update, run
 > `/skills allow inkline` again.
 
+### Kiro, Qwen Code, Cline
+
+Each reads its own folder (`~/.kiro/skills`, `~/.qwen/skills`, `~/.cline/skills`):
+
+```bash
+python ~/code/inkline/scripts/install-skill.py kiro     # or qwen, cline
+```
+
 ### Any other agent that reads `~/.agents/skills`
 
-Cursor, Cline and similar:
+Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf, Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
+Augment and Amp all read this one folder,
+so a single install covers every one of them:
 
 ```bash
 python ~/code/inkline/scripts/install-skill.py agents
 ```
+
+Codex reads it too, so skip the Codex plugin when you use this route (`install.py` does that for you).
 
 ---
 
@@ -169,7 +183,7 @@ Good habits:
 - **Dark mode:** ask for an *auto-theme* diagram to get one file that follows the reader's light/dark setting.
 
 - **Name the type** if you know it: architecture, sequence, state machine, ER, Gantt, swimlane, Sankey…
-  There are 44; see the README.
+  There are 45; see the README.
 - **Say where to save it**, for example *"save to docs/diagrams/"*.
 - **Ask for one diagram at a time.** Above 9 boxes, Inkline splits into an overview plus a detail diagram.
 

@@ -286,6 +286,28 @@ def check_relative_geometry(tmp: Path) -> None:
     ok("relative child positions resolve parent dimensions/offsets independent of cell order")
 
 
+def check_hidden_cells(tmp: Path) -> None:
+    path = tmp / "hidden.drawio"
+    path.write_text(
+        '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
+        '<mxCell id="layer" value="Draft" parent="0" visible="0"/>'
+        '<mxCell id="a" value="Shown" vertex="1" parent="1"><mxGeometry x="0" y="0" width="80" height="40" as="geometry"/></mxCell>'
+        '<mxCell id="b" value="Off" vertex="1" parent="1" visible="0"><mxGeometry x="100" y="0" width="80" height="40" as="geometry"/></mxCell>'
+        '<mxCell id="c" value="Draft node" vertex="1" parent="layer"><mxGeometry x="200" y="0" width="80" height="40" as="geometry"/></mxCell>'
+        '<mxCell id="e" edge="1" parent="layer" source="a" target="c"><mxGeometry relative="1" as="geometry"/></mxCell>'
+        '</root></mxGraphModel>',
+        encoding="utf-8",
+    )
+    page = json.loads(run_extract([str(path), "--json"]))["pages"][0]
+    if [node["id"] for node in page["nodes"]] != ["a"] or page["edges"] or page["hidden_cells"] != 3:
+        fail(f"hidden cells and hidden layers must be skipped and counted: {page}")
+    if "hidden cells skipped: 3" not in run_extract([str(path)]):
+        fail("digest must report how many hidden cells were skipped")
+    expect_extract_error([str(path), "--page", "\u00b2"], "no page")
+    expect_extract_error([str(path), "--out", str(tmp)], "cannot write")
+    ok('visible="0" cells and layers are skipped and counted; odd page digits and unwritable --out fail cleanly')
+
+
 def check_nested_geometry(tmp: Path) -> None:
     cells = (
         '<mxCell id="outer" value="Outer" vertex="1" parent="1">'
@@ -802,6 +824,7 @@ def main() -> int:
         check_parse_raw()
         check_arrow_directions(tmp)
         check_relative_geometry(tmp)
+        check_hidden_cells(tmp)
         check_nested_geometry(tmp)
         check_nested_relative_geometry(tmp)
         check_bom_prefixed(tmp)

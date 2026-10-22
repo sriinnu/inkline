@@ -1,0 +1,46 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Sample stack
+Parameters:
+  DbPassword:
+    Type: String
+    Default: canary-cfn-param-default-3c
+    NoEcho: true
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+  Bucket:
+    Type: AWS::S3::Bucket
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies:
+        - PolicyName: s3
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Resource: !Sub "${Bucket.Arn}/*"
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: Subnet
+    Properties:
+      Role: !GetAtt Role.Arn
+      Environment:
+        Variables:
+          BUCKET: !Ref Bucket
+          REGION: !Sub "${AWS::Region}"
+      Code:
+        ZipFile: |
+          def handler(e, c):
+              return "{{not a template}}"
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      MasterUserPassword: !Ref DbPassword
+      DBSubnetGroupName: !GetAtt [Subnet, Id]
+      Tags: [{Key: a, Value: !Ref Vpc}]

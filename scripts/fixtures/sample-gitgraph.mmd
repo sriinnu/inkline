@@ -1,0 +1,19 @@
+---
+title: Release train
+---
+gitGraph TB:
+  accTitle: Release branches
+  commit id: "init"
+  commit id: "api" tag: "v0.1"
+  branch develop order: 2
+  checkout develop
+  commit id: "feat-a" msg: "Add search"
+  branch "hotfix/login" order: 1
+  commit id: "fix" type: HIGHLIGHT
+  checkout main
+  merge "hotfix/login" tag: "v0.1.1"
+  switch develop
+  commit
+  cherry-pick id: "fix"
+  checkout main
+  merge develop id: "release" type: REVERSE tag: "v1.0"

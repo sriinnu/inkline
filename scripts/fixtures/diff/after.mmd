@@ -1,0 +1,19 @@
+flowchart LR
+  subgraph edge[Edge]
+    web[Web App]
+    cdn[CDN]
+  end
+  subgraph core[Core Services]
+    api[API Gateway v2]
+    auth[Auth Service]
+    billing[Billing Service]
+  end
+  subgraph data[Data]
+    db[(Postgres)]
+  end
+  web -->|HTTPS| cdn
+  cdn -->|HTTPS| api
+  api -->|verify token| auth
+  api -->|charge| billing
+  auth --> db
+  billing --> db

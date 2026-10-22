@@ -1,0 +1,70 @@
+{
+ "store": {
+  "page:p1": {
+   "typeName": "page",
+   "id": "page:p1",
+   "name": "Page 1",
+   "index": "a1"
+  },
+  "shape:a": {
+   "typeName": "shape",
+   "id": "shape:a",
+   "type": "geo",
+   "parentId": "page:p1",
+   "x": 0,
+   "y": 0,
+   "props": {
+    "geo": "rectangle",
+    "w": 100,
+    "h": 50,
+    "text": "Client"
+   }
+  },
+  "shape:b": {
+   "typeName": "shape",
+   "id": "shape:b",
+   "type": "geo",
+   "parentId": "page:p1",
+   "x": 300,
+   "y": 0,
+   "props": {
+    "geo": "rectangle",
+    "w": 100,
+    "h": 50,
+    "text": "Server"
+   }
+  },
+  "shape:ab": {
+   "typeName": "shape",
+   "id": "shape:ab",
+   "type": "arrow",
+   "parentId": "page:p1",
+   "x": 0,
+   "y": 0,
+   "props": {
+    "text": "HTTPS",
+    "arrowheadStart": "none",
+    "arrowheadEnd": "arrow",
+    "start": {
+     "type": "binding",
+     "boundShapeId": "shape:a",
+     "normalizedAnchor": {
+      "x": 0.5,
+      "y": 0.5
+     }
+    },
+    "end": {
+     "type": "binding",
+     "boundShapeId": "shape:b",
+     "normalizedAnchor": {
+      "x": 0.5,
+      "y": 0.5
+     }
+    }
+   }
+  }
+ },
+ "schema": {
+  "schemaVersion": 1
+ }
+}

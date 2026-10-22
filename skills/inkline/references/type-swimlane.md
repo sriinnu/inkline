@@ -2,6 +2,8 @@
 
 **Best for:** cross-functional processes, RACI-style flows, vendor handoffs, multi-team shipping workflows.
 
+Not this type when the lanes are customer / frontstage / backstage and the point is what the customer can see — use **Service blueprint** (`type-service-blueprint.md`).
+
 ## Layout conventions
 - Horizontal lanes (or vertical columns) — one per actor/team. Label each lane in the left margin (or top) with an `eyebrow`-role label.
 - Lane dividers: 1px hairlines.

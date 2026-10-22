@@ -1,0 +1,723 @@
+{
+ "tldrawFileFormatVersion": 1,
+ "schema": {
+  "schemaVersion": 2,
+  "sequences": {}
+ },
+ "records": [
+  {
+   "typeName": "document",
+   "id": "document:document",
+   "name": "",
+   "gridSize": 10,
+   "meta": {}
+  },
+  {
+   "typeName": "page",
+   "id": "page:infra",
+   "name": "Infra",
+   "index": "a2",
+   "meta": {}
+  },
+  {
+   "typeName": "page",
+   "id": "page:checkout",
+   "name": "Checkout flow",
+   "index": "a1",
+   "meta": {}
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:start",
+   "type": "geo",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 100,
+   "rotation": 0,
+   "index": "a1",
+   "props": {
+    "geo": "ellipse",
+    "w": 120,
+    "h": 60,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Start"
+        }
+       ]
+      }
+     ]
+    },
+    "color": "black",
+    "fill": "none",
+    "dash": "draw"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:frame",
+   "type": "frame",
+   "parentId": "page:checkout",
+   "x": 200,
+   "y": 0,
+   "rotation": 0,
+   "index": "a3",
+   "props": {
+    "w": 500,
+    "h": 320,
+    "name": "Payments"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:charge",
+   "type": "geo",
+   "parentId": "shape:frame",
+   "x": 40,
+   "y": 100,
+   "rotation": 0,
+   "index": "a1",
+   "props": {
+    "geo": "rectangle",
+    "w": 160,
+    "h": 70,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Charge card"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "via PSP"
+        }
+       ]
+      }
+     ]
+    },
+    "color": "black",
+    "fill": "none",
+    "dash": "draw"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:approved",
+   "type": "geo",
+   "parentId": "shape:frame",
+   "x": 280,
+   "y": 90,
+   "rotation": 0,
+   "index": "a1",
+   "props": {
+    "geo": "diamond",
+    "w": 140,
+    "h": 90,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Approved?"
+        }
+       ]
+      }
+     ]
+    },
+    "color": "black",
+    "fill": "none",
+    "dash": "draw"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:retry",
+   "type": "note",
+   "parentId": "page:checkout",
+   "x": 800,
+   "y": 260,
+   "rotation": 0,
+   "index": "a4",
+   "props": {
+    "color": "yellow",
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Retry later"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:done",
+   "type": "geo",
+   "parentId": "page:checkout",
+   "x": 820,
+   "y": 100,
+   "rotation": 0,
+   "index": "a1",
+   "props": {
+    "geo": "rectangle",
+    "w": 140,
+    "h": 60,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Receipt sent"
+        }
+       ]
+      }
+     ]
+    },
+    "color": "black",
+    "fill": "solid",
+    "dash": "dashed"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:title",
+   "type": "text",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": -60,
+   "rotation": 0,
+   "index": "a5",
+   "props": {
+    "w": 300,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Checkout"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:a1",
+   "type": "arrow",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a2",
+   "props": {
+    "arrowheadStart": "none",
+    "arrowheadEnd": "arrow",
+    "richText": {
+     "type": "doc",
+     "content": []
+    },
+    "dash": "draw",
+    "color": "black",
+    "bend": 0,
+    "start": {
+     "x": 0,
+     "y": 0
+    },
+    "end": {
+     "x": 10,
+     "y": 0
+    }
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a1s",
+   "type": "arrow",
+   "fromId": "shape:a1",
+   "toId": "shape:start",
+   "props": {
+    "terminal": "start",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a1e",
+   "type": "arrow",
+   "fromId": "shape:a1",
+   "toId": "shape:charge",
+   "props": {
+    "terminal": "end",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:a2",
+   "type": "arrow",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a2",
+   "props": {
+    "arrowheadStart": "none",
+    "arrowheadEnd": "arrow",
+    "richText": {
+     "type": "doc",
+     "content": []
+    },
+    "dash": "draw",
+    "color": "black",
+    "bend": 0,
+    "start": {
+     "x": 0,
+     "y": 0
+    },
+    "end": {
+     "x": 10,
+     "y": 0
+    }
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a2s",
+   "type": "arrow",
+   "fromId": "shape:a2",
+   "toId": "shape:charge",
+   "props": {
+    "terminal": "start",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a2e",
+   "type": "arrow",
+   "fromId": "shape:a2",
+   "toId": "shape:approved",
+   "props": {
+    "terminal": "end",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:a3",
+   "type": "arrow",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a2",
+   "props": {
+    "arrowheadStart": "none",
+    "arrowheadEnd": "arrow",
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "yes"
+        }
+       ]
+      }
+     ]
+    },
+    "dash": "draw",
+    "color": "black",
+    "bend": 0,
+    "start": {
+     "x": 0,
+     "y": 0
+    },
+    "end": {
+     "x": 10,
+     "y": 0
+    }
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a3s",
+   "type": "arrow",
+   "fromId": "shape:a3",
+   "toId": "shape:approved",
+   "props": {
+    "terminal": "start",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a3e",
+   "type": "arrow",
+   "fromId": "shape:a3",
+   "toId": "shape:done",
+   "props": {
+    "terminal": "end",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:a4",
+   "type": "arrow",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a2",
+   "props": {
+    "arrowheadStart": "none",
+    "arrowheadEnd": "arrow",
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "no"
+        }
+       ]
+      }
+     ]
+    },
+    "dash": "dashed",
+    "color": "black",
+    "bend": 0,
+    "start": {
+     "x": 0,
+     "y": 0
+    },
+    "end": {
+     "x": 10,
+     "y": 0
+    }
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a4s",
+   "type": "arrow",
+   "fromId": "shape:a4",
+   "toId": "shape:approved",
+   "props": {
+    "terminal": "start",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a4e",
+   "type": "arrow",
+   "fromId": "shape:a4",
+   "toId": "shape:retry",
+   "props": {
+    "terminal": "end",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:loose",
+   "type": "arrow",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a2",
+   "props": {
+    "arrowheadStart": "none",
+    "arrowheadEnd": "arrow",
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "stray"
+        }
+       ]
+      }
+     ]
+    },
+    "dash": "draw",
+    "color": "black",
+    "bend": 0,
+    "start": {
+     "x": 0,
+     "y": 0
+    },
+    "end": {
+     "x": 10,
+     "y": 0
+    }
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:img",
+   "type": "image",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 400,
+   "rotation": 0,
+   "index": "a6",
+   "props": {
+    "w": 100,
+    "h": 100,
+    "assetId": "asset:1",
+    "url": ""
+   }
+  },
+  {
+   "typeName": "asset",
+   "id": "asset:1",
+   "type": "image",
+   "props": {
+    "src": "data:image/png;base64,AAAA",
+    "name": "x.png"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:scribble",
+   "type": "draw",
+   "parentId": "page:checkout",
+   "x": 0,
+   "y": 500,
+   "rotation": 0,
+   "index": "a7",
+   "props": {
+    "segments": []
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:grp",
+   "type": "group",
+   "parentId": "page:infra",
+   "x": 100,
+   "y": 100,
+   "rotation": 0,
+   "index": "a1",
+   "props": {}
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:api",
+   "type": "geo",
+   "parentId": "shape:grp",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a1",
+   "props": {
+    "geo": "rectangle",
+    "w": 140,
+    "h": 60,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "API"
+        }
+       ]
+      }
+     ]
+    },
+    "color": "black",
+    "fill": "none",
+    "dash": "draw"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:db",
+   "type": "geo",
+   "parentId": "shape:grp",
+   "x": 0,
+   "y": 200,
+   "rotation": 0,
+   "index": "a1",
+   "props": {
+    "geo": "cloud",
+    "w": 140,
+    "h": 60,
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Postgres"
+        }
+       ]
+      }
+     ]
+    },
+    "color": "black",
+    "fill": "none",
+    "dash": "draw"
+   }
+  },
+  {
+   "typeName": "shape",
+   "id": "shape:a5",
+   "type": "arrow",
+   "parentId": "page:infra",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "index": "a2",
+   "props": {
+    "arrowheadStart": "arrow",
+    "arrowheadEnd": "arrow",
+    "richText": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "reads / writes"
+        }
+       ]
+      }
+     ]
+    },
+    "dash": "draw",
+    "color": "black",
+    "bend": 0,
+    "start": {
+     "x": 0,
+     "y": 0
+    },
+    "end": {
+     "x": 10,
+     "y": 0
+    }
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a5s",
+   "type": "arrow",
+   "fromId": "shape:a5",
+   "toId": "shape:api",
+   "props": {
+    "terminal": "start",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  },
+  {
+   "typeName": "binding",
+   "id": "binding:a5e",
+   "type": "arrow",
+   "fromId": "shape:a5",
+   "toId": "shape:db",
+   "props": {
+    "terminal": "end",
+    "normalizedAnchor": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "isExact": false,
+    "isPrecise": false
+   }
+  }
+ ]
+}

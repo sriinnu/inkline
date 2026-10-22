@@ -32,6 +32,13 @@ No checkout? Pipe it straight from GitHub (needs `gh auth login`, because the re
 gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/scripts/install.py | python3 - install
 ```
 
+On Windows PowerShell, the same with `python` in place of `python3`. No Python? `npx skills add sriinnu/inkline -g -s inkline`
+installs the skill folder for the agents it detects (skill only, no slash commands).
+
+`~/.agents/skills` is one shared folder read by Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf, Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
+Augment and Amp, so the installer
+uses it for all of them and skips the Codex plugin when it does; Kiro, Qwen Code and Cline get their own folders.
+
 One skill folder (`skills/inkline/`) serves every host; each host gets only the thin adapter it needs.
 The repo is private, so the installing machine needs GitHub access to `sriinnu/inkline` (for example `gh auth login`).
 
@@ -39,10 +46,11 @@ The repo is private, so the installing machine needs GitHub access to `sriinnu/i
 |---|---|---|
 | **Claude Code** | `claude plugin marketplace add sriinnu/inkline` then `claude plugin install inkline@inkline` | `/inkline:export-diagram`, `/inkline:import-*`, `/inkline:profile`, `/inkline:doctor` |
 | **Codex** | `codex plugin marketplace add sriinnu/inkline` then `codex plugin add inkline@inkline` | skill only; ask in chat |
-| **Pi** | `pi install git:github.com/sriinnu/inkline` | `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/profile`, `/doctor` |
+| **Pi** | `pi install git:github.com/sriinnu/inkline` | `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/import-tldraw`, `/import-visio`, `/import-structurizr`, `/import-bpmn`, `/import-plantuml`, `/import-dot`, `/import-infra`, `/import-schema`, `/import-ci`, `/import-api`, `/diff`, `/profile`, `/doctor` |
 | **OpenChamber / OpenCode** | `python scripts/install-skill.py opencode` | skill only; ask in chat |
 | **ribhu** | `/skills add sriinnu/inkline --skill inkline` inside ribhu, or `python scripts/install-skill.py ribhu` then `/skills allow inkline` | `/inkline-export`, `/inkline-import-*`, `/inkline-profile`, `/inkline-doctor` |
-| **Anything that reads `~/.agents/skills`** (Cursor, Cline, …) | `python scripts/install-skill.py agents` | skill only |
+| **Kiro / Qwen Code / Cline** | `python scripts/install-skill.py kiro` (or `qwen`, `cline`) | skill only |
+| **Anything that reads `~/.agents/skills`** (Gemini CLI, Copilot, Cursor, Windsurf, …) | `python scripts/install-skill.py agents` | skill only |
 
 `install-skill.py` copies by default; add `--link` to link a checkout so edits apply live, and `--uninstall` to remove.
 It only ever replaces a previous Inkline install. Install each host from one route: OpenCode, for example, also scans
@@ -64,16 +72,27 @@ Just ask: *"draw an architecture diagram of the order service"*, *"sequence diag
 
 | Command | What it does |
 |---|---|
-| `/inkline:export-diagram <file.html>` | Export a diagram to `.svg` and/or `.png` |
+| `/inkline:export-diagram <file.html>` | Export a diagram to `.svg`, `.png`, `.pdf` or a `.pptx` deck, or editable Mermaid (`--mermaid`) and draw.io (`--drawio`); `--embed=<site>` prints doc-site embed code |
 | `/inkline:import-mermaid` | Redraw Mermaid source as an Inkline diagram |
 | `/inkline:import-drawio` | Redraw a `.drawio` file |
 | `/inkline:import-excalidraw` | Redraw an `.excalidraw` board |
+| `/inkline:import-tldraw` | Redraw a tldraw `.tldr` board (`--page` picks pages) |
+| `/inkline:import-visio` | Redraw a Visio `.vsdx` drawing (`--page` picks pages; re-save legacy `.vsd` first) |
+| `/inkline:import-structurizr` | Redraw a Structurizr DSL or workspace JSON model, one diagram per view (C4 views as architecture, deployment as deployment, dynamic as sequence) |
+| `/inkline:import-bpmn` | Redraw a BPMN 2.0 process or collaboration (pools and lanes as a swimlane, a single process as a flowchart) |
+| `/inkline:import-plantuml` | Redraw PlantUML (sequence, class, component, deployment, state, activity, C4, mindmap) as an Inkline diagram |
+| `/inkline:import-dot` | Redraw a Graphviz DOT graph as an Inkline architecture, dependency or flowchart diagram |
+| `/inkline:import-schema` | Redraw SQL DDL (Postgres, MySQL, SQLite), a Prisma schema or dbt lineage as a database schema, ER or data-flow diagram |
+| `/inkline:import-ci` | Redraw GitHub Actions workflows as a job dependency pipeline (jobs, `needs`, reusable workflows) |
+| `/inkline:import-api` | Redraw an OpenAPI, Swagger or AsyncAPI spec as an architecture diagram, or a call-flow sequence |
+| `/inkline:import-infra` | Redraw Docker Compose, Kubernetes, Terraform or CloudFormation as an architecture or deployment diagram |
+| `/inkline:diff <before> <after>` | Compare two diagrams, sources, or git revisions as an architecture delta |
 | `/inkline:profile` | Save, load or switch brand profiles (per client or project) |
 | `/inkline:doctor` | Check that the environment is ready |
 | `/inkline:from-repo [path] [focus]` | Map a repository and draw an overview + detail diagram set |
 
-**44 types:** architecture, architecture delta, flowchart, sequence, state machine, ER, DB schema, UML class,
-timeline, Gantt, swimlane, kanban, user journey, story map, deployment, dependency graph, data flow, medallion,
+**45 types:** architecture, architecture delta, flowchart, sequence, state machine, ER, DB schema, UML class,
+timeline, Gantt, swimlane, kanban, user journey, service blueprint, story map, deployment, dependency graph, data flow, medallion,
 layer stack, exploded axonometric, axonometric plan, tree, org chart, nested, Venn, quadrant, pyramid/funnel,
 radar, polar, bar, dumbbell, waterfall, line, slopegraph, ridgeline, streamgraph, bump, scatter, bubble,
 beeswarm, heatmap, treemap, marimekko, Sankey, fishbone, Wardley map, and more.
@@ -93,7 +112,7 @@ One accent per diagram, hairline rules, generous whitespace.
 
 ## How Inkline picks a diagram
 
-Agents don't read all 44 type references. `skills/inkline/scripts/pick_type.py "<request>"` scores the request against a
+Agents don't read all 45 type references. `skills/inkline/scripts/pick_type.py "<request>"` scores the request against a
 curated catalog (`references/catalog.json`: keywords per type, behavior patterns and domain variants, plus terms
 generated from each reference) and names the 2–3 files to load. When it isn't confident it says so, and the agent reads
 the one-page `references/catalog.md` instead. Routing is measured on two independent, frozen request sets

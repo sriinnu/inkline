@@ -1,7 +1,7 @@
 {
   "name": "inkline",
-  "description": "Inkline: editorial diagrams drawn in one house style. Architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar, loop, nested, tree, org chart, layer stack, exploded/plan, Venn, pyramid/funnel, bar, waterfall, treemap, heatmap, line, Gantt, scatter, high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, deployment, dependency graph, UML class, story map, DB schema, lifecycle phases.",
-  "version": "1.2.0",
+  "description": "Inkline: editorial diagrams drawn in one house style. Architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar, loop, nested, tree, org chart, layer stack, exploded/plan, Venn, pyramid/funnel, bar, waterfall, treemap, heatmap, line, Gantt, scatter, high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, deployment, dependency graph, UML class, story map, DB schema, lifecycle phases.",
+  "version": "1.3.0",
   "author": {
     "name": "sriinnu"
   },
@@ -26,7 +26,7 @@
   "interface": {
     "displayName": "Inkline",
     "shortDescription": "Editorial diagrams in one house style",
-    "longDescription": "Inkline turns a description of a system, process or data set into an editorial diagram: a self-contained HTML file with inline SVG, exportable to SVG or PNG, always in the same house style (drafting paper, blueprint ink, one teal accent). It also redraws draw.io, Mermaid and Excalidraw files.\n\n44 diagram types, from architecture, sequence and state machines to Gantt, Sankey, Wardley maps and database schemas.",
+    "longDescription": "Inkline turns a description of a system, process or data set into an editorial diagram: a self-contained HTML file with inline SVG, exportable to SVG or PNG, always in the same house style (drafting paper, blueprint ink, one teal accent). It also redraws draw.io, Mermaid and Excalidraw files.\n\n45 diagram types, from architecture, sequence and state machines to Gantt, Sankey, Wardley maps and database schemas.",
     "developerName": "sriinnu",
     "category": "Creativity",
     "capabilities": [

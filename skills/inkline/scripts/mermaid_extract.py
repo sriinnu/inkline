@@ -6,11 +6,14 @@ fetches, or executes Mermaid, JavaScript, URLs, directives, or label content.
 Every label and directive value is untrusted data. Click targets and styling are
 counted and discarded; retained labels are emitted only as inert text.
 
-Supported grammars are flowchart/graph, sequenceDiagram, stateDiagram-v2,
-erDiagram, gantt, classDiagram, and quadrantChart. Statements the gantt,
-classDiagram, and quadrantChart parsers do not model are counted with their
-line numbers for the fidelity ledger instead of being silently dropped. Inputs may be .mmd, .mermaid, or Markdown files containing fenced
-``mermaid`` blocks.
+Supported grammars are flowchart/graph, sequenceDiagram, stateDiagram (legacy
+header) and stateDiagram-v2, erDiagram, gantt, classDiagram, quadrantChart,
+timeline, journey, kanban, sankey, treemap, radar-beta, xychart, mindmap, the C4
+family, architecture-beta, and pie. Statements the gantt, classDiagram,
+quadrantChart, and newer record/chart parsers do not model are counted with
+their line numbers for the fidelity ledger instead of being silently dropped.
+Inputs may be .mmd, .mermaid, or Markdown files containing fenced ``mermaid``
+blocks.
 
 Usage:
     python3 mermaid_extract.py <file> [--diagram N|all] [--json]
@@ -22,7 +25,9 @@ Exit codes: 0 success, 2 unreadable, unsupported, malformed, or over limits.
 from __future__ import annotations
 
 import argparse
+import csv
 import html
+import html.entities
 import json
 import re
 import sys
@@ -39,19 +44,17 @@ MAX_EDGES = 5000
 # keeps per-statement parsing work bounded.
 MAX_STATEMENT_CHARS = 4096
 SUPPORTED_KINDS = (
-    "flowchart, sequenceDiagram, stateDiagram-v2, erDiagram, gantt, "
-    "classDiagram, quadrantChart"
+    "flowchart, sequenceDiagram, stateDiagram(-v2), erDiagram, gantt, "
+    "classDiagram, quadrantChart, timeline, journey, kanban, sankey, treemap, "
+    "radar-beta, xychart, mindmap, C4*, architecture-beta, pie, gitGraph"
 )
 UNSUPPORTED_KINDS = {
-    "pie",
-    "mindmap",
-    "gitgraph",
-    "timeline",
-    "c4context",
-    "sankey",
-    "sankey-beta",
-    "journey",
-    "statediagram",
+    "requirementdiagram",
+    "block",
+    "block-beta",
+    "packet",
+    "packet-beta",
+    "zenuml",
 }
 # Drawable-node and edge ceilings per grammar, taken from the target type's
 # complexity budget; every other grammar keeps the generic 9-node/12-edge one.
@@ -59,6 +62,11 @@ BUDGETS = {
     "gantt": (12, 12),
     "classDiagram": (7, 8),
     "quadrantChart": (12, 12),
+    "kanban": (12, 12),
+    "sankey": (8, 12),
+    "treemap-beta": (8, 12),
+    "radar-beta": (5, 12),
+    "pie": (8, 12),
 }
 DEFAULT_BUDGET = (9, 12)
 MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdown", ".mkd"}
@@ -217,20 +225,36 @@ class SourceBlock:
     source_line: int
 
 
+# Mermaid's own entity codes: `#59;` (decimal), `#x3B;` (hex) and `#quot;`
+# (named). They become HTML references so `html.unescape` decodes them.
+MERMAID_ENTITY = re.compile(r"(?<!&)#(\d{1,7}|x[0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
+
+
+def _mermaid_entity(match: re.Match[str]) -> str:
+    code = match.group(1)
+    if code[0].isdigit() or (code[0] == "x" and len(code) > 1 and all(c in "0123456789abcdefABCDEF" for c in code[1:])):
+        return f"&#{code};"
+    return f"&{code};" if f"{code};" in html.entities.html5 else match.group(0)
+
+
 def clean_label(value: str) -> str:
     """Flatten Mermaid label markup without interpreting it."""
     text = value.strip()
+    markdown = len(text) >= 2 and text[0] == text[-1] == "`"
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'`":
         text = text[1:-1]
-    if text.startswith("`") and text.endswith("`"):
-        text = text[1:-1]
+    if len(text) >= 2 and text.startswith("`") and text.endswith("`"):
+        markdown, text = True, text[1:-1]
     text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", "", text)
-    text = re.sub(r"(?<!&)#(quot|apos|amp|lt|gt);", r"&\1;", text)
+    text = MERMAID_ENTITY.sub(_mermaid_entity, text)
     text = html.unescape(text)
-    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
-    text = re.sub(r"__(.*?)__", r"\1", text)
-    text = re.sub(r"(?<!\w)[*_](.*?)[*_](?!\w)", r"\1", text)
+    if markdown:
+        # Only a "`markdown string`" label is Markdown; in a plain label
+        # `*x*` or `snake_case_name` is literal text.
+        text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
+        text = re.sub(r"__(.*?)__", r"\1", text)
+        text = re.sub(r"(?<!\w)[*_](.*?)[*_](?!\w)", r"\1", text)
     text = text.replace("\\\"", '"').replace("\\'", "'")
     return "\n".join(part.strip() for part in text.splitlines()).strip()
 
@@ -346,7 +370,9 @@ def _kind_and_direction(
             return "flowchart", match.group(2).upper(), position
         if re.match(r"^sequenceDiagram\b", text, re.I):
             return "sequenceDiagram", "LR", position
-        if re.match(r"^stateDiagram-v2\b", text, re.I):
+        # The legacy `stateDiagram` header shares the v2 grammar (Mermaid only
+        # swaps renderers), so both parse and route as one kind.
+        if re.match(r"^stateDiagram(?:-v2)?(?![\w-])", text, re.I):
             return "stateDiagram-v2", "TD", position
         if re.match(r"^erDiagram\b", text, re.I):
             return "erDiagram", "TD", position
@@ -356,6 +382,9 @@ def _kind_and_direction(
             return "classDiagram", "TD", position
         if re.match(r"^quadrantChart\b", text, re.I):
             return "quadrantChart", "none", position
+        for pattern, kind, direction in HEADERS:
+            if re.match(rf"^{pattern}(?![\w-])", text, re.I):
+                return kind, direction, position
         token = text.split(maxsplit=1)[0]
         if token.casefold() in UNSUPPORTED_KINDS:
             _fail(
@@ -1512,6 +1541,711 @@ def _parse_quadrant(
         node.fields.append(f"{quadrant_name} ({label})" if label else quadrant_name)
 
 
+def _record_lines(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> Any:
+    """Yield (line, raw, stripped) body lines for the record grammars.
+
+    Kanban, treemap, mindmap and timeline carry structure in indentation, so
+    the raw line comes along. Accessibility text, including a multi-line
+    `accDescr { ... }` block, goes to `meta` as inert context.
+    """
+    description: list[str] | None = None
+    opened_at = 0
+    for line_number, raw in lines[header_position + 1 :]:
+        text = raw.strip()
+        if len(text) > MAX_STATEMENT_CHARS:
+            _statement_too_long(line_number)
+        if description is not None:
+            closed = text.endswith("}")
+            description.append(text[:-1] if closed else text)
+            if closed:
+                diagram.meta["accessible description"] = clean_label(
+                    "\n".join(part for part in description if part.strip())
+                )
+                description = None
+            continue
+        if not text or _accessibility_meta(diagram, text):
+            continue
+        block = re.match(r"^accDescr\s*\{(.*)$", text, re.I)
+        if block:
+            remainder = block.group(1).strip()
+            if remainder.endswith("}"):
+                diagram.meta["accessible description"] = clean_label(remainder[:-1])
+            else:
+                description, opened_at = [remainder], line_number
+            continue
+        yield line_number, raw, text
+    if description is not None:
+        _fail(f"unterminated accDescr block at line {opened_at}")
+
+
+def _record_title(diagram: Diagram, text: str) -> bool:
+    match = re.match(r"^title\s+(.+)$", text, re.I)
+    if match:
+        diagram.meta["title"] = clean_label(match.group(1))
+        return True
+    return False
+
+
+def _indent(raw: str) -> int:
+    return len(raw.expandtabs(4)) - len(raw.expandtabs(4).lstrip())
+
+
+def _number(text: str, line_number: int, what: str) -> float:
+    try:
+        value = float(text.strip())
+    except ValueError:
+        _fail(f"malformed {what} at line {line_number}")
+    if value != value or value in (float("inf"), float("-inf")):
+        _fail(f"malformed {what} at line {line_number}")
+    return value + 0.0
+
+
+def _format_number(value: float) -> str:
+    return str(int(value)) if value.is_integer() else repr(value)
+
+
+def _discard_directive(diagram: Diagram, text: str) -> bool:
+    """Discard `classDef` and `click ... href|call` without eating labels.
+
+    Record grammars hold free-text items ("Style guide review"), so the
+    flowchart prefix list would drop real content.
+    """
+    if re.match(r"^classDef\s+\S+\s", text):
+        diagram.discarded["style_directives"] += 1
+        return True
+    if re.match(r"^click\s+\S+\s+(?:href|call)\b", text):
+        diagram.discarded["click_handlers"] += 1
+        return True
+    return False
+
+
+def _strip_all_class_suffixes(text: str) -> str:
+    while True:
+        stripped = _strip_class_suffix(text)
+        if stripped == text:
+            return text
+        text = stripped
+
+
+def _unquote(text: str) -> str:
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        return text[1:-1]
+    return text
+
+
+def _section(diagram: Diagram, text: str) -> str | None:
+    heading = re.match(r"^section\s+(.+)$", text, re.I)
+    if heading is None:
+        return None
+    section = f"section-{sum(node.container for node in diagram.nodes) + 1}"
+    diagram.add_node(section, clean_label(heading.group(1)), "container", container=True)
+    return section
+
+
+def _parse_timeline(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    header = re.match(r"^timeline\s+(LR|TD)\b", lines[header_position][1].strip(), re.I)
+    if header:
+        diagram.direction = header.group(1).upper()
+    section: str | None = None
+    period: Node | None = None
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        heading = _section(diagram, text)
+        if heading is not None:
+            section, period = heading, None
+            continue
+        if text.startswith(":"):
+            # A continuation line adds events to the period above it.
+            if period is None:
+                _record_unsupported(diagram, line_number)
+                continue
+            period.fields.extend(clean_label(item) for item in text[1:].split(":") if item.strip())
+            continue
+        name, *events = text.split(":")
+        count = sum(node.shape == "period" for node in diagram.nodes) + 1
+        period = diagram.add_node(f"period-{count}", clean_label(name), "period", section)
+        period.fields.extend(clean_label(item) for item in events if item.strip())
+
+
+def _parse_journey(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    section: str | None = None
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        heading = _section(diagram, text)
+        if heading is not None:
+            section = heading
+            continue
+        step = re.match(r"^(.+?)\s*:\s*([^:]+?)\s*(?::\s*(.*))?$", text)
+        if step is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        name, score, actors = step.groups()
+        count = sum(node.shape == "step" for node in diagram.nodes) + 1
+        node = diagram.add_node(f"step-{count}", clean_label(name), "step", section)
+        node.fields.append(f"score: {_format_number(_number(score, line_number, 'journey score'))}")
+        names = [clean_label(actor) for actor in (actors or "").split(",") if actor.strip()]
+        if names:
+            node.fields.append("actors: " + ", ".join(names))
+
+
+def _metadata_pairs(text: str) -> list[str]:
+    pairs: list[str] = []
+    for part in _split_top_level(text, ","):
+        key, separator, value = part.partition(":")
+        if separator and key.strip():
+            pairs.append(f"{key.strip()}: {clean_label(_unquote(value))}")
+    return pairs
+
+
+def _parse_kanban(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    column: str | None = None
+    column_indent: int | None = None
+    for _line_number, raw, text in _record_lines(diagram, lines, header_position):
+        if _discard_directive(diagram, text):
+            continue
+        metadata: list[str] = []
+        attached = re.match(r"^(.*?)\s*@\{(.*)\}\s*$", text)
+        if attached:
+            text, metadata = attached.group(1), _metadata_pairs(attached.group(2))
+        text = _strip_all_class_suffixes(text)
+        item = re.match(r"^([\w.-]+)?\s*\[(.*)\]$", text)
+        node_id, label = (item.group(1), item.group(2)) if item else (None, text)
+        indent = _indent(raw)
+        # The least-indented lines are columns; anything deeper is a card.
+        if column is None or column_indent is None or indent <= column_indent:
+            column_indent = indent if column_indent is None else min(column_indent, indent)
+            node_id = node_id or f"column-{sum(node.shape == 'column' for node in diagram.nodes) + 1}"
+            column = diagram.add_node(node_id, clean_label(label), "column", container=True).id
+            continue
+        node_id = node_id or f"card-{sum(node.shape == 'card' for node in diagram.nodes) + 1}"
+        diagram.add_node(node_id, clean_label(label), "card", column).fields.extend(metadata)
+
+
+def _parse_sankey(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    totals: dict[str, dict[str, float]] = {}
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        try:
+            row = next(csv.reader([text]))
+        except csv.Error:
+            _fail(f"malformed sankey row at line {line_number}")
+        if len(row) != 3 or not row[0].strip() or not row[1].strip():
+            _fail(f"malformed sankey row at line {line_number}")
+        source, target = clean_label(row[0]), clean_label(row[1])
+        value = _number(row[2], line_number, "sankey value")
+        for name in (source, target):
+            diagram.add_node(name, name, "flow")
+            totals.setdefault(name, {"in": 0.0, "out": 0.0})
+        totals[source]["out"] += value
+        totals[target]["in"] += value
+        diagram.add_edge(source, target, _format_number(value))
+    for name, flow in totals.items():
+        diagram.node_map[name].fields.extend(
+            f"{key}: {_format_number(round(total, 6))}" for key, total in flow.items() if total
+        )
+
+
+def _parse_treemap(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    stack: list[tuple[int, str]] = []
+    for line_number, raw, text in _record_lines(diagram, lines, header_position):
+        if _discard_directive(diagram, text) or _record_title(diagram, text):
+            continue
+        text = _strip_all_class_suffixes(text)
+        entry = re.match(r'^("(?:[^"\\]|\\.)*"|[^:]+?)\s*(?::\s*(.+))?$', text)
+        if entry is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        indent = _indent(raw)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        parent = stack[-1][1] if stack else None
+        node_id = f"cell-{len(diagram.nodes) + 1}"
+        label, value = clean_label(entry.group(1)), entry.group(2)
+        if value is None:
+            diagram.add_node(node_id, label, "group", parent, container=True)
+            stack.append((indent, node_id))
+        else:
+            node = diagram.add_node(node_id, label, "leaf", parent)
+            node.fields.append(f"value: {_format_number(_number(value, line_number, 'treemap value'))}")
+
+
+def _id_label_pairs(text: str) -> list[tuple[str, str, str]]:
+    """Split `a["A"]{...}, b` into (id, label, trailing) triples."""
+    pairs = []
+    for part in _split_top_level(text, ","):
+        match = re.match(r'^\s*([\w.-]+)\s*(?:\[\s*"?(.*?)"?\s*\])?\s*(.*?)\s*$', part)
+        if match:
+            node_id, label, rest = match.groups()
+            pairs.append((node_id, clean_label(label) if label else node_id, rest))
+    return pairs
+
+
+def _parse_radar(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    axes: list[tuple[str, str]] = []
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        axis = re.match(r"^axis\s+(.+)$", text, re.I)
+        if axis:
+            axes.extend((node_id, label) for node_id, label, _ in _id_label_pairs(axis.group(1)))
+            diagram.meta["axes"] = " · ".join(label for _, label in axes)
+            continue
+        option = re.match(r"^(showLegend|max|min|graticule|ticks)\s+(\S+)$", text)
+        if option:
+            diagram.meta[option.group(1)] = clean_label(option.group(2))
+            continue
+        curve = re.match(r"^curve\s+(.+)$", text, re.I)
+        if curve is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        labels = dict(axes)
+        for node_id, label, rest in _id_label_pairs(curve.group(1)):
+            body = re.match(r"^\{(.*)\}$", rest)
+            if body is None:
+                _fail(f"malformed radar curve at line {line_number}")
+            node = diagram.add_node(node_id, label, "series")
+            for index, item in enumerate(part for part in body.group(1).split(",") if part.strip()):
+                key, separator, value = item.partition(":")
+                if separator:
+                    axis_label = labels.get(key.strip(), clean_label(key))
+                else:
+                    value = key
+                    axis_label = axes[index][1] if index < len(axes) else f"axis {index + 1}"
+                node.fields.append(f"{axis_label}: {_format_number(_number(value, line_number, 'radar value'))}")
+
+
+def _parse_xychart(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    if re.search(r"\bhorizontal\b", lines[header_position][1], re.I):
+        diagram.meta["orientation"] = "horizontal"
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        axis = re.match(r"^([xy])-axis\b\s*(.*)$", text, re.I)
+        if axis:
+            name, rest = f"{axis.group(1).casefold()}-axis", axis.group(2)
+            categories = re.match(r"^(.*?)\s*\[(.*)\]$", rest)
+            numeric = re.match(r"^(.*?)\s*([-+]?[\d.]+)\s*-->\s*([-+]?[\d.]+)$", rest)
+            if categories:
+                rest = categories.group(1)
+                diagram.meta[f"{name} categories"] = " · ".join(
+                    clean_label(item) for item in _split_top_level(categories.group(2), ",")
+                )
+            elif numeric:
+                rest = numeric.group(1)
+                low, high = (
+                    _format_number(_number(value, line_number, "axis range"))
+                    for value in numeric.group(2, 3)
+                )
+                diagram.meta[f"{name} range"] = f"{low} --> {high}"
+            if rest.strip():
+                diagram.meta[name] = clean_label(rest)
+            continue
+        series = re.match(r'^(bar|line)\s*("(?:[^"\\]|\\.)*")?\s*\[(.*)\]$', text, re.I)
+        if series is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        kind, name, values = series.groups()
+        kind = kind.casefold()
+        count = sum(node.shape == kind for node in diagram.nodes) + 1
+        node = diagram.add_node(f"{kind}-{count}", clean_label(name) if name else f"{kind} {count}", kind)
+        node.fields.append(
+            "values: "
+            + ", ".join(
+                _format_number(_number(value, line_number, f"{kind} value"))
+                for value in values.split(",")
+                if value.strip()
+            )
+        )
+
+
+MINDMAP_SHAPES = {
+    "((": ("))", "circle"),
+    "))": ("((", "bang"),
+    "{{": ("}}", "hexagon"),
+    "[": ("]", "square"),
+    "(": (")", "rounded"),
+    ")": ("(", "cloud"),
+}
+
+
+def _mindmap_node(text: str) -> tuple[str | None, str, str]:
+    for opening, (closing, shape) in MINDMAP_SHAPES.items():
+        match = re.match(rf"^([^\[\](){{}}]*?){re.escape(opening)}(.*){re.escape(closing)}$", text)
+        if match:
+            return (match.group(1).strip() or None), match.group(2), shape
+    return None, text, "default"
+
+
+def _parse_mindmap(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    stack: list[tuple[int, str]] = []
+    last: Node | None = None
+    roots = 0
+    for _line_number, raw, text in _record_lines(diagram, lines, header_position):
+        icon = re.search(r"::icon\((.*?)\)", text)
+        text = re.sub(r"::icon\(.*?\)", "", text).strip()
+        styled = re.search(r"\s*:::[\w\s-]*$", text)
+        if styled:
+            diagram.discarded["style_directives"] += 1
+            text = text[: styled.start()].strip()
+        if not text:
+            # `::icon(...)` on its own line decorates the node above it.
+            if icon and last is not None:
+                last.fields.append(f"icon: {clean_label(icon.group(1))}")
+            continue
+        indent = _indent(raw)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        source_id, label, shape = _mindmap_node(text)
+        node_id = (
+            source_id
+            if source_id and source_id not in diagram.node_map
+            else f"topic-{len(diagram.nodes) + 1}"
+        )
+        node = diagram.add_node(node_id, clean_label(label), shape)
+        node.fields.append(f"level: {len(stack)}")
+        if icon:
+            node.fields.append(f"icon: {clean_label(icon.group(1))}")
+        if stack:
+            diagram.add_edge(stack[-1][1], node_id)
+        else:
+            roots += 1
+            if roots > 1:
+                diagram.notes.append(f"extra root `{node.label}`")
+        stack.append((indent, node_id))
+        last = node
+
+
+C4_BOUNDARIES = {
+    "Boundary": ("alias", "label", "type"),
+    "Enterprise_Boundary": ("alias", "label"),
+    "System_Boundary": ("alias", "label"),
+    "Container_Boundary": ("alias", "label"),
+    "Deployment_Node": ("alias", "label", "type", "description"),
+    "Deployment_Node_L": ("alias", "label", "type", "description"),
+    "Deployment_Node_R": ("alias", "label", "type", "description"),
+    "Node": ("alias", "label", "type", "description"),
+    "Node_L": ("alias", "label", "type", "description"),
+    "Node_R": ("alias", "label", "type", "description"),
+}
+C4_STYLES = re.compile(
+    r"^(?:UpdateElementStyle|UpdateRelStyle|UpdateLayoutConfig|UpdateBoundaryStyle|"
+    r"AddElementTag|AddRelTag|Lay_\w+)$"
+)
+
+
+def _c4_args(text: str) -> list[str]:
+    """Positional arguments only; `$name=value` options are styling."""
+    return [_unquote(part) for part in _split_top_level(text, ",") if not part.strip().startswith("$")]
+
+
+def _c4_fields(values: dict[str, str], keys: tuple[str, ...]) -> list[str]:
+    return [f"{key}: {clean_label(values[key])}" for key in keys if values.get(key, "").strip()]
+
+
+def _parse_c4(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    containers: list[str] = []
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if text == "}":
+            if containers:
+                containers.pop()
+            continue
+        if _record_title(diagram, text):
+            continue
+        call = re.match(r"^(\w+)\s*\((.*)\)\s*(\{)?$", text)
+        if call is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        macro, arguments, opening = call.groups()
+        args = _c4_args(arguments)
+        parent = containers[-1] if containers else None
+        if C4_STYLES.match(macro):
+            diagram.discarded["style_directives"] += 1
+            continue
+        if macro in C4_BOUNDARIES:
+            values = dict(zip(C4_BOUNDARIES[macro], args))
+            if not values.get("alias", "").strip():
+                _fail(f"malformed C4 boundary at line {line_number}")
+            shape = "deployment node" if "Node" in macro else "boundary"
+            node = diagram.add_node(
+                values["alias"], clean_label(values.get("label", values["alias"])), shape, parent, container=True
+            )
+            node.fields.extend(_c4_fields(values, ("type", "description")))
+            if opening:
+                containers.append(node.id)
+            continue
+        relation = re.match(r"^(Bi)?Rel(Index)?(?:_(Back|U|Up|D|Down|L|Left|R|Right|Neighbor))?$", macro)
+        if relation:
+            if relation.group(2):
+                args = args[1:]
+            if len(args) < 2 or not args[0].strip() or not args[1].strip():
+                _fail(f"malformed C4 relationship at line {line_number}")
+            source, target = args[0].strip(), args[1].strip()
+            if relation.group(3) == "Back":
+                source, target = target, source
+            label = clean_label(args[2]) if len(args) > 2 else ""
+            if len(args) > 3 and args[3].strip():
+                label = f"{label} [{clean_label(args[3])}]".strip()
+            diagram.add_edge(source, target, label, bidirectional=bool(relation.group(1)))
+            continue
+        element = re.match(r"^(Person|System|Container|Component)(Db|Queue)?(_Ext)?$", macro)
+        if element is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        base, store, external = element.groups()
+        if not args or not args[0].strip():
+            _fail(f"malformed C4 element at line {line_number}")
+        keys = (
+            ("alias", "label", "description")
+            if base in ("Person", "System")
+            else ("alias", "label", "technology", "description")
+        )
+        values = dict(zip(keys, args))
+        node = diagram.add_node(
+            values["alias"].strip(), clean_label(values.get("label", values["alias"])), base.casefold(), parent
+        )
+        node.fields.extend(_c4_fields(values, ("technology", "description")))
+        if store:
+            node.fields.append(f"store: {store.casefold()}")
+        if external:
+            node.fields.append("external")
+    # Mermaid tolerates relationships declared before their endpoints; one that
+    # never resolves is a source gap, so it is reported rather than invented.
+    for edge in diagram.edges:
+        for endpoint in (edge.source, edge.target):
+            if endpoint not in diagram.node_map:
+                diagram.notes.append(f"relationship references undeclared `{endpoint}`")
+
+
+ARCHITECTURE_DECLARATION = re.compile(
+    r"^(group|service|junction)\s+([\w-]+)(?:\((.*?)\))?(?:\[(.*?)\])?(?:\s+in\s+([\w-]+))?$"
+)
+ARCHITECTURE_EDGE = re.compile(
+    r"^([\w-]+)(?:\{group\})?:([TBLR])\s*(<)?--(>)?\s*([TBLR]):([\w-]+)(?:\{group\})?$"
+)
+
+
+def _parse_architecture(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        match = ARCHITECTURE_DECLARATION.match(text)
+        if match:
+            kind, node_id, icon, label, parent = match.groups()
+            if parent is not None and parent not in diagram.node_map:
+                _fail(f"undeclared parent group `{parent}` at line {line_number}")
+            node = diagram.add_node(node_id, clean_label(label or node_id), kind, parent, container=kind == "group")
+            if icon:
+                node.fields.append(f"icon: {clean_label(icon)}")
+            continue
+        match = ARCHITECTURE_EDGE.match(text)
+        if match:
+            source, source_side, back, forward, target_side, target = match.groups()
+            for endpoint in (source, target):
+                if endpoint not in diagram.node_map:
+                    _fail(f"edge references undeclared `{endpoint}` at line {line_number}")
+            arrowhead = "arrow" if forward or back else "none"
+            if back and not forward:
+                # `a:L <-- R:b` points at `a`; store it source-to-target.
+                source, target = target, source
+            diagram.add_edge(
+                source,
+                target,
+                arrowhead=arrowhead,
+                bidirectional=bool(back and forward),
+                undirected=arrowhead == "none",
+            )
+            continue
+        if "--" in text:
+            _fail(f"malformed edge at line {line_number}")
+        _record_unsupported(diagram, line_number)
+
+
+def _parse_pie(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    header = re.match(r"^pie\b\s*(showData)?\s*(?:title\s+(.*))?$", lines[header_position][1].strip(), re.I)
+    if header and header.group(1):
+        diagram.meta["showData"] = "true"
+    if header and header.group(2):
+        diagram.meta["title"] = clean_label(header.group(2))
+    values: list[tuple[Node, float]] = []
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        if text.casefold() == "showdata":
+            diagram.meta["showData"] = "true"
+            continue
+        slice_match = re.match(r'^("(?:[^"\\]|\\.)*")\s*:\s*(\S+)$', text)
+        if slice_match is None:
+            # Pie has no other statements, so anything else is a broken slice.
+            _fail(f"malformed pie slice at line {line_number}")
+        value = _number(slice_match.group(2), line_number, "pie value")
+        if value < 0:
+            _fail(f"malformed pie value at line {line_number}")
+        node = diagram.add_node(f"slice-{len(diagram.nodes) + 1}", clean_label(slice_match.group(1)), "slice")
+        node.fields.append(f"value: {_format_number(value)}")
+        values.append((node, value))
+    total = sum(value for _, value in values)
+    for node, value in values:
+        node.fields.append(f"share: {round(100 * value / total, 1) if total else 0:g}%")
+
+
+GIT_NAME = r'"[^"]+"|[^\s"]+'
+GIT_STATEMENT = re.compile(r"^(commit|branch|checkout|switch|merge|cherry-pick)(?![\w-])\s*(.*)$")
+GIT_OPTION = re.compile(r'(id|tag|type|msg|order|parent)\s*:\s*("(?:[^"\\]|\\.)*"|[^\s"]+)\s*')
+GIT_COMMIT_TYPES = ("NORMAL", "REVERSE", "HIGHLIGHT")
+GIT_OPTIONS = {
+    "commit": ("id", "tag", "type", "msg"),
+    "merge": ("id", "tag", "type"),
+    "cherry-pick": ("id", "tag", "parent"),
+    "branch": ("order",),
+}
+GIT_SHAPES = ("commit", "merge", "cherry-pick")
+
+
+def _git_options(statement: str, text: str, line_number: int) -> dict[str, str]:
+    options: dict[str, str] = {}
+    position = 0
+    while position < len(text):
+        match = GIT_OPTION.match(text, position)
+        if match is None or match.group(1) not in GIT_OPTIONS.get(statement, ()):
+            _fail(f"malformed {statement} options at line {line_number}")
+        options[match.group(1)] = _unquote(match.group(2))
+        position = match.end()
+    commit_type = options.get("type")
+    if commit_type is not None and commit_type not in GIT_COMMIT_TYPES:
+        _fail(f"unknown commit type `{commit_type}` at line {line_number}")
+    return options
+
+
+def _parse_gitgraph(
+    diagram: Diagram, lines: list[tuple[int, str]], header_position: int
+) -> None:
+    """Branches become lanes (containers) and commits become nodes on them.
+
+    Each commit gets a parent edge; a merge gets a second, labelled edge from
+    the merged branch's head and a cherry-pick a dashed one from its source.
+    The rules Mermaid enforces (known branch, no self-merge, unique commit id)
+    fail here too, so a broken history is reported rather than redrawn.
+    """
+    header = re.match(r"^gitGraph\s*(LR|TB|BT)?\s*:?\s*$", lines[header_position][1].strip(), re.I)
+    if header is None:
+        _fail(f"malformed gitGraph header at line {lines[header_position][0]}")
+    if header.group(1):
+        diagram.direction = "TD" if header.group(1).upper() == "TB" else header.group(1).upper()
+    lanes: dict[str, str] = {}
+    heads: dict[str, str | None] = {}
+    order: dict[str, float] = {}
+    owner: dict[str, str] = {}
+    current = "main"
+
+    def open_lane(name: str, head: str | None) -> None:
+        lane = f"branch-{len(lanes) + 1}"
+        while lane in diagram.node_map:
+            lane += "_"
+        diagram.add_node(lane, clean_label(name), "lane", container=True)
+        lanes[name], heads[name] = lane, head
+        order.setdefault(name, len(lanes) - 1)
+
+    def add_commit(options: dict[str, str], shape: str, default_label: str, line_number: int) -> str:
+        count = sum(node.shape in GIT_SHAPES for node in diagram.nodes) + 1
+        commit_id = options.get("id") or f"commit-{count}"
+        if commit_id in diagram.node_map:
+            _fail(f"duplicate commit id `{commit_id}` at line {line_number}")
+        label = options.get("msg") or options.get("id") or default_label or commit_id
+        node = diagram.add_node(commit_id, clean_label(label), shape, lanes[current])
+        if options.get("type", "NORMAL") != "NORMAL":
+            node.fields.append(f"type: {options['type']}")
+        if "tag" in options:
+            node.fields.append(f"tag: {clean_label(options['tag'])}")
+        if heads[current] is not None:
+            diagram.add_edge(heads[current], commit_id)
+        heads[current], owner[commit_id] = commit_id, current
+        return commit_id
+
+    open_lane(current, None)
+    for line_number, _raw, text in _record_lines(diagram, lines, header_position):
+        if _record_title(diagram, text):
+            continue
+        match = GIT_STATEMENT.match(text)
+        if match is None:
+            _record_unsupported(diagram, line_number)
+            continue
+        statement, rest = match.groups()
+        if statement == "commit":
+            add_commit(_git_options(statement, rest, line_number), "commit", "", line_number)
+            continue
+        if statement == "cherry-pick":
+            options = _git_options(statement, rest, line_number)
+            picked = options.get("id")
+            if picked is None or picked not in owner:
+                _fail(f"cherry-pick of unknown commit at line {line_number}")
+            if owner[picked] == current:
+                _fail(f"cherry-pick of `{picked}` onto its own branch at line {line_number}")
+            commit_id = add_commit(
+                {"tag": options["tag"]} if "tag" in options else {}, "cherry-pick", f"pick {picked}", line_number
+            )
+            diagram.node_map[commit_id].fields.append(f"picked: {clean_label(picked)}")
+            diagram.add_edge(picked, commit_id, label="cherry-pick", style="dashed")
+            continue
+        name_match = re.match(rf"^({GIT_NAME})\s*(.*)$", rest)
+        if name_match is None:
+            _fail(f"{statement} needs a branch name at line {line_number}")
+        name, remainder = _unquote(name_match.group(1)), name_match.group(2)
+        if statement == "branch":
+            if name in lanes:
+                _fail(f"branch `{name}` already exists at line {line_number}")
+            options = _git_options(statement, remainder, line_number)
+            open_lane(name, heads[current])
+            if "order" in options:
+                order[name] = _number(options["order"], line_number, "branch order")
+            current = name
+        elif statement in ("checkout", "switch"):
+            if remainder.strip():
+                _fail(f"malformed {statement} at line {line_number}")
+            if name not in lanes:
+                _fail(f"{statement} of unknown branch `{name}` at line {line_number}")
+            current = name
+        else:
+            if name not in lanes:
+                _fail(f"merge of unknown branch `{name}` at line {line_number}")
+            if name == current:
+                _fail(f"cannot merge branch `{name}` into itself at line {line_number}")
+            source = heads[name]
+            if source is None or source == heads[current]:
+                _fail(f"merge of `{name}` brings no new commits at line {line_number}")
+            commit_id = add_commit(_git_options(statement, remainder, line_number), "merge", f"merge {name}", line_number)
+            diagram.add_edge(source, commit_id, label="merge")
+    positions = list(lanes)
+    names = sorted(lanes, key=lambda branch: (order[branch], positions.index(branch)))
+    diagram.meta["branches"] = " · ".join(clean_label(branch) for branch in names)
+    diagram.meta["main branch"] = "main"
+
+
 PARSERS = {
     "flowchart": _parse_flowchart,
     "sequenceDiagram": _parse_sequence,
@@ -1520,6 +2254,56 @@ PARSERS = {
     "gantt": _parse_gantt,
     "classDiagram": _parse_class,
     "quadrantChart": _parse_quadrant,
+    "timeline": _parse_timeline,
+    "journey": _parse_journey,
+    "kanban": _parse_kanban,
+    "sankey": _parse_sankey,
+    "treemap-beta": _parse_treemap,
+    "radar-beta": _parse_radar,
+    "xychart": _parse_xychart,
+    "mindmap": _parse_mindmap,
+    "C4Context": _parse_c4,
+    "C4Container": _parse_c4,
+    "C4Component": _parse_c4,
+    "C4Dynamic": _parse_c4,
+    "C4Deployment": _parse_c4,
+    "architecture-beta": _parse_architecture,
+    "pie": _parse_pie,
+    "gitGraph": _parse_gitgraph,
+}
+
+
+# Header pattern -> canonical kind and default direction, for the grammars added
+# after the core seven. Aliases follow what Mermaid's own detectors accept.
+HEADERS = (
+    (r"timeline", "timeline", "LR"),
+    (r"journey", "journey", "LR"),
+    (r"kanban", "kanban", "LR"),
+    (r"sankey(?:-beta)?", "sankey", "LR"),
+    (r"treemap(?:-beta)?", "treemap-beta", "TD"),
+    (r"radar-beta", "radar-beta", "none"),
+    (r"xychart(?:-beta)?", "xychart", "TD"),
+    (r"mindmap", "mindmap", "TD"),
+    (r"C4Context", "C4Context", "TD"),
+    (r"C4Container", "C4Container", "TD"),
+    (r"C4Component", "C4Component", "TD"),
+    (r"C4Dynamic", "C4Dynamic", "TD"),
+    (r"C4Deployment", "C4Deployment", "TD"),
+    (r"architecture-beta", "architecture-beta", "TD"),
+    (r"pie", "pie", "none"),
+    (r"gitGraph", "gitGraph", "LR"),
+)
+# Kinds whose IR is records rather than a graph; unconnected nodes are normal.
+RECORD_KINDS = {
+    "gantt",
+    "quadrantChart",
+    "timeline",
+    "journey",
+    "kanban",
+    "treemap-beta",
+    "radar-beta",
+    "xychart",
+    "pie",
 }
 
 
@@ -1595,11 +2379,11 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
     ]
     entry_points = [name(node) for node in leaves if node.out_degree and not node.in_degree]
     terminals = [name(node) for node in leaves if node.in_degree and not node.out_degree]
-    # Gantt tasks without dependencies and quadrant points are complete as they
-    # stand, so "unconnected" would wrongly mark them as droppable.
+    # Gantt tasks, quadrant points, chart series and other records are complete
+    # as they stand, so "unconnected" would wrongly mark them as droppable.
     orphans = (
         []
-        if diagram.kind in {"gantt", "quadrantChart"}
+        if diagram.kind in RECORD_KINDS
         else [name(node) for node in leaves if not node.in_degree and not node.out_degree]
     )
     # A class diagram with no operations and no inheritance/realization is ER.
@@ -1616,6 +2400,22 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
         if uml_content
         else ["ER / data model", "UML class"],
         "quadrantChart": ["quadrant"],
+        "timeline": ["timeline"],
+        "journey": ["user journey"],
+        "kanban": ["kanban"],
+        "sankey": ["Sankey"],
+        "treemap-beta": ["treemap"],
+        "radar-beta": ["radar"],
+        "xychart": ["line" if shapes.get("line") and not shapes.get("bar") else "bar", "line"],
+        "mindmap": ["tree", "nested"],
+        "C4Context": ["architecture"],
+        "C4Container": ["architecture"],
+        "C4Component": ["architecture"],
+        "C4Dynamic": ["architecture", "sequence"],
+        "C4Deployment": ["deployment", "architecture"],
+        "architecture-beta": ["architecture", "deployment"],
+        "pie": ["bar"],
+        "gitGraph": ["swimlane", "timeline"],
     }[diagram.kind]
     node_budget, edge_budget = BUDGETS.get(diagram.kind, DEFAULT_BUDGET)
     candidates = list(dict.fromkeys(candidates))

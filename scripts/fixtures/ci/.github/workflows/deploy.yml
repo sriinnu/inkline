@@ -1,0 +1,21 @@
+name: Deploy
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - run: terraform plan
+  apply:
+    needs: plan
+    environment: ${{ inputs.environment }}
+    runs-on: [self-hosted, linux]
+    steps:
+      - run: terraform apply -auto-approve
+  scan:
+    uses: octo-org/security/.github/workflows/scan.yml@v2
+    secrets:
+      token: ${{ secrets.SCAN_TOKEN }}

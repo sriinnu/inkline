@@ -1,0 +1,24 @@
+@startuml
+title Checkout flow
+skinparam monochrome true
+actor Customer as C
+participant "Web App" as Web
+participant API
+database "Orders DB" as DB
+box "Backend"
+participant Worker
+end box
+C -> Web: place order
+Web -> API: POST /orders
+activate API
+alt card ok
+  API -> DB: insert order
+  DB --> API: id
+  API ->> Worker: enqueue fulfilment
+else card declined
+  API --> Web: 402
+end
+API --> Web: 201 Created
+note right of API: idempotent by key
+Web -> C: confirmation
+@enduml

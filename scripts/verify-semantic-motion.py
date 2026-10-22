@@ -29,7 +29,7 @@ CATALOG = ROOT / "skills/inkline/references/catalog.md"
 EXAMPLE = ROOT / "skills/inkline/assets/example-policy-trace-animated.html"
 ADR_0002 = ROOT / "docs/adr/0002-semantic-patterns-do-not-expand-the-taxonomy.md"
 MAX_SKILL_BYTES = 40_000
-VISUAL_TYPE_COUNT = 44
+VISUAL_TYPE_COUNT = 45
 
 PATTERN_NAMES = (
     "Fan-in queue / bottleneck",
@@ -41,6 +41,11 @@ PATTERN_NAMES = (
     "Compensating security layers",
     "Traceable block decomposition",
     "Lifecycle phase map",
+    "ML training / serving pipeline",
+    "RAG pipeline",
+    "Agent loop",
+    "Incident timeline / postmortem",
+    "Runbook decision flow",
 )
 PATTERN_FIELDS = (
     "Selection triggers:",
@@ -332,7 +337,7 @@ def verify_markdown() -> list[str]:
     if router_position >= 0 and guide_position >= 0 and router_position > guide_position:
         errors.append("semantic-pattern router must precede the visual-type guide")
 
-    # The 44-row guide lives in the generated catalog; SKILL.md routes to it.
+    # The 45-row guide lives in the generated catalog; SKILL.md routes to it.
     catalog = CATALOG.read_text(encoding="utf-8")
     visual_rows = re.findall(r"^\|.*\[type-[^)]+\.md\]", catalog, re.MULTILINE)
     if len(visual_rows) != VISUAL_TYPE_COUNT:

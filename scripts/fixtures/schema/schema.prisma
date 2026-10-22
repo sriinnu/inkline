@@ -1,0 +1,53 @@
+// Prisma schema for a blog
+datasource db {
+  provider = "postgresql"
+  url      = "postgresql://admin:canary-prisma-url-6c1d@db/blog"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  name      String?   @default("canary-prisma-default-0f")
+  role      Role      @default(USER)
+  posts     Post[]
+  profile   Profile?
+  following User[]    @relation("Follows")
+  followers User[]    @relation("Follows")
+}
+
+model Profile {
+  id     Int    @id @default(autoincrement())
+  bio    String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int    @unique
+}
+
+model Post {
+  id         Int        @id @default(autoincrement())
+  title      String // a comment with "quotes"
+  author     User       @relation(fields: [authorId], references: [id])
+  authorId   Int
+  categories Category[]
+  @@map("posts")
+}
+
+model Category {
+  id    Int    @id @default(autoincrement())
+  name  String
+  posts Post[]
+}
+
+model PostTag {
+  postId Int
+  tag    String
+  @@id([postId, tag])
+}

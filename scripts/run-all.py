@@ -44,6 +44,7 @@ ARGS: dict[str, list[str]] = {
             "verify-marimekko.py",
             "verify-ridgeline.py",
             "verify-sankey.py",
+            "verify-service-blueprint.py",
             "verify-skin-polarity.py",
             "verify-slopegraph.py",
             "verify-streamgraph.py",

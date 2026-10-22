@@ -1,0 +1,41 @@
+asyncapi: 3.0.0
+info:
+  title: Billing Worker
+  version: 1.0.0
+servers:
+  mqtt-east:
+    host: user:canary-async-server-pw@mqtt.example.com
+    protocol: mqtt
+  mqtt-west:
+    host: mqtt-west.example.com
+    protocol: mqtt
+channels:
+  invoices:
+    address: billing/invoices/{tenant}
+    messages:
+      InvoiceIssued:
+        $ref: "#/components/messages/InvoiceIssued"
+  payments:
+    address: billing/payments
+    messages:
+      PaymentReceived:
+        name: PaymentReceived
+operations:
+  consumePayments:
+    action: receive
+    channel:
+      $ref: "#/channels/payments"
+  publishInvoice:
+    action: send
+    channel:
+      $ref: "#/channels/invoices"
+    messages:
+      - $ref: "#/channels/invoices/messages/InvoiceIssued"
+  dangling:
+    action: send
+    channel:
+      $ref: "https://example.com/other.yaml#/channels/x"
+components:
+  messages:
+    InvoiceIssued:
+      name: InvoiceIssued

@@ -1,0 +1,62 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+env:
+  API_TOKEN: canary-ci-env-value-71aa
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ruff check .
+  test:
+    name: Unit tests
+    needs: lint
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python: "3.13"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: canary-ci-service-pw-3d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pytest -q
+        env:
+          DB_URL: postgres://u:canary-ci-step-pw-9c@localhost/db
+  build:
+    needs: [lint]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/build-push-action@v6
+        with:
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+  release:
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main' && secrets.canary_secret_in_if != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit
+  notify:
+    needs: [release, ghost-job]
+    runs-on: ubuntu-latest
+    environment:
+      name: chatops
+    steps:
+      - run: echo "${{ secrets.SLACK_WEBHOOK }}"

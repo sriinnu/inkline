@@ -1,0 +1,21 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+!define DEVICONS https://example.com/devicons
+!procedure $mine()
+  Person(evil, "should not appear")
+!endprocedure
+LAYOUT_WITH_LEGEND()
+title Internet Banking — containers
+Person(customer, "Customer", "A bank customer")
+System_Boundary(bank, "Internet Banking") {
+  Container(web, "Web App", "React", "Delivers the SPA")
+  Container(api, "API", "Java, Spring", "JSON over HTTPS", $link="https://example.com")
+  ContainerDb(db, "Database", "Postgres", "Accounts, transactions")
+}
+System_Ext(mail, "E-mail System", "Sends notifications")
+Rel(customer, web, "Uses", "HTTPS")
+Rel(web, api, "Calls", "JSON/HTTPS")
+Rel_Back(db, api, "Reads/writes", "JDBC")
+Rel(api, mail, "Sends e-mail via")
+Lay_R(web, mail)
+@enduml

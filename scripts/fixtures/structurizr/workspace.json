@@ -1,0 +1,56 @@
+{
+  "id": 1,
+  "name": "Payments",
+  "description": "Workspace JSON export",
+  "documentation": {"sections": [{"title": "Overview", "content": "ignored"}]},
+  "model": {
+    "people": [
+      {"id": "1", "name": "Merchant", "tags": "Element,Person", "relationships": [
+        {"id": "10", "sourceId": "1", "destinationId": "2", "description": "Takes payments with"},
+        {"id": "11", "sourceId": "1", "destinationId": "4", "description": "Calls", "technology": "HTTPS", "linkedRelationshipId": "13"}
+      ]}
+    ],
+    "softwareSystems": [
+      {"id": "2", "name": "Payment Platform", "tags": "Element,Software System", "relationships": [
+        {"id": "12", "sourceId": "2", "destinationId": "3", "description": "Settles with"}
+      ], "containers": [
+        {"id": "4", "name": "Gateway", "technology": "Go", "tags": "Element,Container", "relationships": [
+          {"id": "14", "sourceId": "4", "destinationId": "5", "description": "Stores in", "technology": "SQL"}
+        ]},
+        {"id": "5", "name": "Ledger", "technology": "PostgreSQL", "tags": "Element,Container,Database"}
+      ]},
+      {"id": "3", "name": "Card Network", "tags": "Element,Software System,External", "url": "https://example.invalid"}
+    ],
+    "deploymentNodes": [
+      {"id": "20", "name": "AWS", "environment": "Production", "children": [
+        {"id": "21", "name": "ECS", "environment": "Production", "containerInstances": [
+          {"id": "22", "containerId": "4", "environment": "Production"}
+        ]},
+        {"id": "23", "name": "RDS", "environment": "Production", "containerInstances": [
+          {"id": "24", "containerId": "5", "environment": "Production",
+           "relationships": []}
+        ]}
+      ]}
+    ]
+  },
+  "views": {
+    "systemContextViews": [
+      {"key": "Context", "softwareSystemId": "2", "elements": [{"id": "1"}, {"id": "2"}, {"id": "3"}],
+       "relationships": [{"id": "10"}, {"id": "12"}], "automaticLayout": {"rankDirection": "LeftRight"}}
+    ],
+    "containerViews": [
+      {"key": "Containers", "softwareSystemId": "2", "elements": [{"id": "1"}, {"id": "4"}, {"id": "5"}, {"id": "3"}],
+       "relationships": [{"id": "11"}, {"id": "14"}]}
+    ],
+    "deploymentViews": [
+      {"key": "Prod", "softwareSystemId": "2", "environment": "Production"}
+    ],
+    "dynamicViews": [
+      {"key": "Pay", "elementId": "2", "relationships": [
+        {"id": "14", "order": "2", "description": "Writes the entry"},
+        {"id": "11", "order": "1"}
+      ]}
+    ],
+    "configuration": {"styles": {"elements": [{"tag": "Person", "shape": "Person"}]}}
+  }
+}

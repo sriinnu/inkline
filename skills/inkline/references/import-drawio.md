@@ -156,6 +156,7 @@ Default is page 0. When the file has several pages:
 | Digest shows `0 nodes` | The source is an image-only export or encrypted (`<mxfile ... type="embed">` with no readable model). Tell the user; ask for the original `.drawio` or a description. Don't guess from a screenshot. |
 | Extractor exits 2 | Report the message verbatim — it names the actual problem (not a draw.io file / malformed XML / no pages). Don't fall back to reading the raw file. |
 | `edges_dangling > 0` | Edges whose endpoints were deleted in the source. Drop them silently — they're source rot, not content. |
+| `hidden cells skipped: N` | Cells with `visible="0"`, on themselves or on their layer, are not drawn by draw.io, so the extractor leaves them out. Mention the count in the ledger; if the user wants a hidden layer, ask them to show it and re-run. |
 | Unconnected nodes listed | Usually legends, titles, or abandoned boxes. Drop unless the label says otherwise; mention in the ledger if it looked meaningful. |
 | Labels are empty across the board | The source carries meaning in shape and position only. Ask the user what the boxes are — don't invent names. |
 | Source has 40+ nodes | Don't offer `faithful`. Propose overview + per-zone detail up front, before drawing anything. |

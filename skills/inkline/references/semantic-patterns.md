@@ -1,6 +1,6 @@
 # Semantic patterns
 
-Semantic patterns describe **what a system does**; the 44 visual types describe **how information is arranged**. Choose a pattern first when behavior, state, enforcement, or risk is load-bearing, then use its nearest visual type as the layout grammar. If no pattern matches, choose a visual type directly.
+Semantic patterns describe **what a system does**; the 45 visual types describe **how information is arranged**. Choose a pattern first when behavior, state, enforcement, or risk is load-bearing, then use its nearest visual type as the layout grammar. If no pattern matches, choose a visual type directly.
 
 Use one primary pattern per figure. A second pattern may supply at most one supporting primitive; if both need full treatment, split overview and detail. Labels and outcomes must remain complete in a static frame.
 
@@ -17,6 +17,11 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 | How defenses reduce risk and what risk remains | **Compensating security layers** | Layer stack |
 | Which sub-elements a system decomposes into, each independently citable and traced to its implementation | **Traceable block decomposition** | Tree |
 | How one subject progresses through phases, waits, retries, cancellation, and terminal outcomes | **Lifecycle phase map** | State Machine |
+| How a model moves from data to predictions on separate training and serving paths, gated and retrained | **ML training / serving pipeline** | Data flow |
+| What an LLM is given at query time and where its answer's sources come from | **RAG pipeline** | Data flow |
+| How an agent cycles plan → act → observe, what it can call, and what stops it | **Agent loop** | Loop |
+| What happened in an incident, when it was detected, mitigated, and resolved | **Incident timeline / postmortem** | Timeline |
+| What an operator checks and does when an alert fires, and when to escalate | **Runbook decision flow** | Flowchart |
 
 ## 1. Fan-in queue / bottleneck
 
@@ -145,6 +150,76 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 **Static fallback:** Show the complete primary rail, every supporting state, both terminal outcomes, and all labeled transitions in one frame. Position and band labels must distinguish progress, interruption/recovery, and termination without relying on color.
 
 **Nearest visual type:** **State Machine**. Use **Sequence** when actor messages or request timing carry the story; use ordinary **State Machine** without this pattern when dense transition logic and guards matter more than one subject's progress.
+
+## 10. ML training / serving pipeline
+
+**Selection triggers:** A model's path from data to predictions, where the reader must see that training and serving are two separate paths that meet at a model registry: data sources, feature engineering, training, evaluation gates, the registry, then online or batch inference and the monitoring that feeds back to retraining. Use this when training/serving skew, a gate, or the retraining trigger is the point.
+
+**Required primitives:** Two labeled bands, an offline training path and an online serving path; one shared artifact node (feature store or model registry) that both bands touch; an evaluation gate with a named metric and threshold on the promotion edge; a labeled monitoring → retrain feedback edge drawn as the only edge that runs backwards.
+
+**Complexity budget:** ≤9 nodes across both bands, ≤2 shared artifacts, 1 promotion gate, 1 feedback edge. Split per-stage detail (feature transforms, hyperparameter search) into a detail figure.
+
+**Anti-patterns:** One left-to-right chain that hides the training/serving split; a registry drawn as just another step; an evaluation step with no threshold; every experiment run as its own node; arrows labeled "data" on every edge.
+
+**Static fallback:** Both bands, the shared artifact, the gate with its metric and threshold, and the feedback edge label are visible in one frame. Band labels, not color, separate offline from online.
+
+**Nearest visual type:** **Data flow**. Use **Architecture** when hosts, services, and trust boundaries matter more than the data's path; use **Medallion** when the story is data-quality tiers before any model.
+
+## 11. RAG pipeline
+
+**Selection triggers:** Retrieval-augmented generation, where an index is built offline (load, chunk, embed, store) and read at query time (embed query, retrieve, rerank, assemble prompt, generate, cite). Use this when the reader must see what the model is given and where the answer's sources come from.
+
+**Required primitives:** An ingestion path and a query path that meet only at the vector or search index; chunking and embedding named once each with their parameters (chunk size, model) as sublabels; a context-assembly node that shows what enters the prompt (retrieved chunks, system prompt, history); a citations or grounding edge from retrieved chunks to the answer; an optional guardrail or eval node on the output edge.
+
+**Complexity budget:** ≤4 ingestion nodes, ≤6 query nodes, 1 shared index, ≤1 guardrail. Agentic retrieval with tool calls belongs to the agent loop pattern instead.
+
+**Anti-patterns:** The LLM drawn as the center of the figure with the index as a side box; one undifferentiated "retrieval" box hiding rerank and filtering; no visible link between sources and the answer; ingestion and query interleaved on one path; vendor logos instead of roles.
+
+**Static fallback:** Both paths, the shared index, the context-assembly contents, and the citation edge are readable in one frame without motion.
+
+**Nearest visual type:** **Data flow**. Use **Architecture** when the claim is which services and stores run where; use **Sequence** when one request's timing and round trips carry the story.
+
+## 12. Agent loop
+
+**Selection triggers:** An LLM agent that repeats plan → act (tool call) → observe until a stop condition: coding agents, tool-using assistants, ReAct-style loops. Use this when the reader must see the cycle, what the agent can call, and what ends the loop.
+
+**Required primitives:** A closed loop of 3–4 named phases (plan / act / observe, optionally reflect); a tool rail beside the act phase listing the callable tools as labeled ports, not as loop phases; a memory or context node read by plan and written by observe; an explicit, labeled exit edge with its stop condition (goal met, step budget, human approval); an optional human-in-the-loop checkpoint on the exit or on a risky tool.
+
+**Complexity budget:** 3–4 loop phases, ≤6 tools, 1 memory node, ≤2 exit conditions. Multi-agent orchestration splits into an overview loop plus one detail figure per agent.
+
+**Anti-patterns:** A straight line that never returns; tools drawn as loop phases; a loop with no exit; the model, the prompt, and the tools drawn as three peers with unlabeled arrows; every step of one trace drawn as a phase.
+
+**Static fallback:** The whole cycle, the tool rail, the memory node, and every exit label are visible at once. A step-through animation may highlight the active phase, but the static frame names all phases and the stop condition.
+
+**Nearest visual type:** **Loop**. Use **Sequence** for one concrete run with its tool round trips; use **Lifecycle phase map** when the task's states, not the agent's cycle, are the point.
+
+## 13. Incident timeline / postmortem
+
+**Selection triggers:** What happened during an outage or incident, in time order, and where detection, response, and recovery started and ended: postmortems, incident reviews, SLO breach reports. Use this when time-to-detect, time-to-mitigate, and the trigger are the point.
+
+**Required primitives:** A time axis with absolute timestamps and timezone; three named phase spans (impact start → detected, detected → mitigated, mitigated → resolved) with their durations; events as dated marks with a short label each; one focal mark for the trigger or root cause; customer impact shown as its own span, not inferred from events.
+
+**Complexity budget:** ≤12 events, 3 phase spans, 1 focal mark, ≤2 annotation callouts. Contributing factors and action items go in a table or a fishbone figure, not on the axis.
+
+**Anti-patterns:** Relative times only ("+5m") with no anchor; every chat message as an event; durations a reader must compute; blame language in labels; root cause and trigger collapsed into one mark when they differ.
+
+**Static fallback:** The axis, all three phase spans with durations, every event label, and the focal mark are readable in one frame. Phase spans carry text labels, so color is reinforcement only.
+
+**Nearest visual type:** **Timeline**. Use **Fishbone** for contributing causes; use **Sequence** when the story is messages between systems during the failure.
+
+## 14. Runbook decision flow
+
+**Selection triggers:** What an on-call operator does when an alert fires: checks, branches on what they see, remediation steps, and when to escalate. Use this when the reader is acting under pressure and must find the next step without reading prose.
+
+**Required primitives:** One entry node naming the alert or symptom; decisions phrased as checks with observable answers (a command, a dashboard, a threshold); remediation steps as imperative actions; a distinct escalation terminal that names who to page and when; a "resolved" terminal with its verification check; a time box or retry count on any loop back.
+
+**Complexity budget:** ≤6 decisions, ≤8 actions, ≤3 terminals (resolved, escalate, and optionally roll back), ≤1 loop back. A longer runbook splits by symptom into separate figures linked by name.
+
+**Anti-patterns:** Decisions that ask for judgment ("is it bad?") instead of an observation; escalation only at the end of every path; loops with no exit; commands too long to read inside a node (put them in a sublabel or the doc); resolved without a check.
+
+**Static fallback:** Every decision, its branch labels, every action, and every terminal are visible in one frame. Escalation reads as escalation by label and shape, not color.
+
+**Nearest visual type:** **Flowchart**. Use **Swimlane** when the runbook hands off between teams; use **Paired policy-evaluation traces** when the question is why two runs took different branches.
 
 ## Composition rules
 

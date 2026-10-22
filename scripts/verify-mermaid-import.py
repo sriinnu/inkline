@@ -32,6 +32,9 @@ EXAMPLE = ROOT / "skills/inkline/assets/example-import-mermaid.html"
 GANTT = ROOT / "scripts/fixtures/sample-gantt.mmd"
 CLASS = ROOT / "scripts/fixtures/sample-class.mmd"
 QUADRANT = ROOT / "scripts/fixtures/sample-quadrant.mmd"
+LEGACY_STATE = ROOT / "scripts/fixtures/sample-state-legacy.mmd"
+GRAMMARS = ROOT / "scripts/fixtures/sample-mermaid-grammars.md"
+GITGRAPH = ROOT / "scripts/fixtures/sample-gitgraph.mmd"
 
 
 def fail(message: str) -> None:
@@ -160,6 +163,8 @@ def check_files() -> None:
         GANTT,
         CLASS,
         QUADRANT,
+        LEGACY_STATE,
+        GRAMMARS,
     ):
         if not path.is_file():
             fail(f"missing {path.relative_to(ROOT)}")
@@ -730,6 +735,194 @@ def check_named_composite_states(tmp: Path) -> None:
     ok("named composite states retain aliases, child membership and transitions")
 
 
+def check_legacy_state_header(tmp: Path) -> None:
+    legacy = json.loads(run_extract([str(LEGACY_STATE), "--json"]))["diagrams"][0]
+    if legacy["kind"] != "stateDiagram-v2":
+        fail("legacy stateDiagram header did not route as a state machine")
+    if legacy["analysis"]["containers"] != 1 or len(legacy["edges"]) != 8:
+        fail("legacy stateDiagram lost composite states or transitions")
+    v2 = tmp / "state-v2-twin.mmd"
+    v2.write_text(
+        "stateDiagram-v2" + LEGACY_STATE.read_text(encoding="utf-8")[len("stateDiagram"):],
+        encoding="utf-8",
+    )
+    twin = json.loads(run_extract([str(v2), "--json"]))["diagrams"][0]
+    for key in ("nodes", "edges", "analysis"):
+        if legacy[key] != twin[key]:
+            fail(f"legacy stateDiagram and stateDiagram-v2 disagree on {key}")
+    for header in ("stateDiagram-v3", "stateDiagramX", "stateDiagram_v2"):
+        lookalike = tmp / "state-lookalike.mmd"
+        lookalike.write_text(f"{header}\n[*] --> Idle\n", encoding="utf-8")
+        expect_error([str(lookalike)], "not a Mermaid file at line 1")
+    ok("legacy stateDiagram header parses identically to stateDiagram-v2")
+
+
+def check_extended_grammars(tmp: Path) -> None:
+    payload = json.loads(run_extract([str(GRAMMARS), "--diagram", "all", "--json"]))
+    diagrams = {diagram["kind"]: diagram for diagram in payload["diagrams"]}
+    expected_kinds = [
+        "timeline", "journey", "kanban", "sankey", "treemap-beta", "radar-beta",
+        "xychart", "mindmap", "C4Context", "architecture-beta", "pie",
+    ]
+    if [diagram["kind"] for diagram in payload["diagrams"]] != expected_kinds:
+        fail(f"grammar fixture kinds drifted: {list(diagrams)}")
+
+    def nodes(kind: str) -> dict[str, dict]:
+        return {node["id"]: node for node in diagrams[kind]["nodes"]}
+
+    def edges(kind: str) -> list[tuple[str, str, str, str]]:
+        return [
+            (edge["source"], edge["target"], edge["arrowhead"], edge["label"])
+            for edge in diagrams[kind]["edges"]
+        ]
+
+    if any("data" in node for diagram in payload["diagrams"] for node in diagram["nodes"]):
+        fail("new grammars must use origin's string fields, not a new node key")
+    periods = nodes("timeline")
+    if periods["period-2"]["fields"] != ["Facebook", "Google", "Gmail"] or periods["period-2"]["parent"] != "section-1":
+        fail("timeline events, continuation lines or sections were lost")
+    if nodes("journey")["step-2"]["fields"] != ["score: 2", "actors: Me, Cat"]:
+        fail("journey score or actors were lost")
+    cards = nodes("kanban")
+    if cards["docs"]["parent"] != "column-1" or "assigned: knsv" not in cards["docs"]["fields"]:
+        fail("kanban column membership or card metadata was lost")
+    if cards["docs"]["label"] != "Style guide review" or cards["id3"]["parent"] != "id2":
+        fail("a kanban card whose name starts with a style keyword was dropped")
+    if nodes("sankey")["Bio, conversion"]["fields"] != ["in: 124.7", "out: 26.8"]:
+        fail("sankey quoted node names or flow totals were lost")
+    if ("Agriculture", "Losses", "arrow", "10") not in edges("sankey"):
+        fail("sankey flow value was not kept as the edge label")
+    tree = nodes("treemap-beta")
+    if (tree["cell-3"]["parent"], tree["cell-3"]["fields"]) != ("cell-2", ["value: 50"]) or tree["cell-6"]["parent"] is not None:
+        fail("treemap indentation or leaf values were lost")
+    if nodes("radar-beta")["b"]["fields"] != ["Science: 70", "Math: 75", "English: 85"]:
+        fail("radar keyed curve values were not mapped to axis labels")
+    if diagrams["radar-beta"]["meta"]["axes"] != "Math · Science · English":
+        fail("radar axes were not kept as metadata")
+    series = nodes("xychart")
+    if series["line-1"]["fields"] != ["values: 5000, 0.98, -3.4"] or series["line-1"]["label"] != "trend":
+        fail("xychart series values or names were lost")
+    chart_meta = diagrams["xychart"]["meta"]
+    if (chart_meta["x-axis categories"], chart_meta["y-axis range"], chart_meta["orientation"]) != (
+        "jan · feb · mar x", "4000 --> 11000", "horizontal"
+    ):
+        fail(f"xychart axes or orientation were lost: {chart_meta}")
+    mind = nodes("mindmap")
+    if mind["root"]["shape"] != "circle" or mind["topic-3"]["fields"] != ["level: 2", "icon: fa fa-book"]:
+        fail("mindmap root shape, level or icon line was lost")
+    if ("topic-5", "id2", "arrow", "") not in edges("mindmap") or mind["id2"]["shape"] != "cloud":
+        fail("mindmap hierarchy or cloud shape was lost")
+    c4 = nodes("C4Context")
+    if c4["api"]["parent"] != "b0" or c4["api"]["fields"] != ["technology: Java, Spring", "description: Serves JSON"]:
+        fail("C4 boundary membership, technology or named-argument skipping failed")
+    if c4["mainframe"]["fields"] != ["description: Stores data", "store: db", "external"]:
+        fail("C4 SystemDb_Ext variant was not recorded")
+    if ("banking", "api", "arrow", "Calls") not in edges("C4Context"):
+        fail("C4 Rel_Back did not reverse its endpoints")
+    if ("customer", "banking", "arrow", "Uses [HTTPS]") not in edges("C4Context"):
+        fail("C4 relationship technology was not appended to its label")
+    if diagrams["C4Context"]["discarded"]["style_directives"] != 1:
+        fail("C4 Update*Style call was not discarded as styling")
+    arch = nodes("architecture-beta")
+    if arch["server"]["parent"] != "inner" or arch["inner"]["parent"] != "api":
+        fail("architecture nested groups were lost")
+    if edges("architecture-beta")[2] != ("db", "j1", "arrow", ""):
+        fail("architecture reversed arrow was not normalized")
+    slices = nodes("pie")
+    if slices["slice-1"]["fields"] != ["value: 386", "share: 81.9%"] or diagrams["pie"]["meta"]["title"] != "Pets":
+        fail("pie values, shares or inline title were lost")
+    candidates = {kind: diagram["analysis"]["type_candidates"] for kind, diagram in diagrams.items()}
+    if candidates["mindmap"][0] != "tree" or candidates["pie"] != ["bar"] or candidates["xychart"] != ["bar", "line"]:
+        fail(f"grammar routing drifted: {candidates}")
+    for kind in ("timeline", "journey", "kanban", "treemap-beta", "radar-beta", "xychart", "pie"):
+        if diagrams[kind]["analysis"]["orphans"]:
+            fail(f"{kind} reported its records as unconnected nodes")
+    budgets = {kind: diagram["analysis"]["node_budget"] for kind, diagram in diagrams.items()}
+    if (budgets["treemap-beta"], budgets["sankey"], budgets["pie"], budgets["radar-beta"]) != (8, 8, 8, 5):
+        fail(f"new grammars did not take their target type's budget: {budgets}")
+
+    # Statements a record grammar does not model go to the fidelity ledger, and
+    # a multi-line accDescr block is context, not content.
+    ledger = tmp / "ledger.mmd"
+    ledger.write_text(
+        "xychart-beta\n  accDescr {\n    Revenue by month\n  }\n  bar [1, 2]\n  legend top\n", encoding="utf-8"
+    )
+    chart = json.loads(run_extract([str(ledger), "--json"]))["diagrams"][0]
+    if chart["unsupported_lines"] != [6] or chart["meta"].get("accessible description") != "Revenue by month":
+        fail(f"xychart ledger or accessibility block mishandled: {chart['unsupported_lines']}, {chart['meta']}")
+    if "unsupported (not in IR; ledger each): 1 statement(s) at line(s) 6" not in run_extract([str(ledger)]):
+        fail("record-grammar ledger line missing from the digest")
+    unterminated = tmp / "unterminated-acc.mmd"
+    unterminated.write_text("timeline\n  accDescr {\n    never closed\n", encoding="utf-8")
+    expect_error([str(unterminated)], "unterminated accDescr block at line 2")
+    ok("timeline, journey, kanban, sankey, treemap, radar, xychart, mindmap, C4, architecture and pie parse")
+
+
+def check_gitgraph(tmp: Path) -> None:
+    diagram = json.loads(run_extract([str(GITGRAPH), "--json"]))["diagrams"][0]
+    nodes = {node["id"]: node for node in diagram["nodes"]}
+    edges = [(edge["source"], edge["target"], edge["label"], edge["style"]) for edge in diagram["edges"]]
+    if (diagram["kind"], diagram["direction"]) != ("gitGraph", "TD"):
+        fail(f"gitGraph header or TB: direction lost: {diagram['kind']} {diagram['direction']}")
+    lanes = {node["id"]: node["label"] for node in diagram["nodes"] if node["shape"] == "lane"}
+    if lanes != {"branch-1": "main", "branch-2": "develop", "branch-3": "hotfix/login"}:
+        fail(f"branches were not kept as lanes: {lanes}")
+    if diagram["meta"]["branches"] != "main · hotfix/login · develop":
+        fail(f"branch order: did not sort the lanes: {diagram['meta']}")
+    if nodes["feat-a"]["label"] != "Add search" or nodes["feat-a"]["parent"] != "branch-2":
+        fail("commit msg or branch membership was lost")
+    if nodes["fix"]["fields"] != ["type: HIGHLIGHT"] or nodes["release"]["fields"] != ["type: REVERSE", "tag: v1.0"]:
+        fail("commit type or tag was lost")
+    if nodes["commit-5"]["shape"] != "merge" or nodes["commit-7"]["fields"] != ["picked: fix"]:
+        fail("merge or cherry-pick commits were not marked")
+    for edge in (
+        ("api", "feat-a", "", "solid"),  # develop branches from main's head
+        ("fix", "commit-5", "merge", "solid"),
+        ("fix", "commit-7", "cherry-pick", "dashed"),
+        ("commit-7", "release", "merge", "solid"),
+    ):
+        if edge not in edges:
+            fail(f"gitGraph history edge missing: {edge}")
+    analysis = diagram["analysis"]
+    if analysis["type_candidates"] != ["swimlane", "timeline"] or analysis["orphans"]:
+        fail(f"gitGraph routing drifted: {analysis['type_candidates']} {analysis['orphans']}")
+
+    ledger = tmp / "git-ledger.mmd"
+    ledger.write_text('gitGraph\n  commit\n  reset HEAD~1\n', encoding="utf-8")
+    if json.loads(run_extract([str(ledger), "--json"]))["diagrams"][0]["unsupported_lines"] != [3]:
+        fail("an unmodelled gitGraph statement did not reach the ledger")
+    for index, (source, message) in enumerate((
+        ("gitGraph\n  checkout nope\n", "checkout of unknown branch `nope` at line 2"),
+        ("gitGraph\n  commit\n  merge main\n", "cannot merge branch `main` into itself at line 3"),
+        ("gitGraph\n  commit\n  branch dev\n  checkout main\n  merge dev\n", "merge of `dev` brings no new commits at line 5"),
+        ("gitGraph\n  merge ghost\n", "merge of unknown branch `ghost` at line 2"),
+        ('gitGraph\n  commit id: "a"\n  commit id: "a"\n', "duplicate commit id `a` at line 3"),
+        ("gitGraph\n  branch main\n", "branch `main` already exists at line 2"),
+        ('gitGraph\n  commit id: "a"\n  cherry-pick id: "a"\n', "cherry-pick of `a` onto its own branch at line 3"),
+        ('gitGraph\n  cherry-pick id: "zz"\n', "cherry-pick of unknown commit at line 2"),
+        ("gitGraph\n  commit type: LOUD\n", "unknown commit type `LOUD` at line 2"),
+        ("gitGraph\n  commit colour: red\n", "malformed commit options at line 2"),
+        ("gitGraph\n  branch\n", "branch needs a branch name at line 2"),
+        ("gitGraph sideways\n  commit\n", "malformed gitGraph header at line 1"),
+    )):
+        bad = tmp / f"bad-git-{index}.mmd"
+        bad.write_text(source, encoding="utf-8")
+        expect_error([str(bad)], message)
+    ok("gitGraph: branches as lanes, merges, cherry-picks, tags, types, and Mermaid's history rules")
+
+
+def check_label_entities(tmp: Path) -> None:
+    source = tmp / "entities.mmd"
+    source.write_text(
+        'flowchart LR\n  A["Price #59; #35;1 #quot;x#quot; #x3B; #nope; snake_case *star*"] --> B["`**Bold** _it_`"]\n',
+        encoding="utf-8",
+    )
+    labels = [node["label"] for node in json.loads(run_extract([str(source), "--json"]))["diagrams"][0]["nodes"]]
+    if labels != ['Price ; #1 "x" ; #nope; snake_case *star*', "Bold it"]:
+        fail(f"entity codes or markdown-string handling drifted: {labels}")
+    ok("Mermaid entity codes decode; only markdown-string labels lose * and _ emphasis")
+
+
 def check_selection_before_parse(tmp: Path) -> None:
     """A malformed block fails only when it is selected (#209)."""
     bad_first = tmp / "bad-first-block.md"
@@ -761,7 +954,7 @@ def check_selection_before_parse(tmp: Path) -> None:
     bad_second = tmp / "bad-second-block.md"
     bad_second.write_text(
         "```mermaid\nflowchart LR\nA --> B\n```\n\n"
-        "```mermaid\npie title Pets\n```\n",
+        "```mermaid\nrequirementDiagram\n  root\n```\n",
         encoding="utf-8",
     )
     default_digest = run_extract([str(bad_second)])
@@ -769,7 +962,7 @@ def check_selection_before_parse(tmp: Path) -> None:
         fail(f"default selection did not list the unparsed block 1: {default_digest!r}")
     if "## Diagram 0" not in default_digest:
         fail("default selection did not emit diagram 0 past a bad block 1")
-    expect_error([str(bad_second), "--diagram", "1"], "unsupported diagram kind: `pie`")
+    expect_error([str(bad_second), "--diagram", "1"], "unsupported diagram kind: `requirementDiagram`")
     ok("--diagram selects a block before parsing it; selected bad blocks still fail")
 
 
@@ -1224,17 +1417,38 @@ def check_errors_and_limits(tmp: Path) -> None:
     invalid_utf8.write_bytes(b"flowchart TD\n\xff")
     expect_error([str(invalid_utf8)], "source is not valid UTF-8 text")
 
-    pie = tmp / "pie.mmd"
-    pie.write_text('pie title Pets\n  "Dogs" : 4\n', encoding="utf-8")
+    requirement = tmp / "requirement.mmd"
+    requirement.write_text("requirementDiagram\n  root\n", encoding="utf-8")
     expect_error(
-        [str(pie)],
-        "unsupported diagram kind: `pie` (supported: flowchart, sequenceDiagram, "
-        "stateDiagram-v2, erDiagram, gantt, classDiagram, quadrantChart)",
+        [str(requirement)],
+        "unsupported diagram kind: `requirementDiagram` (supported: flowchart, sequenceDiagram, "
+        "stateDiagram(-v2), erDiagram, gantt, classDiagram, quadrantChart, timeline, "
+        "journey, kanban, sankey, treemap, radar-beta, xychart, mindmap, C4*, "
+        "architecture-beta, pie, gitGraph)",
     )
-    for kind in ("mindmap", "timeline", "journey", "gitGraph"):
+    for kind in ("block-beta", "packet-beta", "zenuml"):
         still_unsupported = tmp / f"{kind}.mmd"
         still_unsupported.write_text(f"{kind}\n  root\n", encoding="utf-8")
         expect_error([str(still_unsupported)], f"unsupported diagram kind: `{kind}`")
+
+    for source, message in (
+        ('pie\n  "Dogs" : -4\n', "malformed pie value at line 2"),
+        ("pie\n  Dogs 4\n", "malformed pie slice at line 2"),
+        ("sankey-beta\nA,B\n", "malformed sankey row at line 2"),
+        ("sankey-beta\nA,B,lots\n", "malformed sankey value at line 2"),
+        ('treemap-beta\n"A": many\n', "malformed treemap value at line 2"),
+        ("journey\nsection S\n  Tea: great: Me\n", "malformed journey score at line 3"),
+        ("radar-beta\naxis a\ncurve c[1]\n", "malformed radar curve at line 3"),
+        ("xychart\nbar [1, x]\n", "malformed bar value at line 2"),
+        ("architecture-beta\nservice a(server)[A] in nowhere\n", "undeclared parent group `nowhere` at line 2"),
+        ("architecture-beta\nservice a(server)[A]\na:R --> L:b\n", "edge references undeclared `b` at line 3"),
+        ("architecture-beta\nservice a(server)[A]\na -- b\n", "malformed edge at line 3"),
+        ("C4Context\nRel(a)\n", "malformed C4 relationship at line 2"),
+        ("C4Context\nSystem()\n", "malformed C4 element at line 2"),
+    ):
+        bad_grammar = tmp / "bad-grammar.mmd"
+        bad_grammar.write_text(source, encoding="utf-8")
+        expect_error([str(bad_grammar)], message)
 
     malformed = tmp / "malformed.mmd"
     malformed.write_text("flowchart TD\nA -->\n", encoding="utf-8")
@@ -1454,6 +1668,10 @@ def main() -> int:
         check_markdown_and_grammars(tmp)
         check_state_descriptions(tmp)
         check_named_composite_states(tmp)
+        check_legacy_state_header(tmp)
+        check_extended_grammars(tmp)
+        check_gitgraph(tmp)
+        check_label_entities(tmp)
         check_selection_before_parse(tmp)
         check_legacy_stdout_encoding(tmp)
         check_sequence_grammar_forms(tmp)

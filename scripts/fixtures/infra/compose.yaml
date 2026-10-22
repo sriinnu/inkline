@@ -1,0 +1,60 @@
+# Sample compose project
+x-common: &common
+  restart: unless-stopped
+  networks: [backend]
+
+services:
+  web:
+    image: nginx:1.27
+    ports:
+      - "8080:80"
+    networks: [frontend, backend]
+    depends_on:
+      - api
+    environment:
+      - API_URL=http://api:8080/v1
+      - SESSION_SECRET=canary-compose-secret-9f3a
+  api:
+    <<: *common
+    build:
+      context: ./api
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: canary-db-password-77c1
+      CACHE: redis://cache:6379/0
+    env_file: .env
+    volumes:
+      - uploads:/srv/uploads
+      - ./local:/srv/local:ro
+  db:
+    image: postgres:16
+    networks: [backend]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: canary-pg-password-12ab
+  cache:
+    image: redis:7
+    networks: [backend]
+  worker:
+    image: acme/worker:3
+    <<: *common
+    links:
+      - db:database
+    environment:
+      UPSTREAM: http://web:80/health
+      TOKEN_URL: http://api:8080
+
+networks:
+  frontend: {}
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:
+  uploads:

@@ -343,6 +343,7 @@ class Page:
     index: int
     nodes: list[Node] = field(default_factory=list)
     edges: list[Edge] = field(default_factory=list)
+    hidden_cells: int = 0
 
     @property
     def node_map(self) -> dict[str, Node]:
@@ -416,6 +417,32 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
         raw[cid] = {"cell": cell, "attrs": attrs, "value": value}
         order.append(cid)
 
+    # A cell is hidden when it, or a parent such as a layer, has visible="0".
+    # draw.io does not draw it, so it is counted, not imported.
+    hidden: dict[str, bool] = {}
+
+    def is_hidden(cid: str) -> bool:
+        chain: list[str] = []
+        current, result = cid, False
+        while current in raw and current not in chain:
+            if current in hidden:
+                result = hidden[current]
+                break
+            chain.append(current)
+            if raw[current]["cell"].get("visible") == "0":
+                result = True
+                break
+            current = raw[current]["cell"].get("parent") or ""
+        for seen in chain:
+            hidden[seen] = result
+        return result
+
+    page.hidden_cells = sum(
+        1 for cid in order
+        if raw[cid]["cell"].get("vertex") == "1" or raw[cid]["cell"].get("edge") == "1"
+        if is_hidden(cid)
+    )
+
     # Pass 2: vertices (absolute geometry resolved after the pass).
     edge_label_parts: dict[str, list[str]] = {}
     relative_offsets: dict[str, tuple[float, float]] = {}
@@ -424,7 +451,7 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
         cell = entry["cell"]
         style = parse_style(cell.get("style"))
         parent = cell.get("parent")
-        if cell.get("edge") == "1":
+        if is_hidden(cid) or cell.get("edge") == "1":
             continue
         if cell.get("vertex") != "1":
             continue
@@ -514,7 +541,7 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
     for cid in order:
         entry = raw[cid]
         cell = entry["cell"]
-        if cell.get("edge") != "1":
+        if is_hidden(cid) or cell.get("edge") != "1":
             continue
         style = parse_style(cell.get("style"))
         geom = cell.find("mxGeometry")
@@ -798,6 +825,8 @@ def digest(path: Path, pages: list[Page], selected: list[Page], max_rows: int) -
             f"{info['edges_dangling']} dangling), cycle: {info['has_cycle']}"
         )
         out.append(f"- shapes: {info['shapes']}")
+        if page.hidden_cells:
+            out.append(f"- hidden cells skipped: {page.hidden_cells} (visible=\"0\" on the cell or its layer)")
         out.append(f"- type candidates: {', '.join(info['type_candidates'])}")
         out.append(
             f"- budget: nodes {'OVER' if info['over_node_budget'] else 'ok'} (max 9), "
@@ -882,6 +911,7 @@ def to_json(path: Path, pages: list[Page], selected: list[Page]) -> str:
                 "index": p.index,
                 "bounds": dict(zip(("x0", "y0", "x1", "y1"), page_bounds(p))),
                 "analysis": analyze(p),
+                "hidden_cells": p.hidden_cells,
                 "nodes": [asdict(n) for n in p.nodes],
                 "edges": [asdict(e) for e in p.edges],
             }
@@ -896,7 +926,7 @@ def select_pages(pages: list[Page], selector: str | None) -> list[Page]:
         return pages if len(pages) == 1 else pages[:1]
     if selector == "all":
         return pages
-    if selector.isdigit():
+    if selector.isdecimal():
         index = int(selector)
         match = [p for p in pages if p.index == index]
         if not match:
@@ -941,7 +971,10 @@ def main(argv: list[str] | None = None) -> int:
         else digest(path, pages, selected, args.max_rows)
     )
     if args.out:
-        Path(args.out).write_text(text, encoding="utf-8")
+        try:
+            Path(args.out).write_text(text, encoding="utf-8")
+        except OSError as error:
+            _fail(f"cannot write {args.out}: {error}")
         print(f"wrote {args.out} ({len(text)} bytes)")
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")

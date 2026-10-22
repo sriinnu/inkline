@@ -1,0 +1,15 @@
+@startuml
+[*] --> Idle
+state Idle : waiting for jobs
+state Running {
+  [*] --> Fetching
+  Fetching --> Processing : data ready
+  Processing --> [*]
+}
+state decide <<choice>>
+Idle --> Running : start
+Running --> decide
+decide --> Idle : [ok]
+decide --> Failed : [error]
+Failed --> [*]
+@enduml

@@ -1,0 +1,35 @@
+// Order platform: clusters, chains, defaults, ports, HTML and record labels.
+strict digraph "Order Platform" {
+  graph [rankdir=LR, label="Order platform", fontname="Helvetica", bgcolor="#fff"];
+  node [shape=box, style=rounded, fontname="Helvetica"];
+  edge [color="#333"];
+
+  subgraph cluster_edge {
+    label = "Edge";
+    gateway [label="API\nGateway", URL="https://example.invalid/gw", tooltip="gw"];
+    cdn [shape=folder, label="CDN"];
+  }
+
+  subgraph cluster_core {
+    label = <Core <b>services</b>>;
+    orders [label=<Orders<br/><i>Go</i>>];
+    payments [label="Payments"];
+    { rank = same; orders; payments; }
+  }
+
+  db [shape=cylinder, label="Orders DB"];
+  queue [shape=box3d, label="Event bus"];
+  Order [shape=record, label="{Order|+ id: UUID\l|+ total: Money\l|+ place()\l}"];
+  check [shape=diamond, label="Fraud?"];
+
+  cdn -> gateway -> orders -> db [label="SQL", style=dashed];
+  orders -> payments [label="charge"];
+  orders -> payments [label="duplicate, merged by strict"];
+  orders:out -> queue:in:n [dir=both];
+  payments -> check;
+  check -> orders [dir=back, arrowtail=empty];
+  queue -> spacer [style=invis];
+  spacer [style=invis];
+  orders -> Order [arrowhead=odiamond];
+  "lonely node";
+}

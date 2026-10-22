@@ -17,9 +17,9 @@ Read the repo the way a new engineer would, cheapest signals first. Stop as soon
 
 1. `README*`, `docs/` architecture pages, ADRs: claimed structure.
 2. Manifests: `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `*.csproj`: languages, frameworks.
-3. Runtime wiring: `Dockerfile*`, `docker-compose*`, Helm/K8s manifests, CI files: what runs, and where.
+3. Runtime wiring: `Dockerfile*`, `docker-compose*`, Helm/K8s manifests, CI files: what runs, and where. Run `scripts/infra_extract.py <repo>` (see [`import-infra.md`](import-infra.md)) for Compose, K8s, Terraform, and CloudFormation wiring, and carry its `verified` / `inferred` evidence marks into the diagram.
 4. Entry points and boundaries: routers/controllers, message consumers/producers (MQTT topics, Kafka/NATS
-   subjects), DB models and migrations, client HTTP calls.
+   subjects), DB models and migrations, client HTTP calls. Run `scripts/schema_extract.py <repo>` (see [`import-schema.md`](import-schema.md)) for SQL DDL, Prisma, and dbt lineage.
 5. Config names only: env var **names** from config loaders. Never open `.env`, key files or secrets.
 
 Delegate the sweep to a read-only search agent when the host offers one. Ask it for paths and line numbers.

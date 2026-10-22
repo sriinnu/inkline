@@ -5,7 +5,12 @@ Claude Code and Codex install Inkline as a plugin and Pi as a package (see the
 README). This script covers the hosts that discover plain SKILL.md folders:
 
   opencode  ~/.config/opencode/skills/inkline   (OpenCode, OpenChamber)
-  agents    ~/.agents/skills/inkline            (shared root: Codex, Pi, OpenCode, Cursor, Cline)
+  agents    ~/.agents/skills/inkline            (shared root: Codex, Gemini CLI, Copilot, Cursor, Windsurf,
+                                                 Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
+                                                 Augment, Amp)
+  kiro      ~/.kiro/skills/inkline              (Kiro)
+  qwen      ~/.qwen/skills/inkline              (Qwen Code)
+  cline     ~/.cline/skills/inkline             (Cline)
   ribhu     ~/.ribhu/skills/inkline             + slash commands in ~/.ribhu/agent/extensions/
 
 Usage:
@@ -32,6 +37,9 @@ TARGETS = {
     "opencode": HOME / ".config" / "opencode" / "skills" / "inkline",
     "agents": HOME / ".agents" / "skills" / "inkline",
     "ribhu": HOME / ".ribhu" / "skills" / "inkline",
+    "kiro": HOME / ".kiro" / "skills" / "inkline",
+    "qwen": HOME / ".qwen" / "skills" / "inkline",
+    "cline": HOME / ".cline" / "skills" / "inkline",
 }
 
 

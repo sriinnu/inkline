@@ -1,0 +1,20 @@
+@startuml
+abstract class Shape {
+  - id : UUID
+  + area() : float
+}
+class Circle extends Shape {
+  + radius : float
+}
+class Square
+interface Drawable
+Square --|> Shape
+Square ..|> Drawable
+Canvas "1" *-- "many" Shape : contains
+Canvas o-- Layer
+Canvas : + render()
+package geometry {
+  class Point
+}
+Circle --> Point : center
+@enduml

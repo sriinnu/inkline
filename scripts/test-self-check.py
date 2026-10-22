@@ -258,6 +258,22 @@ def main() -> int:
     # remote stylesheet the default contract allows becomes a failure.
     if module.verify(STATIC_EXAMPLE, offline=False):
         failures.append("offline off: the Google Fonts link must still pass by default")
+    def with_shape(shape: str) -> str:
+        return static.replace("      </svg>", f"      {shape}\n      </svg>", 1)
+
+    check_fail("rect past the right edge", with_shape('<rect x="960" y="10" width="80" height="20"/>'),
+               "past the viewBox right edge")
+    check_fail("text above the top edge", with_shape('<text x="20" y="-12">Clipped</text>'),
+               "past the viewBox top edge")
+    check_fail("translated group past the bottom edge",
+               with_shape('<g transform="translate(0, 470)"><circle cx="50" cy="20" r="6"/></g>'),
+               "past the viewBox bottom edge")
+    check_source_pass("shape within tolerance", with_shape('<rect x="900" y="10" width="101" height="20"/>'))
+    check_source_pass("shape in defs is not painted there",
+                      with_shape('<defs><rect x="2000" y="2000" width="10" height="10"/></defs>'))
+    check_source_pass("rotated group is not judged",
+                      with_shape('<g transform="rotate(30)"><rect x="990" y="0" width="80" height="10"/></g>'))
+
     offline_errors = module.verify(STATIC_EXAMPLE, offline=True)
     if not any("offline: file loads Google Fonts" in error for error in offline_errors):
         failures.append(f"offline: Google Fonts link not rejected, got {offline_errors}")

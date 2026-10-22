@@ -1,0 +1,97 @@
+openapi: 3.1.0
+info:
+  title: Petstore
+  version: 1.4.0
+  description: canary-api-description-should-not-print
+servers:
+  - url: https://user:canary-api-server-pw-5e@api.example.com/v1?key=canary-api-query-key
+  - url: https://{region}.example.com/v1
+    variables:
+      region:
+        default: canary-api-variable-default
+security:
+  - bearer: []
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      tags: [pets]
+      summary: List pets
+      responses:
+        "200":
+          description: ok
+    post:
+      operationId: createPet
+      tags: [pets]
+      requestBody:
+        content:
+          application/json:
+            example:
+              token: canary-api-example-value
+      callbacks:
+        adopted:
+          "{$request.body#/callbackUrl}":
+            post:
+              responses:
+                "200":
+                  description: ok
+      responses:
+        "201":
+          $ref: "#/components/responses/Created"
+  /pets/{id}:
+    $ref: "#/components/pathItems/PetById"
+  /owners/{id}:
+    get:
+      operationId: getOwner
+      tags: [owners]
+      security:
+        - apiKey: []
+      responses:
+        "200":
+          description: ok
+  /health:
+    get:
+      security: []
+      responses:
+        "200":
+          $ref: "https://schemas.example.com/common.yaml#/responses/Ok"
+webhooks:
+  petMoved:
+    post:
+      responses:
+        "200":
+          description: ok
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  responses:
+    Created:
+      description: created
+      links:
+        owner:
+          operationId: getOwner
+        self:
+          operationRef: "#/paths/~1pets~1{id}/get"
+  pathItems:
+    PetById:
+      get:
+        operationId: getPet
+        tags: [pets]
+        responses:
+          "200":
+            $ref: "#/components/pathItems/Loop"
+          "404":
+            $ref: "#/components/responses/Missing"
+    Loop:
+      $ref: "#/components/pathItems/Loop2"
+    Loop2:
+      $ref: "#/components/pathItems/Loop"
+  schemas:
+    Pet:
+      $ref: "./schemas/pet.yaml"

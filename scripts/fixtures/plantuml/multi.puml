@@ -1,0 +1,23 @@
+@startuml
+Alice -> Bob : hello
+Bob --> Alice : hi
+@enduml
+
+@startmindmap
+* Platform
+** Ingest
+*** Kafka
+** Store
+*** Postgres
+*** S3
+** Serve
+@endmindmap
+
+@startuml
+(*) --> "Load config"
+"Load config" --> if "valid?" then
+@enduml
+
+@startgantt
+[Task] lasts 3 days
+@endgantt

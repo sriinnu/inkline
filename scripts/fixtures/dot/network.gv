@@ -1,0 +1,8 @@
+graph lan {
+  node [shape=box];
+  router -- { switch1 switch2 } -- printer;
+  switch1 -- "Workstation A" [label="1 Gbit"];
+  laptop;
+}
+
+digraph second { a -> b -> c; c -> a }

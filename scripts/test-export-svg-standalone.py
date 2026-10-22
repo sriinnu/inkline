@@ -613,6 +613,23 @@ class ExportSvgStandaloneTests(unittest.TestCase):
         ET.fromstring(svg)
         self.assertIn("series - - annotated", svg)
 
+    def test_comments_a_browser_closes_early_are_refused(self) -> None:
+        for comment in ("<!-->", "<!--->", "<!-- a --!> <rect/> -->"):
+            html = f"""<html><body>
+            <svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg" role="img"
+                 aria-labelledby="t d"><title id="t">t</title><desc id="d">d</desc>
+              {comment}<rect width="10" height="10"/>
+            </svg></body></html>"""
+            with self.subTest(comment=comment), self.assertRaises(ValueError):
+                self.mod.export_svg_document(html, Path("early.html"))
+
+    def test_comment_markers_inside_css_strings_survive(self) -> None:
+        css = '/* lead */ .a::after { content: "/* kept */"; } .b { fill: red; } /* tail */'
+        self.assertEqual(
+            self.mod.strip_css_comments(css),
+            ' .a::after { content: "/* kept */"; } .b { fill: red; } ',
+        )
+
     def test_auto_theme_dark_palette_stays_conditional(self) -> None:
         html = """<html><head><style>
         :root { --paper: #f7f5f0; --ink: #1b2733; }

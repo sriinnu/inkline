@@ -184,6 +184,8 @@ def load_scene_data(path: Path) -> dict[str, Any]:
         )
     except (UnicodeDecodeError, ValueError):
         _fail(f"{path.name}: not valid Excalidraw JSON")
+    except RecursionError:
+        _fail(f"{path.name}: Excalidraw JSON nesting exceeds the parser limit")
     if not isinstance(document, dict) or document.get("type") != "excalidraw":
         _fail(f"{path.name}: not an Excalidraw scene (missing type: excalidraw)")
     elements = document.get("elements")
@@ -218,7 +220,12 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
             continue
         live.append(element)
 
-    by_id = {element["id"]: element for element in live}
+    # Only shapes and arrows carry a folded label; text bound to anything else
+    # (an image, freedraw, a frame) stays a standalone text node, not lost.
+    foldable_ids = {
+        element["id"] for element in live
+        if element.get("type") in NODE_SHAPES or element.get("type") in EDGE_TYPES
+    }
 
     # Pass 1: fold bound text into its container (node label or edge label).
     bound_labels: dict[str, list[str]] = {}
@@ -226,7 +233,7 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
         if element.get("type") != "text":
             continue
         container = element.get("containerId")
-        if isinstance(container, str) and container in by_id:
+        if isinstance(container, str) and container in foldable_ids:
             text = clean_label(element.get("text"))
             if text:
                 bound_labels.setdefault(container, []).append(text)
@@ -244,7 +251,7 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
         if kind in EDGE_TYPES:
             continue
         if kind == "text":
-            if isinstance(element.get("containerId"), str) and element["containerId"] in by_id:
+            if isinstance(element.get("containerId"), str) and element["containerId"] in foldable_ids:
                 continue  # folded into its container in pass 1
             shape, label = "text", clean_label(element.get("text"))
         elif kind in CONTAINER_TYPES:

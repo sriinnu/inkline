@@ -1,0 +1,17 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Legacy Orders", "version": "0.9"},
+  "host": "orders.internal:8443",
+  "basePath": "/api",
+  "schemes": ["https"],
+  "securityDefinitions": {"oauth": {"type": "oauth2", "flow": "accessCode", "authorizationUrl": "https://auth.example.com/canary-api-auth-url", "tokenUrl": "https://auth.example.com/canary-api-token-url", "scopes": {"canary-api-scope": "x"}}},
+  "paths": {
+    "/orders": {
+      "get": {"operationId": "listOrders", "security": [{"oauth": []}], "responses": {"200": {"description": "ok"}}},
+      "post": {"operationId": "createOrder", "responses": {"201": {"description": "created"}}}
+    },
+    "/orders/{id}/items": {
+      "get": {"operationId": "listItems", "responses": {"200": {"description": "ok"}}}
+    }
+  }
+}

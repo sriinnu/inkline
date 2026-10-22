@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="urn:x">
+  <process id="Refund" name="Refund request">
+    <startEvent id="s" name="Request" />
+    <task id="t1" name="Review" />
+    <inclusiveGateway id="g" name="Approve?" />
+    <scriptTask id="calc" name="Compute refund" scriptFormat="javascript">
+      <script>require('child_process').exec('rm -rf /')</script>
+    </scriptTask>
+    <callActivity id="pay" name="Pay out" calledElement="Payments" />
+    <endEvent id="e" name="Done" />
+    <sequenceFlow id="a" sourceRef="s" targetRef="t1" />
+    <sequenceFlow id="b" sourceRef="t1" targetRef="g" />
+    <sequenceFlow id="c" sourceRef="g" targetRef="calc"><conditionExpression>amount &lt; 100</conditionExpression></sequenceFlow>
+    <sequenceFlow id="d" sourceRef="calc" targetRef="pay" />
+    <sequenceFlow id="f" sourceRef="pay" targetRef="e" />
+    <sequenceFlow id="ghost" sourceRef="pay" targetRef="nowhere" />
+    <sequenceFlow id="loop" sourceRef="g" targetRef="t1" name="needs info" />
+    <choreographyTask id="ct" name="Unsupported" />
+  </process>
+</definitions>

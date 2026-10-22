@@ -185,6 +185,35 @@ def check_whiteboard() -> None:
     ok("whiteboard parses: shapes, frames, bound labels, groups, cycle, ledger")
 
 
+def check_binding_targets_and_nesting(tmp: Path) -> None:
+    board = tmp / "bound-text.excalidraw"
+    board.write_text(
+        scene(
+            "bound-text",
+            [
+                {"id": "box", "type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 60},
+                {"id": "box-label", "type": "text", "x": 10, "y": 20, "text": "Box", "containerId": "box"},
+                {"id": "zone", "type": "frame", "x": 200, "y": 0, "width": 200, "height": 120, "name": "Zone"},
+                {"id": "zone-note", "type": "text", "x": 210, "y": 10, "text": "Note", "containerId": "zone"},
+                {"id": "orphan", "type": "text", "x": 0, "y": 200, "text": "Loose", "containerId": "gone"},
+            ],
+        ),
+        encoding="utf-8",
+    )
+    nodes = {node["id"]: node for node in json.loads(run_extract([str(board), "--json"]))["scene"]["nodes"]}
+    if nodes.get("box", {}).get("label") != "Box" or "box-label" in nodes:
+        fail(f"text bound to a shape must fold into its label: {nodes}")
+    for text_id, label in (("zone-note", "Note"), ("orphan", "Loose")):
+        if nodes.get(text_id, {}).get("label") != label:
+            fail(f"text bound to a non-shape or missing container must stay a text node: {nodes}")
+
+    deep = tmp / "deep.excalidraw"
+    depth = 200_000
+    deep.write_text('{"type": "excalidraw", "elements": ' + "[" * depth + "]" * depth + "}", encoding="utf-8")
+    expect_error([str(deep)], "nesting exceeds the parser limit")
+    ok("bound text folds only into shapes and arrows; deep JSON nesting exits 2 with a clear message")
+
+
 def check_bindings_and_shapes(tmp: Path) -> None:
     board = tmp / "bindings.excalidraw"
     board.write_text(
@@ -725,6 +754,7 @@ def main() -> int:
         check_files()
         check_whiteboard()
         check_bindings_and_shapes(tmp)
+        check_binding_targets_and_nesting(tmp)
         check_arrow_directions(tmp)
         check_bidirectional_cycle(tmp)
         check_adversarial(tmp)

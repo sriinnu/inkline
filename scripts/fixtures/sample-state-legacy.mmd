@@ -1,0 +1,11 @@
+stateDiagram
+  [*] --> Idle
+  Idle --> Connecting: connect
+  state Connecting {
+    [*] --> Dialing
+    Dialing --> Handshake: socket open
+  }
+  Connecting --> Connected: handshake ok
+  Connecting --> Idle: timeout [retries > 3]
+  Connected --> Connected: heartbeat
+  Connected --> [*]: close

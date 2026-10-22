@@ -20,6 +20,11 @@ When behavior carries the meaning, use the pattern, load `semantic-patterns.md`,
 | Compensating security layers | `layers` | defense in depth, compensating control, residual risk, security layers |
 | Traceable block decomposition | `tree` | block decomposition, requirement ids, per-block io, traceable decomposition |
 | Lifecycle phase map | `state` | lifecycle, phases with retries, cancellation, terminal outcome |
+| ML training / serving pipeline | `data-flow` | ml pipeline, training pipeline, model training, model serving |
+| RAG pipeline | `data-flow` | rag, retrieval augmented, retrieval-augmented, vector store |
+| Agent loop | `loop` | agent loop, ai agent, llm agent, tool calls |
+| Incident timeline / postmortem | `timeline` | incident timeline, postmortem, post-mortem, outage |
+| Runbook decision flow | `flowchart` | runbook, playbook, alert fires, remediation |
 
 ## Domain variants
 
@@ -31,7 +36,7 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | Purdue / ISA-95 levels | `layers` | [pack-industrial.md](pack-industrial.md) · `example-purdue-layers.html` | purdue, isa-95, isa 95, purdue model |
 | ISA-18.2 alarm lifecycle | `state` | [pack-industrial.md](pack-industrial.md) · `example-alarm-lifecycle.html` | isa-18.2, isa 18.2, alarm lifecycle, alarm states |
 
-## Visual types (44)
+## Visual types (45)
 
 | Type | Use when | Load | Instead |
 |---|---|---|---|
@@ -73,7 +78,8 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | **Fishbone** `fishbone` | Causes of one observed effect, grouped by category | [type-fishbone.md](type-fishbone.md) ~1.4k · `example-fishbone.html` |  |
 | **Wardley map** `wardley` | Value chain against evolution — build, buy, what is moving | [type-wardley.md](type-wardley.md) ~1.4k · `example-wardley.html` |  |
 | **Kanban** `kanban` | Work-in-progress by state, with WIP limits and blocked items | [type-kanban.md](type-kanban.md) ~1.1k · `example-kanban.html` |  |
-| **User journey** `journey` | What a person does across stages of an experience, and how it feels | [type-journey.md](type-journey.md) ~1.2k · `example-journey.html` |  |
+| **User journey** `journey` | What a person does across stages of an experience, and how it feels | [type-journey.md](type-journey.md) ~1.3k · `example-journey.html` |  |
+| **Service blueprint** `service-blueprint` | What the customer sees vs what staff and systems do behind it, stage by stage, split by a line of visibility | [type-service-blueprint.md](type-service-blueprint.md) ~1.9k · `example-service-blueprint.html` | how it feels per stage → journey; team handoffs without a customer view → swimlane |
 | **Deployment** `deployment` | Where software runs — zones, hosts, artifacts, replicas, ports | [type-deployment.md](type-deployment.md) ~1k · `example-deployment.html` |  |
 | **Dependency graph** `dependency` | What depends on what, with fan-in and cycles | [type-dependency.md](type-dependency.md) ~1k · `example-dependency.html` |  |
 | **UML class** `uml-class` | Classes with operations, inheritance, composition | [type-uml-class.md](type-uml-class.md) ~1.2k · `example-uml-class.html` |  |

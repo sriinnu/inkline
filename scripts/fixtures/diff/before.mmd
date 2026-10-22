@@ -1,0 +1,15 @@
+flowchart LR
+  subgraph edge[Edge]
+    web[Web App]
+  end
+  subgraph core[Core Services]
+    api[API Gateway]
+    auth[Auth Service]
+    legacy[Legacy Billing]
+  end
+  db[(Postgres)]
+  web -->|HTTPS| api
+  api -->|verify| auth
+  api -->|charge| legacy
+  auth --> db
+  legacy -.->|nightly sync| db

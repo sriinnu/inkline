@@ -57,7 +57,12 @@ SVG_TYPE_PREFIX_RE = re.compile(r"^svg(?![\w-])", re.IGNORECASE)
 # `stroke="currentColor"` reads `color`, and text without its own font rule
 # reads `font-family`.
 BODY_INHERITED_RE = re.compile(r"(?:^|;)\s*(color|font-family)\s*:\s*([^;]+)", re.IGNORECASE)
-CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+# Strings and escapes are matched first, so comment-looking text inside them
+# (`content: "/* not a comment */"`) is kept.
+CSS_COMMENT_OR_LITERAL_RE = re.compile(
+    r'''"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|/\*.*?\*/''',
+    re.DOTALL,
+)
 
 # HTML-only attribute syntax that strict XML rejects: a valueless attribute
 # (`<g data-motion-item>`) or an unquoted value (`data-step=1`).
@@ -166,6 +171,12 @@ def sanitize_xml_comments(svg: str) -> str:
     """
     def fix(match: re.Match[str]) -> str:
         body = match.group(1)
+        # A browser ends these comments before the next `-->`, so the markup
+        # after them is live; rewriting would silently hide it.
+        if body.startswith((">", "->")) or "--!>" in body:
+            raise ValueError(
+                "source has a comment a browser closes early (<!-->, <!--->, or --!>); fix it in the source"
+            )
         while "--" in body:
             body = body.replace("--", "- -")
         if body.endswith("-"):
@@ -528,6 +539,13 @@ def split_group_rules(css: str) -> list[tuple[str, str]]:
         pos = i
 
 
+def strip_css_comments(css: str) -> str:
+    """Remove CSS comments, keeping quoted strings and escapes intact."""
+    return CSS_COMMENT_OR_LITERAL_RE.sub(
+        lambda token: "" if token.group(0).startswith("/*") else token.group(0), css
+    )
+
+
 def diagram_css_from_html(html: str, root_id: str, original_root_id: str = "") -> str:
     """Filter page <style> rules down to diagram rules, scoped under root_id.
 
@@ -539,7 +557,7 @@ def diagram_css_from_html(html: str, root_id: str, original_root_id: str = "") -
     for block in STYLE_BLOCK_RE.findall(html):
         # A comment before a rule would otherwise become part of its selector
         # (`/* Tokens */ :root` is not recognised as `:root`).
-        block = CSS_COMMENT_RE.sub("", block)
+        block = strip_css_comments(block)
         kept.extend(scoped_css_rules(block, root_id, original_root_id))
     return "\n      ".join(kept)
 

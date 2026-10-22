@@ -13,6 +13,11 @@ Load this file when:
   - "give me a PNG of that diagram"
   - "rasterize it"
   - "convert to png and svg"
+  - "export a PDF" / "print it to PDF" (§ PDF export procedure)
+  - "put these in a PowerPoint" / "make a deck of these" (§ PPTX export procedure)
+  - "give me this as Mermaid" / "open it in draw.io" / "make it editable" (§ Mermaid and draw.io export procedure)
+
+To embed an export in a docs site or README, load [embed.md](embed.md) after exporting.
 
 The slash command is a thin wrapper that delegates here — both paths run the same procedure below.
 
@@ -46,12 +51,13 @@ That script is the source of truth for the transform below (CSS carry-forward, d
 2. Extract the **first** `<svg ...>...</svg>` block. Use a multiline regex anchored on `<svg` and `</svg>`. Most generated diagrams have only one SVG; if there are multiple, the first is the diagram (gallery files are an exception — see *Edge cases*).
 3. Make it standalone:
    - Ensure the opening tag has `xmlns="http://www.w3.org/2000/svg"`. Add it if missing.
+   - Refuse a comment that a browser closes early (`<!-->`, `<!--->`, or one containing `--!>`): the markup after it is live in the page, so rewriting it as an XML comment would hide content. Ask the user to fix it in the source.
    - Ensure a `viewBox` is present. The skill's templates always include one; warn the user if absent rather than guessing.
    - Preserve `role="img"`, `aria-labelledby`, and the first-child `<title>` / `<desc>` exactly as authored.
    - Rewrite HTML-only attribute syntax as XML: a valueless attribute (`<g data-motion-item>`) becomes `data-motion-item=""`, and an unquoted value gets double quotes. Known named HTML character references in labels and attributes become equivalent XML-safe text (for example, `&nbsp;` becomes a nonbreaking space). HTML's legacy names such as `&copy` and `&nbsp` also decode without the semicolon, except inside an attribute value when the next character is a letter, digit, or `=`, as browsers do. Decode once and escape XML delimiters; already escaped references remain escaped. Comments, CDATA and raw style/script content stay as written; style/script opening-tag attributes follow the same reference conversion as other attributes.
    - Set `id="<slug>-root"` on the opening `<svg>` tag, where `<slug>` is the source basename without extension (e.g. `example-loop.html` → `example-loop`). This ID scopes carried CSS so several inlined figures do not leak rules into each other. When replacing an existing SVG root ID, retarget whole CSS ID tokens for that root in the carried CSS, including escaped identifier spellings; compound selectors such as `.diagram#original` remain bound to the root without adding another ancestor. Descendant IDs and quoted selector values remain unchanged; an unescaped dot belongs to a class selector, not to the ID token.
 4. **Carry page CSS into the SVG.** Class-styled diagrams (the loop family, process, medallion, data-flow, and others) declare fills and type in the page `<style>` block — `.station`, `.hub`, `.node-name`, and so on. Extracting the bare `<svg>` without those rules yields black boxes. Copy the page's diagram rules into a `<style>` inside `<defs>`, then:
-   - Strip CSS comments first, so a comment in front of a rule does not become part of its selector.
+   - Strip CSS comments first, so a comment in front of a rule does not become part of its selector. Comment markers inside quoted strings (`content: "/* x */"`) are text and stay.
    - Re-scope `:root { … }` custom properties onto `#<slug>-root` so the figure keeps its own tokens.
    - Start selectors that begin at the `<svg>` element at the root instead: `svg .zone` becomes `#<slug>-root .zone` and `svg text` becomes `#<slug>-root text`. The exported root element is the `<svg>` itself, so `#<slug>-root svg .zone` would match nothing.
    - Prefix every other kept selector with `#<slug>-root ` (e.g. `.station` → `#example-loop-root .station`).
@@ -168,6 +174,47 @@ The overflow release matters for the wide presets. `min-width` equals the viewBo
 
 `example-architecture.html` → `example-architecture.png`, written next to the source. Honour explicit user-provided paths. The rasterizer encodes the absolute source path as a file URI, so literal `#` and `%` characters in filenames remain filename content.
 
+## PDF export procedure
+
+A vector PDF of the diagram only: Chromium prints the original HTML, text stays text, and the web fonts the source loads are embedded. From this skill's directory:
+
+```
+python3 scripts/export_pdf.py <diagram.html> [<out.pdf>] [--scheme light|dark]
+```
+
+The page is exactly the `viewBox` (1 CSS px = 0.75 pt), with no margins; the page ground stays painted, so `--scheme dark` of an auto-theme source keeps its dark paper. Default output is `<name>.pdf`, or `<name>-dark.pdf` with `--scheme dark`. It needs Playwright, detected as in § PNG export procedure: without it the script prints the same install instruction and exits 2. Surface that verbatim; never install. It applies the PNG snippet's stalled-font fallback and static motion frame rules, and refuses the gallery and files without an `<svg>` `viewBox`.
+
+## PPTX export procedure
+
+A deck with one slide per diagram. Export each diagram to SVG **and** PNG first (PowerPoint shows the SVG and needs the PNG as its fallback), then:
+
+```
+python3 scripts/export_pptx.py <out.pptx> <a.svg> [<b.svg> ...] [--slide 16x9|4x3] [--background RRGGBB]
+```
+
+Each SVG's PNG is found by name (`a.svg` → `a.png`). The picture is centred and fitted inside a 5% margin at the `viewBox` aspect; the SVG `<title>` goes in the speaker notes and, with `<desc>`, in the alt text. Use `--background` with the skin's paper colour for a dark-palette export, since the PNG is transparent. The writer uses only the standard library (no python-pptx, no Playwright of its own) and errors exit 2 with one line. For a deck that should be built in a slide tool instead, hand over the SVGs.
+
+## Mermaid and draw.io export procedure
+
+Editable source instead of a picture, for a README that renders Mermaid or a team that maintains diagrams in draw.io. No Playwright; from this skill's directory:
+
+```
+python3 scripts/export_mermaid.py <diagram.html> [--out <file.mmd>] [--markdown]
+python3 scripts/export_drawio.py <diagram.html> [--out <file.drawio>]
+```
+
+Both read the drawn structure back with `scripts/svg_model.py`: boxes holding text are nodes, boxes holding boxes are zones, arrows attached to boxes are edges, text on a connector is its label. Dashed vertical lifelines hanging from boxes make it a sequence: participants, messages in order, `alt`/`loop`/`opt`/`par`/`critical`/`break` frames with their `else` guards, and notes.
+
+| | Mermaid | draw.io |
+|---|---|---|
+| Output | `flowchart` (zones as subgraphs) or `sequenceDiagram`; default stdout, `--markdown` wraps it in a fence | uncompressed `.drawio` XML, default `<name>.drawio`; diffs cleanly in git |
+| Layout | Mermaid's own; positions are not kept | kept: every node, zone, bend and label where Inkline drew it, in its colors and fonts |
+| Styling | one `classDef` per fill/stroke pair | native shapes (rounded, stadium, rhombus, ellipse, UML lifeline, frame, note) |
+
+What cannot be expressed (the legend, free annotations, rotated or skewed groups, chart marks) is listed on stderr as `not exported: …`; relay it. Charts, timelines, maps and other diagrams without node-and-connector structure exit 2 with one line; export those as SVG or PNG. Labels are untrusted text: Mermaid output escapes them with Mermaid's entity codes (`#quot;`, `#lt;`, `#59;` …) so no label can end a string, open a comment or add a statement; draw.io output HTML-escapes them for `html=1` labels. Inputs that declare XML entities are refused.
+
+Re-importing either file with `/inkline:import-mermaid` or `/inkline:import-drawio` returns the same nodes, zones, edges and labels (`scripts/test-export-mermaid-drawio.py` checks this on the shipped examples).
+
 ## Sizing the export
 
 The PNG's pixel dimensions are the SVG's `viewBox` × `device_scale_factor`. So the size decision was already made when the diagram was drawn — see [`output-spec.md` §2](output-spec.md) for the presets. Export only picks the multiplier.
@@ -176,7 +223,7 @@ The PNG's pixel dimensions are the SVG's `viewBox` × `device_scale_factor`. So 
 |---|---|---|
 | Docs, README, wiki | 2 | 2560×1440 |
 | Slide deck (projected) | 2 | 2560×1440 |
-| Print / PDF handout | 3 | 3840×2160 |
+| Print / PDF handout | 3, or `export_pdf.py` for vector | 3840×2160 |
 | Inline thumbnail, email | 1 | 1280×720 |
 
 ### Hitting an exact pixel size
@@ -205,5 +252,5 @@ If the target aspect ratio doesn't match the `viewBox` aspect ratio, say so and 
 
 - Modifies the source HTML.
 - Adds export buttons or `<script>` tags. Static diagrams remain script-free; an already motion-enabled source may retain the scoped controller from [`animation.md`](animation.md), but export never injects another controller.
-- Auto-emits `.svg` or `.png` alongside HTML generation. Manual on every call.
+- Auto-emits `.svg`, `.png`, `.mmd` or `.drawio` alongside HTML generation. Manual on every call.
 - Embeds an HTML wrapper (cards, headers) into the SVG via `foreignObject`. Too fragile across renderers.

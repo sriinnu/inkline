@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_1" targetNamespace="http://example.invalid/bpmn">
+  <bpmn:message id="Msg_Order" name="Order placed" />
+  <bpmn:collaboration id="Collab_Order" name="Order fulfilment">
+    <bpmn:participant id="Pool_Customer" name="Customer" />
+    <bpmn:participant id="Pool_Shop" name="Shop" processRef="Process_Shop" />
+    <bpmn:messageFlow id="MF_Order" sourceRef="Pool_Customer" targetRef="Start_Order" messageRef="Msg_Order" />
+    <bpmn:messageFlow id="MF_Confirm" name="Confirmation" sourceRef="Task_Confirm" targetRef="Pool_Customer" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Shop" name="Shop process" isExecutable="true">
+    <bpmn:documentation>Handles orders end to end.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_Sales" name="Sales">
+        <bpmn:flowNodeRef>Start_Order</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Stock</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Confirm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Warehouse" name="Warehouse">
+        <bpmn:childLaneSet id="LaneSet_2">
+          <bpmn:lane id="Lane_Picking" name="Picking">
+            <bpmn:flowNodeRef>Sub_Pack</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>Timer_Late</bpmn:flowNodeRef>
+          </bpmn:lane>
+          <bpmn:lane id="Lane_Dispatch" name="Dispatch">
+            <bpmn:flowNodeRef>Task_Ship</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>End_Shipped</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>Store_Orders</bpmn:flowNodeRef>
+          </bpmn:lane>
+        </bpmn:childLaneSet>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Order" name="Order received">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MED_1" messageRef="Msg_Order" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Check" name="Check stock" camunda:assignee="sales">
+      <bpmn:extensionElements><camunda:formData /></bpmn:extensionElements>
+      <bpmn:dataOutputAssociation id="DOA_1"><bpmn:targetRef>Store_Orders</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_Stock" name="In stock?" default="F_No" />
+    <bpmn:subProcess id="Sub_Pack" name="Pack order">
+      <bpmn:startEvent id="Sub_Start" />
+      <bpmn:task id="Sub_Pick" name="Pick items">
+        <bpmn:multiInstanceLoopCharacteristics isSequential="false" />
+      </bpmn:task>
+      <bpmn:task id="Sub_Box" name="Box items" />
+      <bpmn:endEvent id="Sub_End" />
+      <bpmn:sequenceFlow id="SF1" sourceRef="Sub_Start" targetRef="Sub_Pick" />
+      <bpmn:sequenceFlow id="SF2" sourceRef="Sub_Pick" targetRef="Sub_Box" />
+      <bpmn:sequenceFlow id="SF3" sourceRef="Sub_Box" targetRef="Sub_End" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="Timer_Late" name="2 days" attachedToRef="Sub_Pack" cancelActivity="false">
+      <bpmn:timerEventDefinition id="TED_1"><bpmn:timeDuration>P2D</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_Ship" name="Book courier" camunda:class="com.example.Ship" />
+    <bpmn:sendTask id="Task_Confirm" name="Send confirmation" />
+    <bpmn:endEvent id="End_Shipped" name="Shipped" />
+    <bpmn:endEvent id="End_Rejected" name="Rejected">
+      <bpmn:terminateEventDefinition id="TerminateED_1" />
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="Store_Orders" name="Orders DB" />
+    <bpmn:sequenceFlow id="F1" sourceRef="Start_Order" targetRef="Task_Check" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Task_Check" targetRef="Gw_Stock" />
+    <bpmn:sequenceFlow id="F_Yes" name="yes" sourceRef="Gw_Stock" targetRef="Sub_Pack">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${inStock}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_No" name="no" sourceRef="Gw_Stock" targetRef="End_Rejected" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Sub_Pack" targetRef="Task_Ship" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Task_Ship" targetRef="Task_Confirm" />
+    <bpmn:sequenceFlow id="F5" sourceRef="Task_Confirm" targetRef="End_Shipped" />
+    <bpmn:sequenceFlow id="F6" sourceRef="Timer_Late" targetRef="Task_Confirm" />
+    <bpmn:textAnnotation id="Ann_1"><bpmn:text>Late orders still get a confirmation.</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_1" sourceRef="Ann_1" targetRef="Timer_Late" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Collab_Order">
+      <bpmndi:BPMNShape id="S1" bpmnElement="Pool_Customer"><dc:Bounds x="0" y="0" width="600" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S2" bpmnElement="Task_Check"><dc:Bounds x="100" y="200" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E1" bpmnElement="F1"><di:waypoint x="1" y="2" /><di:waypoint x="3" y="4" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

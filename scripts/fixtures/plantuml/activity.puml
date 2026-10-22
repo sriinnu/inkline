@@ -1,0 +1,22 @@
+@startuml
+|Customer|
+start
+:Submit request;
+|Support|
+if (Valid?) then (yes)
+  :Triage;
+  while (More info needed?) is (yes)
+    :Ask customer;
+  endwhile (no)
+  fork
+    :Notify team;
+  fork again
+    :Update ticket;
+  end fork
+else (no)
+  :Reject
+  with reason;
+endif
+:Close;
+stop
+@enduml

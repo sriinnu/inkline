@@ -16,6 +16,9 @@ concurrency:
 jobs:
   checks:
     name: All checks (Python ${{ matrix.python }})
+    # Hosted runners need paid minutes on a private repo, so run only once the repo is
+    # public; a manual workflow_dispatch run is always allowed.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -36,6 +39,9 @@ jobs:
 
   render:
     name: Render and PNG checks (Playwright)
+    # Hosted runners need paid minutes on a private repo, so run only once the repo is
+    # public; a manual workflow_dispatch run is always allowed.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

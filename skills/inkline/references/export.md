@@ -194,6 +194,19 @@ python3 scripts/export_pptx.py <out.pptx> <a.svg> [<b.svg> ...] [--slide 16x9|4x
 
 Each SVG's PNG is found by name (`a.svg` → `a.png`). The picture is centred and fitted inside a 5% margin at the `viewBox` aspect; the SVG `<title>` goes in the speaker notes and, with `<desc>`, in the alt text. Use `--background` with the skin's paper colour for a dark-palette export, since the PNG is transparent. The writer uses only the standard library (no python-pptx, no Playwright of its own) and errors exit 2 with one line. For a deck that should be built in a slide tool instead, hand over the SVGs.
 
+## Carousel export procedure
+
+A social carousel: one PNG per slide at a social preset, and optionally one multi-page PDF (the format LinkedIn document carousels take). From this skill's directory:
+
+```
+python3 scripts/export_carousel.py <a.html> [<b.html> ...] [--preset social-square|social-portrait|social-story|video-thumbnail|social-og]
+                                   [--out-dir DIR] [--pdf [FILE]] [--scale 2] [--scheme light|dark] [--background RRGGBB]
+```
+
+Slides come from, in order of preference: several input files, one slide each, each shown complete; or one diagram with step markers (`data-motion-item data-step="N"`, see [`animation.md`](animation.md)), where slide k shows steps 1..k and the last slide shows everything. Any other input stops with exit 2 and a message; it never guesses a split. At most 20 slides.
+
+Each diagram is scaled to fit inside the preset's margins (40px, 64px for `social-og`, plus the 250px top and bottom story reserve), centred and never cropped, on the page's own paper colour (`--background` overrides). A diagram whose aspect does not suit the preset gets a warning when it would fill under 40% of the frame; redraw it at that preset instead. Default preset is `social-square`; PNGs are `<name>-01.png`, `<name>-02.png`, ... in `<name>-carousel/` at `preset × --scale` (2160×2160 for the default). `--pdf` adds `<name>.pdf` there, one page per slide, built from the slide PNGs. It needs Playwright, detected as in § PNG export procedure; without it the script prints the install instruction and exits 2. Surface that verbatim; never install. Pages load with `?motion=static` and the same stalled-font fallback as PDF export, and the input is only rendered, never evaluated.
+
 ## Mermaid and draw.io export procedure
 
 Editable source instead of a picture, for a README that renders Mermaid or a team that maintains diagrams in draw.io. No Playwright; from this skill's directory:
@@ -214,6 +227,10 @@ Both read the drawn structure back with `scripts/svg_model.py`: boxes holding te
 What cannot be expressed (the legend, free annotations, rotated or skewed groups, chart marks) is listed on stderr as `not exported: …`; relay it. Charts, timelines, maps and other diagrams without node-and-connector structure exit 2 with one line; export those as SVG or PNG. Labels are untrusted text: Mermaid output escapes them with Mermaid's entity codes (`#quot;`, `#lt;`, `#59;` …) so no label can end a string, open a comment or add a statement; draw.io output HTML-escapes them for `html=1` labels. Inputs that declare XML entities are refused.
 
 Re-importing either file with `/inkline:import-mermaid` or `/inkline:import-drawio` returns the same nodes, zones, edges and labels (`scripts/test-export-mermaid-drawio.py` checks this on the shipped examples).
+
+## Alt text and text equivalent
+
+An exported image needs its words too. `python3 scripts/alt_text.py <diagram.html|.svg> [--json | --markdown]` prints the short `alt` (125 characters at most: the `<title>`, plus the type the `<desc>` names), the `<desc>`, and a structured text equivalent read back with `svg_model.py`: groups and members, then `A → B (label)` connections, or numbered sequence messages, capped at 40 lines with a `+N more` note. Charts and maps have no nodes and connectors, so they get alt and description only. `--markdown` emits a collapsible `<details>` block for a README; every label is escaped and nothing is rendered. Pass the `alt` on when handing over an image; `embed_snippet.py` already does.
 
 ## Sizing the export
 

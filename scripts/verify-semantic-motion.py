@@ -46,6 +46,11 @@ PATTERN_NAMES = (
     "Agent loop",
     "Incident timeline / postmortem",
     "Runbook decision flow",
+    "Threat model (data flow with trust boundaries)",
+    "Now / next / later roadmap",
+    "OKR / KPI tree",
+    "RACI matrix",
+    "Study flow (PRISMA / CONSORT)",
 )
 PATTERN_FIELDS = (
     "Selection triggers:",

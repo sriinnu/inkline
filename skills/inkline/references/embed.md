@@ -18,7 +18,7 @@ Load this file when the user asks to embed, include, add or publish a diagram in
    python3 scripts/embed_snippet.py <diagram.svg> [--dark <diagram-dark.svg>] [--site SITE] [--alt TEXT] [--relative-to DIR]
    ```
 
-   `SITE` is `github`, `mkdocs`, `docusaurus`, `starlight`, `astro`, `vitepress`, `notion`, `confluence` or `all` (default). Set `--relative-to` to the folder of the page that will hold the snippet, so paths resolve from there. Alt text defaults to the SVG `<title>`; it is escaped for each syntax.
+   `SITE` is `github`, `mkdocs`, `docusaurus`, `starlight`, `astro`, `vitepress`, `notion`, `confluence` or `all` (default). Set `--relative-to` to the folder of the page that will hold the snippet, so paths resolve from there. Alt text defaults to `alt_text.py`'s short alt (the SVG `<title>`, plus the diagram type when the `<desc>` names one); it is escaped for each syntax. Add `--long` to also print a collapsible text description (a `<details>` block of the groups and connections) for pages that can carry one.
 3. **Hand over the snippet and its one setup note** (below). Don't edit the user's site config unless they ask.
 
 ## What each site gets

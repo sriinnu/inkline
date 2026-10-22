@@ -32,6 +32,10 @@ Pick by destination:
 | Keynote / PowerPoint / Google Slides | `png` @2 | `slide-16x9` |
 | Figma / Illustrator / further editing | `svg` | `fit` |
 | X / LinkedIn / OG link card | `png` @2 | `social-og` |
+| Instagram / LinkedIn feed post | `png` @2 | `social-portrait` (or `social-square`) |
+| Shorts / Reels / Stories / TikTok | `png` @2 | `social-story` |
+| YouTube thumbnail | `png` @1 (1280×720) | `video-thumbnail` |
+| LinkedIn / Instagram carousel | `png` @2 per slide, plus PDF | `social-square` or `social-portrait`, via `export_carousel.py` |
 | Printed handout, PDF deck | `png` @3 | `print-a4-landscape` |
 | Confluence / Notion / internal wiki | `png` @2 | `doc-wide` |
 
@@ -39,7 +43,7 @@ Pick by destination:
 
 ## 2. Size
 
-The preset sets the SVG `viewBox`. Every value below is divisible by 4, so the grid rule in SKILL.md §7 still holds.
+The preset sets the SVG `viewBox`. Every value below is divisible by 4, so the grid rule in SKILL.md §7 still holds, with one exception: `social-portrait` is 1350 tall because feeds require exactly 4:5. Place everything from the top-left on the 4px grid; the 2px of slack at the bottom is margin.
 
 | Preset | viewBox | Aspect | PNG @2 | Type ramp | Use |
 |---|---|---|---|---|---|
@@ -49,6 +53,9 @@ The preset sets the SVG `viewBox`. Every value below is divisible by 4, so the g
 | `slide-4x3` | `0 0 1024 768` | 4:3 | 2048×1536 | presentation | Legacy deck templates |
 | `social-og` | `0 0 1200 632` | ~1.9:1 | 2400×1264 | presentation | Link preview card |
 | `social-square` | `0 0 1080 1080` | 1:1 | 2160×2160 | presentation | Feed post, carousel |
+| `social-portrait` | `0 0 1080 1350` | 4:5 | 2160×2700 | presentation | Instagram / LinkedIn feed post, carousel; stack vertically |
+| `social-story` | `0 0 1080 1920` | 9:16 | 2160×3840 | presentation | Shorts, Reels, Stories, TikTok; one column, centre-weighted |
+| `video-thumbnail` | `0 0 1280 720` | 16:9 | @1 → 1280×720 | thumbnail | YouTube thumbnail, read at ~320px wide |
 | `print-a4-landscape` | `0 0 1120 792` | ~1.41:1 | @3 → 3360×2376 | print | A4 landscape, ~10mm margins at 96dpi |
 | `print-a3-landscape` | `0 0 1584 1120` | ~1.41:1 | @3 → 4752×3360 | print | A3 landscape, ~10mm margins at 96dpi |
 | `print-letter-landscape` | `0 0 1056 816` | ~1.29:1 | @3 → 3168×2448 | print | US Letter landscape |
@@ -110,15 +117,17 @@ Round the content bounding box **up** to the next multiple of 4, then add the fi
 
 Node names shrink relative to the canvas as it grows — resist that. Scale the ramp with the preset so a projected slide stays readable from the back row.
 
-| Role | standard | presentation | print |
-|---|---|---|---|
-| Title (Fraunces) | 28 | 40 | 32 |
-| Node name (IBM Plex Sans 600) | 12 | 16 | 12 |
-| Sublabel (IBM Plex Mono) | 9 | 12 | 9 |
-| Arrow label (IBM Plex Mono) | 8 | 12 | 8 |
-| Eyebrow / tag (IBM Plex Mono) | 8 | 8 | 8 |
-| Node box min height | 48 | 64 | 48 |
-| Min gap between nodes | 24 | 40 | 24 |
+| Role | standard | presentation | print | thumbnail |
+|---|---|---|---|---|
+| Title (Fraunces) | 28 | 40 | 32 | 72 |
+| Node name (IBM Plex Sans 600) | 12 | 16 | 12 | 44 |
+| Sublabel (IBM Plex Mono) | 9 | 12 | 9 | none |
+| Arrow label (IBM Plex Mono) | 8 | 12 | 8 | none |
+| Eyebrow / tag (IBM Plex Mono) | 8 | 8 | 8 | none |
+| Node box min height | 48 | 64 | 48 | 96 |
+| Min gap between nodes | 24 | 40 | 24 | 56 |
+
+The `thumbnail` ramp exists because a YouTube thumbnail is shown at about 320px wide, a quarter of its canvas: a 16px name becomes 4px. Use at most 5 labels, drop sublabels and arrow labels, and keep contrast high. Only `video-thumbnail` uses it.
 
 The families named in these tables are the default skin's, and they are what the style guide binds each size to. Under a custom skin, read them as the `title`, `node-name`, `sublabel`, `arrow-label`, and `eyebrow` roles from [`style-guide.md`](style-guide.md); type references write those roles as `{node-name}` and so on.
 
@@ -168,6 +177,9 @@ Presentation ramp implies fewer nodes — 16px names in 64px boxes eat the canva
 
 - **All presets:** 40px outer margin; legend strip is the bottom 60px and nothing else lives there.
 - **`social-og`:** keep the outer 64px clear on every side — link-card crops are unpredictable across platforms.
+- **`social-story`:** reserve the top 250px and bottom 250px for platform UI (profile, caption, reply bar); keep every label in the centre 1080×1420 band. Use one column, nodes stacked top to bottom.
+- **`social-portrait`:** stack vertically; grid previews crop 4:5 toward 1:1, so keep the key node near the centre.
+- **`video-thumbnail`:** YouTube overlays the duration stamp bottom-right; keep that ~200×60px corner empty.
 - **`slide-*`:** keep the bottom 80px clear if the deck template has a footer bar; ask if unsure.
 
 ---

@@ -1,7 +1,7 @@
 {
   "slash": "/inkline-export",
   "description": "Export an Inkline diagram HTML file to SVG, PNG, PDF, PPTX, editable Mermaid or draw.io, with doc-site embed snippets",
-  "prompt": "Use the `inkline` skill (call the skill tool, or read its SKILL.md). Then read `references/export.md` relative to the skill directory and follow it as the source of truth. Export the diagram HTML at: {args}. For SVG prefer the skill's scripts/export_svg.py. For PDF use scripts/export_pdf.py, for a PowerPoint deck scripts/export_pptx.py, for editable Mermaid scripts/export_mermaid.py, for draw.io scripts/export_drawio.py, and for embed code references/embed.md with scripts/embed_snippet.py.",
+  "prompt": "Use the `inkline` skill (call the skill tool, or read its SKILL.md). Then read `references/export.md` relative to the skill directory and follow it as the source of truth. Export the diagram HTML at: {args}. For SVG prefer the skill's scripts/export_svg.py. For PDF use scripts/export_pdf.py, for a PowerPoint deck scripts/export_pptx.py, for a social carousel scripts/export_carousel.py, for editable Mermaid scripts/export_mermaid.py, for draw.io scripts/export_drawio.py, and for embed code references/embed.md with scripts/embed_snippet.py.",
   "capabilities": [
     "karma:fs-read",
     "karma:fs-write",

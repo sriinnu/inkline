@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print ready-to-paste embed code for an exported Inkline diagram.
 
-  python3 scripts/embed_snippet.py <diagram.svg> [--dark <diagram-dark.svg>] [--site SITE] [--alt TEXT] [--relative-to DIR]
+  python3 scripts/embed_snippet.py <diagram.svg> [--dark <diagram-dark.svg>] [--site SITE] [--alt TEXT] [--long] [--relative-to DIR]
 
 SITE is one of github, mkdocs, docusaurus, starlight, astro, vitepress, notion,
 confluence, or all (the default). Paths in the snippets are relative to
@@ -12,7 +12,9 @@ site switches themes. Without it, the one SVG is embedded as is: an auto-theme
 export follows the reader's OS colour scheme on its own, but not a site's
 manual theme toggle; pass both light and dark exports for that.
 
-Alt text defaults to the SVG's <title>. Every label is escaped for the target
+Alt text defaults to alt_text.py's short alt (the SVG's <title>, plus the diagram
+type when the <desc> names one). --long also prints a collapsible text equivalent
+(<details>, Markdown) for pages that can carry one. Every label is escaped for the target
 syntax; nothing in the SVG is rendered or run.
 """
 from __future__ import annotations
@@ -28,6 +30,10 @@ SITES = ("github", "mkdocs", "docusaurus", "starlight", "astro", "vitepress", "n
 TITLE_RE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
 MAX_SVG_BYTES = 32 * 1024 * 1024
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import alt_text  # noqa: E402
+from svg_model import ModelError  # noqa: E402
 
 
 def fail(message: str) -> None:
@@ -108,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dark", type=Path)
     parser.add_argument("--site", choices=(*SITES, "all"), default="all")
     parser.add_argument("--alt")
+    parser.add_argument("--long", action="store_true", help="also print a collapsible text description (Markdown <details>)")
     parser.add_argument("--relative-to", type=Path, default=Path("."))
     args = parser.parse_args(argv)
     for path in filter(None, (args.svg, args.dark)):
@@ -119,8 +126,11 @@ def main(argv: list[str] | None = None) -> int:
             fail(f"{path} is larger than 32 MiB")
     alt = plain(args.alt) if args.alt else ""
     if not alt and args.svg.suffix.lower() == ".svg":
-        found = TITLE_RE.search(args.svg.read_text(encoding="utf-8", errors="replace"))
-        alt = plain(found.group(1)) if found else ""
+        try:
+            alt = plain(alt_text.alt_for(args.svg))
+        except ModelError:  # not parseable as one SVG: fall back to the bare <title>
+            found = TITLE_RE.search(args.svg.read_text(encoding="utf-8", errors="replace"))
+            alt = plain(found.group(1)) if found else ""
     alt = alt or args.svg.stem.replace("-", " ")
     light = rel(args.svg, args.relative_to)
     dark = rel(args.dark, args.relative_to) if args.dark else None
@@ -130,6 +140,16 @@ def main(argv: list[str] | None = None) -> int:
         if len(chosen) > 1:
             print(("\n" if i else "") + f"## {site}\n")
         print(result[site])
+    if args.long:
+        if args.svg.suffix.lower() != ".svg":
+            fail("--long needs the .svg export (a .png carries no structure to describe)")
+        try:
+            info = alt_text.analyse(args.svg)
+        except ModelError as error:
+            fail(str(error))
+        if info["description"] or info["long"]:
+            print("\n## text description\n")
+            print(alt_text.to_markdown(info["description"], info["sections"]), end="")
     return 0
 
 

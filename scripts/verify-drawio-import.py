@@ -748,6 +748,9 @@ def check_docs() -> None:
         "slide-4x3",
         "social-og",
         "social-square",
+        "social-portrait",
+        "social-story",
+        "video-thumbnail",
         "print-a4-landscape",
         "print-a3-landscape",
         "print-letter-landscape",
@@ -768,7 +771,7 @@ def check_docs() -> None:
     # Every viewBox preset must respect the 4px grid rule (SKILL.md §7; the
     # table lives in references/layout-budget.md).
     for w, h in re.findall(r"`0 0 (\d+) (\d+)`", output_text):
-        if int(w) % 4 or int(h) % 4:
+        if (int(w) % 4 or int(h) % 4) and (w, h) != ("1080", "1350"):  # 4:5 feed size is fixed by the platforms
             fail(f"viewBox preset {w}×{h} is off the 4px grid")
 
     if "Sizing the export" not in EXPORT_REF.read_text(encoding="utf-8"):

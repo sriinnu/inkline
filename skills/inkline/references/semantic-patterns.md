@@ -22,6 +22,11 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 | How an agent cycles plan → act → observe, what it can call, and what stops it | **Agent loop** | Loop |
 | What happened in an incident, when it was detected, mitigated, and resolved | **Incident timeline / postmortem** | Timeline |
 | What an operator checks and does when an alert fires, and when to escalate | **Runbook decision flow** | Flowchart |
+| Which data crosses which trust boundary and which threats apply at each crossing | **Threat model (data flow with trust boundaries)** | Data flow |
+| What is being built now, next, and later, by outcome and confidence rather than date | **Now / next / later roadmap** | Kanban |
+| How an objective or top metric breaks into measurable results or drivers, with owners | **OKR / KPI tree** | Tree |
+| Who is responsible, accountable, consulted, and informed for each activity | **RACI matrix** | DP security matrix |
+| How records or participants move through a review or trial, with counts and exclusions | **Study flow (PRISMA / CONSORT)** | Flowchart |
 
 ## 1. Fan-in queue / bottleneck
 
@@ -220,6 +225,76 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 **Static fallback:** Every decision, its branch labels, every action, and every terminal are visible in one frame. Escalation reads as escalation by label and shape, not color.
 
 **Nearest visual type:** **Flowchart**. Use **Swimlane** when the runbook hands off between teams; use **Paired policy-evaluation traces** when the question is why two runs took different branches.
+
+## 15. Threat model (data flow with trust boundaries)
+
+**Selection triggers:** A threat model or security review where the reader must see which data crosses which trust boundary and what can go wrong at each crossing: STRIDE walkthroughs, design reviews, pentest scoping, compliance evidence. Use this when the threats and their placement are the point, not just which routes are allowed.
+
+**Required primitives:** The four data-flow element kinds drawn distinctly (external entity, process, data store, data flow); trust boundaries as dashed labeled regions, each named for the privilege change it marks; every flow that crosses a boundary numbered; threat callouts keyed to those numbers, each with its STRIDE letter (S, T, R, I, D, E) and a mitigation or an explicit "open"; data classification (PII, secrets, public) on flows that carry it.
+
+**Complexity budget:** ≤9 elements, ≤4 trust boundaries, ≤8 numbered crossings, ≤8 threat callouts. A full threat register goes in a table beside the figure, keyed by the same numbers.
+
+**Anti-patterns:** Trust boundaries drawn around services instead of across flows where privilege changes; threats listed with no anchor on the figure; every flow numbered, so the crossings stop standing out; a threat with neither mitigation nor "open"; STRIDE letters as the only label.
+
+**Static fallback:** Every boundary label, every crossing number, and every threat callout with its letter and status are readable in one frame. Open threats read as open by text, not only by color.
+
+**Nearest visual type:** **Data flow**. Use **Secure paved road** when the claim is which routes are permitted or blocked rather than which threats apply; use **Compensating security layers** when the story is defenses and residual risk.
+
+## 16. Now / next / later roadmap
+
+**Selection triggers:** A product or platform roadmap committed by horizon rather than by date: what is being built now, what comes next, what is later or exploratory. Use this for exec updates, public roadmaps, and planning reviews where dates would be false precision.
+
+**Required primitives:** Three columns named Now, Next, Later (or the team's own horizon words), each with a one-line definition of the horizon; items as cards grouped or tagged by theme or outcome, not by team; a confidence marker that drops with the horizon (committed, planned, exploring); an optional "done" or "not doing" rail for what was dropped.
+
+**Complexity budget:** ≤5 items per column, ≤4 themes, 1 confidence scale. A longer backlog becomes one figure per theme.
+
+**Anti-patterns:** Dates on Later items; a Later column longer than Now; themes encoded only by color; items written as tasks ("build API") instead of outcomes; a fourth horizon column added to hold everything that did not fit.
+
+**Static fallback:** Column names, horizon definitions, every item, its theme, and its confidence read without color or motion.
+
+**Nearest visual type:** **Kanban**. Use **Gantt** when items have real dates and durations; use **Timeline** when the story is what shipped when; use **Story map** when the roadmap is cut into releases across a user journey.
+
+## 17. OKR / KPI tree
+
+**Selection triggers:** How goals break down into measurable results, or how a top-line metric decomposes into its drivers: OKR trees, KPI or metric driver trees, North Star breakdowns. Use this when the reader must see what moves the number and who owns each part.
+
+**Required primitives:** One root objective or top metric; children as key results or driver metrics, each with its current value, target, and unit; the decomposition operator on each branch (sum, product, or "contributes to") so the arithmetic is honest; an owner per leaf; status on each result (on track, at risk, off track) written as text.
+
+**Complexity budget:** 1 root, ≤4 branches, ≤3 levels, ≤12 leaves. Initiatives under a key result go in a detail figure, not as a fourth level.
+
+**Anti-patterns:** Key results with no number or no target; drivers that do not add up while the figure implies they do; activities drawn as key results; status by color only; one objective per figure repeated for every team instead of one tree.
+
+**Static fallback:** The whole tree with every value, target, owner, and status label readable in one frame.
+
+**Nearest visual type:** **Tree**. Use **Org chart** when the tree is the people and their reporting lines; use **Waterfall** when one metric's change over a period is bridged by signed contributions.
+
+## 18. RACI matrix
+
+**Selection triggers:** Who is Responsible, Accountable, Consulted, and Informed for each activity or decision: RACI, RAPID, DACI, and similar responsibility charts for projects, launches, and operating models.
+
+**Required primitives:** Activities as rows and roles or teams as columns; each cell holds a letter (R, A, C, I, or the chosen model's letters) as text; exactly one A per row; a legend that defines each letter in one line; gaps (no R, no A) and overloads (a column with most R's) marked by text so the review finds them.
+
+**Complexity budget:** ≤12 activities, ≤7 roles, one letter set. More activities split by phase into separate figures.
+
+**Anti-patterns:** Two A's on a row; a row with no R; cells encoded by color only; names of people instead of roles; mixing RACI and RAPID letters in one grid.
+
+**Static fallback:** Every letter, the legend, and every gap or overload mark are readable without color.
+
+**Nearest visual type:** **DP security matrix** (role × item grid). Use **Swimlane** when handoffs in order matter more than who owns what; use **Org chart** for reporting lines.
+
+## 19. Study flow (PRISMA / CONSORT)
+
+**Selection triggers:** How records or participants move through a systematic review or a trial, with counts at every step and the reasons for every exclusion: PRISMA flow diagrams, CONSORT participant flow, cohort selection, data cleaning audits.
+
+**Required primitives:** Phase labels down the side (identification, screening, eligibility, included for PRISMA; enrollment, allocation, follow-up, analysis for CONSORT); one main column of steps, each with its n; exclusion boxes to the side of the step they leave, each with its n and reasons with counts; arms side by side after allocation in CONSORT; counts that reconcile (each step's n minus its exclusions equals the next step's n).
+
+**Complexity budget:** ≤6 main steps, ≤6 exclusion boxes, ≤4 reasons per exclusion box, ≤2 arms. Follow the reporting guideline's own layout when a journal requires it.
+
+**Anti-patterns:** Counts that do not add up; exclusions with no reasons; arms merged before analysis; percentages without n; the funnel drawn as a pyramid, which hides the reasons.
+
+**Static fallback:** Every phase label, step, n, exclusion box, and reason is readable in one frame, in black and white.
+
+**Nearest visual type:** **Flowchart**. Use **Pyramid / funnel** only when the counts are the whole story and no exclusion reasons need to be shown; use **Sankey** when records split and merge across many paths.
 
 ## Composition rules
 

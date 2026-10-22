@@ -25,6 +25,11 @@ When behavior carries the meaning, use the pattern, load `semantic-patterns.md`,
 | Agent loop | `loop` | agent loop, ai agent, llm agent, tool calls |
 | Incident timeline / postmortem | `timeline` | incident timeline, postmortem, post-mortem, outage |
 | Runbook decision flow | `flowchart` | runbook, playbook, alert fires, remediation |
+| Threat model (data flow with trust boundaries) | `data-flow` | threat model, threat modeling, threat modelling, stride |
+| Now / next / later roadmap | `kanban` | now next later, now / next / later, now, next, later, roadmap by horizon |
+| OKR / KPI tree | `tree` | okr, okrs, key results, kpi tree |
+| RACI matrix | `dp-security-matrix` | raci, rapid, daci, responsible accountable |
+| Study flow (PRISMA / CONSORT) | `flowchart` | prisma, consort, systematic review, participant flow |
 
 ## Domain variants
 

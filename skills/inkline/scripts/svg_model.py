@@ -575,6 +575,8 @@ class _Reader:
         weight = 700 if weight_raw == "bold" else int(_num(weight_raw, 400))
         anchor = style.get("text-anchor", "start").lower()
         _, alpha = self.color(style.get("fill", "#000000"))
+        # export_svg.py splits rgba() fills into fill + fill-opacity, so read both.
+        alpha *= _num(style.get("fill-opacity"), 1.0)
         alpha *= _num(style.get("opacity"), 1.0) * _num(element.get("opacity"), 1.0)
         for lx, ly, content in lines:
             content = re.sub(r"\s+", " ", content).strip()

@@ -28,7 +28,7 @@ Accepts an OpenAPI 3.x, Swagger 2.0, or AsyncAPI 2.x/3.x file (YAML or JSON), or
 ## Flags
 
 - `--format` — `html` (default), `svg`, `png`, or `html+png`. Non-HTML formats are produced from HTML through `references/export.md`.
-- `--size` — any preset in `output-spec.md` §2: `doc-inline`, `doc-wide`, `slide-16x9`, `slide-4x3`, `social-og`, `social-square`, `print-a4-landscape`, `print-a3-landscape`, `print-letter-landscape`, `fit`.
+- `--size` — any preset in `output-spec.md` §2: `doc-inline`, `doc-wide`, `slide-16x9`, `slide-4x3`, `social-og`, `social-square`, `social-portrait`, `social-story`, `video-thumbnail`, `print-a4-landscape`, `print-a3-landscape`, `print-letter-landscape`, `fit`.
 - `--detail` — `faithful` (≤24 nodes, zoned), `balanced` (≤12), `simplified` (≤7).
 - `--audience` — `engineer`, `mixed`, `executive`. Governs wording, not element count.
 - `--type` — force a diagram type instead of inferring it.

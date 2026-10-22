@@ -42,4 +42,6 @@ Behavior is a separate axis. The semantic patterns in `references/semantic-patte
 
 **2026-10-21 — the pattern count is 14.** Five patterns were added: ML training / serving pipeline and RAG pipeline (Data flow), Agent loop (Loop), Incident timeline / postmortem (Timeline), and Runbook decision flow (Flowchart). Each names primitives, a budget, and anti-patterns on top of an existing layout grammar; none adds a grammar, so the visual-type count stays 45.
 
+**2026-10-22 — the pattern count is 19.** Five patterns were added for security reviewers, product leads, and researchers: Threat model (Data flow), Now / next / later roadmap (Kanban), OKR / KPI tree (Tree), RACI matrix (DP security matrix), and Study flow (PRISMA / CONSORT) (Flowchart). Each reuses an existing layout grammar and adds only primitives, a budget, and anti-patterns, so the visual-type count stays 45.
+
 The decision itself is unchanged — semantic patterns still never add a type, and the count still moves only for a new *layout* grammar. What this amendment records is the procedure: the two counters are this ADR's enforcement, so a PR that edits them without amending this file has quietly made itself the authority. Amend here in the same PR, or the number in the test is just whatever the last contributor typed.

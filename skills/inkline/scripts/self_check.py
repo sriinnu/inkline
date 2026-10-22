@@ -26,6 +26,8 @@ from urllib.parse import urlparse
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 MOTION_TEMPLATE = SKILL_DIR / "assets" / "template-motion.html"
+MIN_DESC_CHARS = 20
+PLACEHOLDER_DESCS = {"diagram", "a diagram", "todo", "tbd", "fixme", "description", "desc", "placeholder", "lorem ipsum", "image", "chart"}
 MODES = {"none", "reveal", "step", "loop"}
 ACTIONS = {"play", "pause", "replay", "prev", "next"}
 ASCII_DECIMAL_RE = re.compile(r"^[0-9]+$")
@@ -528,6 +530,17 @@ def check_svgs(parser: DiagramParser, errors: list[str]) -> None:
             errors.append(f"svg {number} title must be its first child")
         if not str(title.get("text", "")).strip() or not str(desc.get("text", "")).strip():
             errors.append(f"svg {number} needs non-empty title and desc")
+        title_text = " ".join(str(title.get("text", "")).split())
+        desc_text = " ".join(str(desc.get("text", "")).split())
+        if desc_text and (
+            desc_text.casefold().strip(" .") == title_text.casefold().strip(" .")
+            or desc_text.casefold().strip(" .!") in PLACEHOLDER_DESCS
+            or len(desc_text) < MIN_DESC_CHARS
+        ):
+            errors.append(
+                f"svg {number} desc is empty filler (repeats the title, a placeholder, or "
+                f"under {MIN_DESC_CHARS} characters); say what the diagram shows"
+            )
         title_id = title_attrs.get("id", "")
         desc_id = desc_attrs.get("id", "")
         if title_id in {"", "title"} or desc_id in {"", "desc"}:

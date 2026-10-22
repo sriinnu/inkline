@@ -4,6 +4,17 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Five semantic patterns** on existing types (the pattern count is 19; the type count stays 45): Threat model with trust boundaries and STRIDE callouts (Data flow), Now / next / later roadmap (Kanban), OKR / KPI tree (Tree), RACI matrix (DP security matrix), and Study flow for PRISMA / CONSORT (Flowchart). Each has primitives, a budget, anti-patterns and a static fallback in `semantic-patterns.md`, a routing row in SKILL.md, and catalog keywords; held-out routing scores are unchanged.
+- **Social and video size presets:** `social-portrait` (1080×1350, 4:5), `social-story` (1080×1920, 9:16, with the top and bottom 250px kept clear for platform UI) and `video-thumbnail` (1280×720, with a `thumbnail` type ramp for viewing at ~320px wide), in the output-spec size and destination tables. `social-portrait` is the one viewBox exempt from the 4px grid, because feeds need exactly 4:5.
+- **Carousel export:** `scripts/export_carousel.py` and a procedure in `export.md` write PNG slides at a social preset, one per input file or a progressive reveal from one diagram's `data-step` markers, plus an optional multi-page PDF for LinkedIn document carousels; `/inkline:export-diagram --carousel`. It refuses to guess a split when a diagram has no steps.
+- **Alt text and text equivalents:** `scripts/alt_text.py` writes short alt text, the description and a capped structured text equivalent (zones, `A → B (label)` connections, numbered sequence messages), with `--json` and an escaped `--markdown` `<details>` block for READMEs. `embed_snippet.py` defaults its alt to the generated text and gains `--long`; `self_check.py` flags a filler `<desc>` (a repeat of the title, a placeholder, or under 20 characters).
+
+### Fixed
+
+- `svg_model.py` ignored `fill-opacity` on text, so on an SVG written by `export_svg.py` the faint step numerals ("01", "02") were taken as node names. Mermaid and draw.io export and alt text now read an exported SVG the same as its HTML.
+
 ## [1.3.0] - 2026-10-22
 
 ### Added

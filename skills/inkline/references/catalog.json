@@ -183,6 +183,70 @@
     "incident response",
     "triage steps"
    ]
+  },
+  {
+   "name": "Threat model (data flow with trust boundaries)",
+   "type": "data-flow",
+   "keywords": [
+    "threat model",
+    "threat modeling",
+    "threat modelling",
+    "stride",
+    "trust boundary",
+    "trust boundaries",
+    "attack surface"
+   ]
+  },
+  {
+   "name": "Now / next / later roadmap",
+   "type": "kanban",
+   "keywords": [
+    "now next later",
+    "now / next / later",
+    "now, next, later",
+    "roadmap by horizon",
+    "roadmap without dates",
+    "outcome roadmap"
+   ]
+  },
+  {
+   "name": "OKR / KPI tree",
+   "type": "tree",
+   "keywords": [
+    "okr",
+    "okrs",
+    "key results",
+    "kpi tree",
+    "metric tree",
+    "driver tree",
+    "north star metric"
+   ]
+  },
+  {
+   "name": "RACI matrix",
+   "type": "dp-security-matrix",
+   "keywords": [
+    "raci",
+    "rapid",
+    "daci",
+    "responsible accountable",
+    "who is accountable",
+    "responsibility matrix",
+    "responsibility chart"
+   ]
+  },
+  {
+   "name": "Study flow (PRISMA / CONSORT)",
+   "type": "flowchart",
+   "keywords": [
+    "prisma",
+    "consort",
+    "systematic review",
+    "participant flow",
+    "screening and exclusions",
+    "cohort selection",
+    "records screened"
+   ]
   }
  ],
  "types": [

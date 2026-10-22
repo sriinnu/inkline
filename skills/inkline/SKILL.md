@@ -82,6 +82,11 @@ When behavior, state, enforcement, or risk carries the meaning, first load [`ref
 | Plan / act / observe cycle with a tool rail, memory, and a stop condition | **Agent loop** → Loop |
 | Outage events on a time axis with detect / mitigate / resolve spans | **Incident timeline / postmortem** → Timeline |
 | Alert-to-action checks with remediation and an escalation terminal | **Runbook decision flow** → Flowchart |
+| Trust boundaries crossed by numbered flows, STRIDE threats per crossing | **Threat model (data flow with trust boundaries)** → Data flow |
+| Horizons instead of dates: now, next, later, with confidence | **Now / next / later roadmap** → Kanban |
+| Objective or metric decomposed into results or drivers with targets and owners | **OKR / KPI tree** → Tree |
+| Activities × roles with R / A / C / I letters | **RACI matrix** → DP security matrix |
+| Records or participants through screening or allocation, with n and exclusion reasons | **Study flow (PRISMA / CONSORT)** → Flowchart |
 
 The pattern owns semantic primitives and its tighter budget; the type owns layout grammar. Use [`references/animation.md`](references/animation.md) only when motion is requested or materially clarifies ordered change; static remains the default.
 
@@ -248,7 +253,7 @@ Run before producing any diagram.
 
 **Technical:**
 
-- [ ] Diagram `<svg>` has `role="img"` and `aria-labelledby` resolving to its `<title>` and `<desc>`?
+- [ ] Diagram `<svg>` has `role="img"` and `aria-labelledby` resolving to its `<title>` and `<desc>`? (`scripts/alt_text.py` turns them into alt text and a text equivalent for use outside the HTML.)
 - [ ] `<title>` is the first child of `<svg>` (before `<defs>`) and both `<title>` and `<desc>` are filled in?
 - [ ] `<title>` / `<desc>` IDs are prefixed for this diagram and variant — never bare `title` / `desc`?
 - [ ] Arrows drawn before boxes?
@@ -346,6 +351,6 @@ Every diagram is an accessible figure by default (long form: [primitives-core.md
 
 ### Exporting to PNG / SVG
 
-When the user asks to export, save, rasterize, or convert a generated diagram to `.png` or `.svg`, load [`references/export.md`](references/export.md) and follow the procedure there. For the SVG half, prefer the packaged helper `scripts/export_svg.py` (it carries class-based CSS into the fragment and namespaces `<defs>` IDs so exports stay inline-safe). Both formats deliver the diagram only (the `<svg>` node) — editorial wrappers like cards and headers are dropped by design. PDF (`scripts/export_pdf.py`) and PPTX decks (`scripts/export_pptx.py`) follow the same reference; embed snippets for GitHub, MkDocs, Docusaurus, Starlight, VitePress, Notion and Confluence follow [`references/embed.md`](references/embed.md). Editable source: `scripts/export_mermaid.py <html>` (flowchart / sequenceDiagram) and `scripts/export_drawio.py <html>` (keeps the layout), per [`export.md` § Mermaid and draw.io](references/export.md). Export is **manual** — never produce export files unprompted.
+When the user asks to export, save, rasterize, or convert a generated diagram to `.png` or `.svg`, load [`references/export.md`](references/export.md) and follow the procedure there. For the SVG half, prefer the packaged helper `scripts/export_svg.py` (it carries class-based CSS into the fragment and namespaces `<defs>` IDs so exports stay inline-safe). Both formats deliver the diagram only (the `<svg>` node) — editorial wrappers like cards and headers are dropped by design. PDF (`scripts/export_pdf.py`), PPTX decks (`scripts/export_pptx.py`) and social carousels (`scripts/export_carousel.py`) follow the same reference; embed snippets for GitHub, MkDocs, Docusaurus, Starlight, VitePress, Notion and Confluence follow [`references/embed.md`](references/embed.md). Editable source: `scripts/export_mermaid.py <html>` (flowchart / sequenceDiagram) and `scripts/export_drawio.py <html>` (keeps the layout), per [`export.md` § Mermaid and draw.io](references/export.md). Export is **manual** — never produce export files unprompted.
 
 For an imported diagram, pixel dimensions come from the `viewBox` × scale factor, so its size decision belongs to §11, not to export. For any diagram that needs an exact frame (an OG card or a slide image), see [`export.md` § Sizing the export](references/export.md).

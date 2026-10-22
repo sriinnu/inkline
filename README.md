@@ -11,8 +11,31 @@
 
 <p align="center"><strong>New here?</strong> Start with <a href="docs/getting-started.md">Getting started</a>: install for your agent, first diagram, export, update. The <a href="https://github.com/sriinnu/inkline/wiki">wiki</a> covers diagram types, export, brand profiles, troubleshooting and contributing.</p>
 
-Inkline is a diagram skill for Claude Code, Codex, Pi, OpenChamber/OpenCode and ribhu. It turns a plain-language description into an editorial diagram: a single
-self-contained HTML file with inline SVG, exportable to SVG or PNG, always in the same house style.
+Inkline is a diagram skill for Claude Code, Codex, Pi, OpenChamber/OpenCode, ribhu and every agent that reads `~/.agents/skills`. It turns a plain-language description into an editorial diagram: a single
+self-contained HTML file with inline SVG, exportable to SVG, PNG, PDF, PowerPoint, Mermaid or draw.io, always in the same house style.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/architecture-dark.png">
+    <img src="docs/assets/screenshots/architecture.png" alt="Architecture diagram: reader requests move through Cloudflare to an Astro origin, an MDX bundle and a content CMS" width="760">
+  </picture>
+  <br><em>"Draw the architecture of our content site": one file, light and dark.</em>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/sequence.png" alt="Sequence diagram of a cold-cache article request from reader through Cloudflare to an Astro origin"><br><b>Sequence</b></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/service-blueprint.png" alt="Service blueprint of a trial-to-paid path, with customer and frontstage actions above a line of visibility"><br><b>Service blueprint</b></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/sankey.png" alt="Sankey diagram of a month of CI minutes splitting into test, build and lint stages, then into outcomes"><br><b>Sankey</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/wardley.png" alt="Wardley map of an AI assistant product's value chain against evolution"><br><b>Wardley map</b></td>
+    <td align="center"><img src="docs/assets/screenshots/axonometric-plan.png" alt="Axonometric floor plan of an office level with the meeting room highlighted"><br><b>Axonometric plan</b></td>
+    <td align="center"><img src="docs/assets/screenshots/journey.png" alt="User journey of a new trial user across five stages, with a sentiment curve"><br><b>User journey</b></td>
+  </tr>
+</table>
+
+<p align="center">45 types in all: see every one in the <a href="https://github.com/sriinnu/inkline/wiki/Gallery">gallery</a>.</p>
 
 ## Install
 

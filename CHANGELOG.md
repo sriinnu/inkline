@@ -4,6 +4,8 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-10-22
+
 ### Added
 
 - **Five semantic patterns** on existing types (the pattern count is 19; the type count stays 45): Threat model with trust boundaries and STRIDE callouts (Data flow), Now / next / later roadmap (Kanban), OKR / KPI tree (Tree), RACI matrix (DP security matrix), and Study flow for PRISMA / CONSORT (Flowchart). Each has primitives, a budget, anti-patterns and a static fallback in `semantic-patterns.md`, a routing row in SKILL.md, and catalog keywords; held-out routing scores are unchanged.

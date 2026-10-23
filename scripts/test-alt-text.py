@@ -58,6 +58,23 @@ def main() -> int:
         fail("a chart has no nodes and connectors, so it gets no structured long text")
     print("OK alt: node names, groups, edges and numbered messages are in the long text")
 
+    # Maps, journeys, plans and blueprints are not box-and-arrow drawings: their
+    # long text must not read out unlabelled shapes, rooms joined to themselves
+    # or layout lines, and a labelled self-loop in a graph must survive.
+    loop = re.compile(r"^\s*- (.+) [—→↔] \1$", re.M)
+    for name in ("wardley", "journey", "axonometric-plan", "axonometric-plan-coffee-shop",
+                 "service-blueprint", "line", "slopegraph"):
+        text = data(ASSETS / f"example-{name}.html")["long"]
+        if "unnamed" in text or loop.search(text) or len(set(text.splitlines())) != len(text.splitlines()):
+            fail(f"{name} long text reads out unnamed shapes, self-loops or repeats:\n{text}")
+    if data(ASSETS / "example-wardley.html")["long"]:
+        fail("a Wardley map has no named nodes, so it gets no structured long text")
+    if "Kitchen — Restroom" in data(ASSETS / "example-axonometric-plan-coffee-shop.html")["long"]:
+        fail("an unlabelled wall line in a plan was read as a connection")
+    if "API Gateway → API Gateway (VERIFY RETRY)" not in data(ASSETS / "example-import-mermaid.html")["long"]:
+        fail("a labelled self-loop was dropped")
+    print("OK alt: maps, plans and blueprints skip unnamed shapes, self-loops and layout lines")
+
     # export_svg.py turns rgba() fills into fill + fill-opacity; the faint step
     # numerals ("01", "02") must stay faint and never become node names.
     with tempfile.TemporaryDirectory() as tmp:

@@ -4,6 +4,10 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- `alt_text.py` read layout strokes as connections in drawings that are not box-and-arrow graphs, so Wardley maps, journeys, axonometric plans, service blueprints and line charts got long text such as "unnamed — unnamed" or "Kitchen — Kitchen". Unlabelled shapes, unlabelled self-loops and repeated lines are now left out, as are unlabelled plain lines in a plan, blueprint or map; a drawing left with nothing named gets no long text, as charts already did. A labelled self-loop ("API Gateway → API Gateway (VERIFY RETRY)") is kept.
+
 ## [1.4.0] - 2026-10-22
 
 ### Added

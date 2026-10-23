@@ -13,8 +13,10 @@ Three outputs, each for a different place:
   long         a structured text equivalent: zones with their members, then
                connectors as "A -> B (label)" in reading order, or a sequence
                diagram as numbered messages. Capped at 40 lines with a "+N more"
-               note. Read back from the drawing by ``svg_model.py``; charts and
-               other drawings without nodes and connectors get no ``long``
+               note. Read back from the drawing by ``svg_model.py``; unlabelled
+               shapes, unlabelled self-loops and repeats are left out, as are unlabelled
+               plain lines in a plan, blueprint or map. Charts and other
+               drawings without named nodes and connectors get no ``long``
                (their <desc> is the equivalent).
 
 Everything read from the file is untrusted text: nothing is rendered or run,
@@ -44,6 +46,9 @@ TYPE_RE = re.compile(r"^\s*(?:an?\s+|the\s+)?([A-Za-z][\w/&-]*(?:\s+[A-Za-z][\w/
 KIND_WORDS = ("diagram", "chart", "map", "timeline", "graph", "plot", "matrix", "blueprint")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f  ]")
 ARROWS = {"forward": "→", "both": "↔", "undirected": "—"}
+# Plans, blueprints and maps draw walls, lanes and guide lines as plain strokes;
+# an unlabelled one there is layout, not a relationship.
+LAYOUT_RE = re.compile(r"\b(plan|blueprint|map)\b", re.IGNORECASE)
 
 
 def fail(message: str) -> None:
@@ -110,15 +115,21 @@ def alt_for(path: Path) -> str:
 Section = tuple[str, list[str], bool]   # heading, items, ordered
 
 
+def _label(box) -> str:
+    """The box's name, or '' when it has none worth reading (no letters or digits)."""
+    name = clean(box.label or box.text.replace("\n", " "), MAX_LABEL)
+    return name if any(c.isalnum() for c in name) else ""
+
+
 def _name(box) -> str:
-    return clean(box.label or box.text.replace("\n", " ") or "unnamed", MAX_LABEL)
+    return _label(box) or "unnamed"
 
 
 def _order(box) -> tuple[float, float]:
     return (round(box.y), box.x)
 
 
-def build_sections(model: Model) -> list[Section]:
+def build_sections(model: Model, layout: bool = False) -> list[Section]:
     sections: list[Section] = []
     if model.kind == "sequence":
         names = [_name(p) for p in sorted(model.participants, key=lambda b: b.x)]
@@ -135,28 +146,40 @@ def build_sections(model: Model) -> list[Section]:
             sections.append(("Fragments", frames, False))
         return sections
 
+    # Only labelled shapes are worth reading out: an unlabelled box, a connector
+    # with an unlabelled end, an unlabelled one drawn from a shape back to itself
+    # (a plan's room outline, a chart's gridline) and repeats say nothing to a
+    # listener. A labelled self-loop ("VERIFY RETRY") stays.
     members: dict[int, list[str]] = {}
     for box in model.nodes:
-        if box.parent is not None:
-            members.setdefault(id(box.parent), []).append(_name(box))
+        if box.parent is not None and _label(box):
+            members.setdefault(id(box.parent), []).append(_label(box))
     for box in model.containers:
-        if box.parent is not None:
-            members.setdefault(id(box.parent), []).append(_name(box) + " (group)")
+        if box.parent is not None and _label(box):
+            members.setdefault(id(box.parent), []).append(_label(box) + " (group)")
     groups = []
     for box in sorted(model.containers, key=_order):
         inside = members.get(id(box), [])
-        groups.append(f"{_name(box)}: " + (", ".join(inside) if inside else "empty"))
+        if _label(box):
+            groups.append(f"{_label(box)}: " + (", ".join(inside) if inside else "empty"))
+        elif inside:
+            groups.append("Unlabelled group: " + ", ".join(inside))
     if groups:
         sections.append(("Groups", groups, False))
-    loose = [_name(b) for b in sorted(model.nodes, key=_order) if b.parent is None]
+    loose = [_label(b) for b in sorted(model.nodes, key=_order) if b.parent is None and _label(b)]
     if loose:
         sections.append(("Ungrouped", [", ".join(loose)], False))
     edges = sorted(model.edges, key=lambda e: (*_order(e.source), *_order(e.target)))
     items = []
     for edge in edges:
-        arrow = ARROWS["both" if edge.bidirectional else "undirected" if edge.undirected else "forward"]
+        source, target = _label(edge.source), _label(edge.target)
         label = clean(edge.label, MAX_LABEL)
-        items.append(f"{_name(edge.source)} {arrow} {_name(edge.target)}" + (f" ({label})" if label else ""))
+        if not source or not target or (not label and (source == target or layout and edge.undirected)):
+            continue
+        arrow = ARROWS["both" if edge.bidirectional else "undirected" if edge.undirected else "forward"]
+        item = f"{source} {arrow} {target}" + (f" ({label})" if label else "")
+        if item not in items:
+            items.append(item)
     if items:
         sections.append(("Connections", items, False))
     return sections
@@ -219,7 +242,7 @@ def analyse(path: Path) -> dict:
     title, desc = read_labels(path)
     try:
         model: Model | None = load_model(path)
-        sections = cap(build_sections(model))
+        sections = cap(build_sections(model, layout=bool(LAYOUT_RE.search(desc))))
     except ModelError:
         model, sections = None, []
     alt = make_alt(title, desc, model, fallback=path.stem.replace("-", " ").replace("_", " "))

@@ -6,7 +6,7 @@ self-contained HTML file with inline SVG, in one house style, exportable to SVG 
 This guide takes you from nothing to your first diagram in about five minutes.
 
 1. [Before you start](#1-before-you-start)
-2. [Install for your agent](#2-install-for-your-agent): Claude Code · Codex · Pi · OpenChamber / OpenCode · ribhu
+2. [Install for your agent](#2-install-for-your-agent): Claude Code · Codex · Pi · OpenChamber / OpenCode · ribhu · claude.ai
 3. [Your first diagram](#3-your-first-diagram)
 4. [Export, import and brand profiles](#4-export-import-and-brand-profiles)
 5. [Update and uninstall](#5-update-and-uninstall)
@@ -138,6 +138,24 @@ Each reads its own folder (`~/.kiro/skills`, `~/.qwen/skills`, `~/.cline/skills`
 python ~/code/inkline/scripts/install-skill.py kiro     # or qwen, cline
 ```
 
+### claude.ai (chat and Cowork)
+
+claude.ai cannot install from GitHub, so you upload the skill as a zip. Build it from a clone:
+
+```bash
+python scripts/package-skill.py   # writes dist/inkline-skill.zip
+```
+
+Then in claude.ai open **Settings → Capabilities → Skills** and upload `dist/inkline-skill.zip` as a new skill. Skills are per account, so one upload covers both chat and Cowork.
+
+The upload accepts at most 200 files, so the zip leaves out the pre-rendered dark, full and animated examples;
+the templates stay, so every variant can still be drawn. There are no slash commands here: ask in chat, for example
+*"draw an architecture diagram of …"*. The diagram itself is HTML/SVG and works fully; exports that need
+Playwright (PNG, PDF, carousel) do not run in claude.ai.
+
+**Check:** **inkline** is listed and switched on under Skills, and in a new chat *"draw a sequence diagram of a login
+flow"* produces an Inkline diagram.
+
 ### Any other agent that reads `~/.agents/skills`
 
 Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf, Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
@@ -216,8 +234,10 @@ Export flags: `--svg-only`, `--png-only`, `--scale=1|2|3`, `--output=<path>`. PN
 | Pi | `pi update git:github.com/sriinnu/inkline` | `pi remove git:github.com/sriinnu/inkline` |
 | OpenChamber / OpenCode | `git pull` in the clone, then rerun `install-skill.py opencode` (not needed with `--link`) | `python scripts/install-skill.py opencode --uninstall` |
 | ribhu | `git pull`, rerun `install-skill.py ribhu`, then `/skills allow inkline` | `python scripts/install-skill.py ribhu --uninstall`, then `/skills revoke inkline` |
+| claude.ai (chat and Cowork) | `git pull`, run `python scripts/package-skill.py`, then in **Settings → Capabilities → Skills** remove the old **inkline** and upload the new `dist/inkline-skill.zip` | Remove **inkline** in **Settings → Capabilities → Skills** |
 
-Start a new agent session after any update.
+Start a new agent session after any update (a new chat or Cowork task in claude.ai). `python3 scripts/install.py update`
+updates every local agent at once; claude.ai always needs the zip re-uploaded by hand.
 
 ---
 

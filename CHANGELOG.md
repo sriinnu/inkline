@@ -4,6 +4,8 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-10-25
+
 ### Added
 
 - **Section** (type 46): one path cut open like an architectural section, to scale. A grade line is the datum, storeys stack above and below it sized by a measured value, rooms that run in parallel share a floor so slack shows as headroom, and level markers, a scale bar, a title block and a lettered detail inset reconcile with the declared numbers. Ships light, dark and full examples, a blueprint-lens variant (move across the ink to see the dimensioned blueprint; no JavaScript, shut in every export), `build-section-examples.py`, `verify-section.py` with a mutation test, a gallery tab and ADR 0017.

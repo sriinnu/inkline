@@ -41,7 +41,7 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | Purdue / ISA-95 levels | `layers` | [pack-industrial.md](pack-industrial.md) · `example-purdue-layers.html` | purdue, isa-95, isa 95, purdue model |
 | ISA-18.2 alarm lifecycle | `state` | [pack-industrial.md](pack-industrial.md) · `example-alarm-lifecycle.html` | isa-18.2, isa 18.2, alarm lifecycle, alarm states |
 
-## Visual types (45)
+## Visual types (46)
 
 | Type | Use when | Load | Instead |
 |---|---|---|---|
@@ -61,7 +61,7 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | **Nested** `nested` | Hierarchy through containment / scope | [type-nested.md](type-nested.md) ~0.3k · `example-nested.html` |  |
 | **Tree** `tree` | Parent → children relationships | [type-tree.md](type-tree.md) ~0.4k · `example-tree.html` | people/teams → org-chart; many-to-many deps → dependency |
 | **Org chart** `org-chart` | Human/agent/team ownership, reporting, routing, escalation | [type-org-chart.md](type-org-chart.md) ~0.7k · `example-org-chart.html` |  |
-| **Layer stack** `layers` | Stacked abstraction levels | [type-layers.md](type-layers.md) ~0.3k · `example-layers.html` |  |
+| **Layer stack** `layers` | Stacked abstraction levels | [type-layers.md](type-layers.md) ~0.4k · `example-layers.html` |  |
 | **Exploded axonometric** `exploded` | Parts of one object pulled apart along one axis: teardown, assembly order | [type-exploded.md](type-exploded.md) ~2.7k · `example-exploded.html` |  |
 | **Axonometric plan** `axonometric-plan` | One floor or site seen from above at an angle | [type-axonometric-plan.md](type-axonometric-plan.md) ~1.7k · `example-axonometric-plan.html` |  |
 | **Venn** `venn` | Overlap between sets | [type-venn.md](type-venn.md) ~0.4k · `example-venn.html` |  |
@@ -85,6 +85,7 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 | **Kanban** `kanban` | Work-in-progress by state, with WIP limits and blocked items | [type-kanban.md](type-kanban.md) ~1.1k · `example-kanban.html` |  |
 | **User journey** `journey` | What a person does across stages of an experience, and how it feels | [type-journey.md](type-journey.md) ~1.3k · `example-journey.html` |  |
 | **Service blueprint** `service-blueprint` | What the customer sees vs what staff and systems do behind it, stage by stage, split by a line of visibility | [type-service-blueprint.md](type-service-blueprint.md) ~1.9k · `example-service-blueprint.html` | how it feels per stage → journey; team handoffs without a customer view → swimlane |
+| **Section** `section` | One path cut open like a building section, to scale: a datum line, storeys above and below it sized by a measured value, parallel rooms sharing a floor | [type-section.md](type-section.md) ~2.5k · `example-section.html` | equal bands with no quantity → layers; signed steps of one running total → waterfall |
 | **Deployment** `deployment` | Where software runs — zones, hosts, artifacts, replicas, ports | [type-deployment.md](type-deployment.md) ~1k · `example-deployment.html` |  |
 | **Dependency graph** `dependency` | What depends on what, with fan-in and cycles | [type-dependency.md](type-dependency.md) ~1k · `example-dependency.html` |  |
 | **UML class** `uml-class` | Classes with operations, inheritance, composition | [type-uml-class.md](type-uml-class.md) ~1.2k · `example-uml-class.html` |  |

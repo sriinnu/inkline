@@ -4,6 +4,10 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Section** (type 46): one path cut open like an architectural section, to scale. A grade line is the datum, storeys stack above and below it sized by a measured value, rooms that run in parallel share a floor so slack shows as headroom, and level markers, a scale bar, a title block and a lettered detail inset reconcile with the declared numbers. Ships light, dark and full examples, a blueprint-lens variant (move across the ink to see the dimensioned blueprint; no JavaScript, shut in every export), `build-section-examples.py`, `verify-section.py` with a mutation test, a gallery tab and ADR 0017.
+
 ### Fixed
 
 - `alt_text.py` read layout strokes as connections in drawings that are not box-and-arrow graphs, so Wardley maps, journeys, axonometric plans, service blueprints and line charts got long text such as "unnamed — unnamed" or "Kitchen — Kitchen". Unlabelled shapes, unlabelled self-loops and repeated lines are now left out, as are unlabelled plain lines in a plan, blueprint or map; a drawing left with nothing named gets no long text, as charts already did. A labelled self-loop ("API Gateway → API Gateway (VERIFY RETRY)") is kept.

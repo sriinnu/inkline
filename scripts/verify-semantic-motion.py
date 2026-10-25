@@ -29,7 +29,7 @@ CATALOG = ROOT / "skills/inkline/references/catalog.md"
 EXAMPLE = ROOT / "skills/inkline/assets/example-policy-trace-animated.html"
 ADR_0002 = ROOT / "docs/adr/0002-semantic-patterns-do-not-expand-the-taxonomy.md"
 MAX_SKILL_BYTES = 40_000
-VISUAL_TYPE_COUNT = 45
+VISUAL_TYPE_COUNT = 46
 
 PATTERN_NAMES = (
     "Fan-in queue / bottleneck",

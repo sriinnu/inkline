@@ -1,6 +1,6 @@
 ---
 name: inkline
-description: Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar chart (radial lollipop), loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap and marimekko, heatmap, bar and dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt and scatter charts (bubble, beeswarm), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, deployment, dependency graph, UML class, story map, or database schema diagrams as HTML/SVG/PNG. Imports .drawio, Mermaid, .excalidraw, PlantUML, Graphviz DOT, Compose/K8s/Terraform/CFN, SQL DDL/Prisma/dbt, GitHub Actions and OpenAPI/AsyncAPI. Also lifecycle phase maps, block decomposition trees, onboarding, pie or donut (as bar), mind map (as tree), C4 and network diagrams, and redraws from D2, CSV or JSON.
+description: Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar chart (radial lollipop), loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap/marimekko, heatmap, bar/dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt, scatter (bubble, beeswarm), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, architectural section, deployment, dependency graph, UML class, story map, or database schema diagrams as HTML/SVG/PNG. Imports .drawio, Mermaid, .excalidraw, PlantUML, Graphviz DOT, Compose/K8s/Terraform/CFN, SQL DDL/Prisma/dbt, GitHub Actions and OpenAPI/AsyncAPI. Also lifecycle phase maps, block decomposition trees, onboarding, pie/donut (as bar), mind map (as tree), C4 and network diagrams, and redraws from D2, CSV or JSON.
 license: MIT
 metadata:
   version: "1.4.0"
@@ -49,7 +49,7 @@ Applied to schematics:
 
 ## 2. When to Use
 
-Use for any of the 45 visual types (§3) when a reader will learn more from a visual than from prose, a table, or a bulleted list.
+Use for any of the 46 visual types (§3) when a reader will learn more from a visual than from prose, a table, or a bulleted list.
 
 **Don't use for:**
 
@@ -90,11 +90,11 @@ When behavior, state, enforcement, or risk carries the meaning, first load [`ref
 
 The pattern owns semantic primitives and its tighter budget; the type owns layout grammar. Use [`references/animation.md`](references/animation.md) only when motion is requested or materially clarifies ordered change; static remains the default.
 
-### Visual-type guide (45) — routed, not listed
+### Visual-type guide (46) — routed, not listed
 
 Don't read every type reference. Pick first, then load only what the pick names:
 
-1. From this skill's directory run `python scripts/pick_type.py "<the user's request>"` (`python3` on macOS/Linux). It ranks the 45 types against the curated [`references/catalog.json`](references/catalog.json) and prints the type reference and closest example to load, with their token cost. It costs no model tokens.
+1. From this skill's directory run `python scripts/pick_type.py "<the user's request>"` (`python3` on macOS/Linux). It ranks the 46 types against the curated [`references/catalog.json`](references/catalog.json) and prints the type reference and closest example to load, with their token cost. It costs no model tokens.
 2. If Python is unavailable, or the pick says *low confidence*, read [`references/catalog.md`](references/catalog.md): one line per type, with "use X instead" hints.
 3. Load **only** the named `type-*.md` (plus `semantic-patterns.md` when a pattern matched) and one example. Never bulk-read `references/` or `assets/`.
 

@@ -201,7 +201,7 @@ Good habits:
 - **Dark mode:** ask for an *auto-theme* diagram to get one file that follows the reader's light/dark setting.
 
 - **Name the type** if you know it: architecture, sequence, state machine, ER, Gantt, swimlane, Sankey…
-  There are 45; see the README.
+  There are 46; see the README.
 - **Say where to save it**, for example *"save to docs/diagrams/"*.
 - **Ask for one diagram at a time.** Above 9 boxes, Inkline splits into an overview plus a detail diagram.
 

@@ -2,6 +2,8 @@
 
 **Best for:** OSI model, CSS cascade, context hierarchy, tech stack, abstraction layers, memory hierarchy.
 
+Not this type when every band has a measured value and the heights should show it (where the milliseconds or the bytes sit, above and below one boundary): use **Section** (`type-section.md`).
+
 ## Layout conventions
 - Horizontal bands stacked vertically. Each layer is a full-width rectangle (same x, same width). 4–6 layers total.
 - Layer height 56–72px, width typically 800–880px inside a 1000px viewBox.

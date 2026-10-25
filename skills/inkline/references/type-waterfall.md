@@ -8,6 +8,7 @@
 - Independent category comparisons → **bar** (`type-bar.md`).
 - One quantity splitting and merging across stages → **Sankey** (`type-sankey.md`). A waterfall is strictly sequential and one-dimensional; the bars never branch.
 - Ordered drop-off through stages of one funnel → **pyramid / funnel** (`type-pyramid.md`).
+- One budget split by a boundary, with parallel work sharing a level (a latency budget above and below the network edge) → **Section** (`type-section.md`).
 
 ## Layout conventions
 

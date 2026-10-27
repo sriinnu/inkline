@@ -15,7 +15,7 @@ Three outputs, each for a different place:
                diagram as numbered messages. Capped at 40 lines with a "+N more"
                note. Read back from the drawing by ``svg_model.py``; unlabelled
                shapes, unlabelled self-loops and repeats are left out, as are unlabelled
-               plain lines in a plan, blueprint or map. Charts and other
+               plain lines in a plan, blueprint, map or section. Charts and other
                drawings without named nodes and connectors get no ``long``
                (their <desc> is the equivalent).
 
@@ -46,9 +46,9 @@ TYPE_RE = re.compile(r"^\s*(?:an?\s+|the\s+)?([A-Za-z][\w/&-]*(?:\s+[A-Za-z][\w/
 KIND_WORDS = ("diagram", "chart", "map", "timeline", "graph", "plot", "matrix", "blueprint")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f  ]")
 ARROWS = {"forward": "→", "both": "↔", "undirected": "—"}
-# Plans, blueprints and maps draw walls, lanes and guide lines as plain strokes;
-# an unlabelled one there is layout, not a relationship.
-LAYOUT_RE = re.compile(r"\b(plan|blueprint|map)\b", re.IGNORECASE)
+# Plans, blueprints, maps and sections draw walls, lanes, guide lines and detail
+# leaders as plain strokes; an unlabelled one there is layout, not a relationship.
+LAYOUT_RE = re.compile(r"\b(plan|blueprint|map|section)\b", re.IGNORECASE)
 
 
 def fail(message: str) -> None:

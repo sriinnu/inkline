@@ -71,6 +71,8 @@ def main() -> int:
         fail("a Wardley map has no named nodes, so it gets no structured long text")
     if "Kitchen — Restroom" in data(ASSETS / "example-axonometric-plan-coffee-shop.html")["long"]:
         fail("an unlabelled wall line in a plan was read as a connection")
+    if "Payments — Fraud score" in data(ASSETS / "example-section.html")["long"]:
+        fail("the leader to a section's detail inset was read as a connection")
     if "API Gateway → API Gateway (VERIFY RETRY)" not in data(ASSETS / "example-import-mermaid.html")["long"]:
         fail("a labelled self-loop was dropped")
     print("OK alt: maps, plans and blueprints skip unnamed shapes, self-loops and layout lines")

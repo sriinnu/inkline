@@ -15,6 +15,8 @@ Choose one mode per figure with `data-motion-mode="none|reveal|step|loop"`.
 
 Only `loop` repeats. Queue state, typing, field values, policy outcomes, containment, and audit entries use `reveal` or `step` and finish complete.
 
+A process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame: several items in flight at different stages, plus a return-edge label such as "the next task enters at step 1". Do not replay the run with swapped IDs; that is an endless semantic loop that tells the reader nothing new.
+
 `reveal` is the sole sanctioned autoplay mode: it may run once on initial load when motion was explicitly requested, then remains complete. It never restarts on viewport re-entry or without an explicit Replay action.
 
 ## Static-first enhancement contract

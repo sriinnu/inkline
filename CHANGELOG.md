@@ -4,6 +4,10 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- `animation.md`: a process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame, with several items in flight and a return-edge label, instead of replaying the run with swapped IDs.
+
 ### Fixed
 
 - `alt_text.py` read the leader from a Section's detail inset as a connection ("Payments — Fraud score"). Unlabelled plain lines in a section are now treated as layout, as they already were in a plan, blueprint or map.

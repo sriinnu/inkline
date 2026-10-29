@@ -54,7 +54,9 @@ def main() -> int:
             fail(f"dry run must plan kiro and the shared folder:\n{plan}")
         if "- codex: covered by ~/.agents/skills" not in plan or "codex plugin" in plan:
             fail(f"codex must use the shared folder instead of a duplicate plugin:\n{plan}")
-        if "qwen" in plan or "claude" in plan or (home / ".agents").exists():
+        # Match plan lines, not bare words: the printed interpreter and checkout
+        # paths can contain "claude" (e.g. ~/claude/inkline).
+        if "- qwen:" in plan or "- claude:" in plan or (home / ".agents").exists():
             fail(f"dry run touched an undetected agent or wrote files:\n{plan}")
 
         out = run(home, "install", "kiro", "agents")

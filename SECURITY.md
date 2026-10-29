@@ -2,18 +2,18 @@
 
 ## Supported versions
 
-Only the latest release on `main` gets security fixes. Older versions are not patched.
+Only the latest release gets security fixes. Older versions are not patched.
 
 | Version | Supported |
 |---|---|
-| 1.1.0 (latest, `main`) | Yes |
+| Latest release and `main` | Yes |
 | Older | No |
 
 ## Reporting a vulnerability
 
 Do not open a public issue for a security problem.
 
-Report it privately by sending a direct message to the maintainer on GitHub, [@sriinnu](https://github.com/sriinnu). Include:
+Report it privately through GitHub's [private vulnerability reporting](https://github.com/sriinnu/inkline/security/advisories/new) (the **Security** tab, then **Report a vulnerability**). Only the maintainer sees the report. Include:
 
 - What the problem is and which file or command it affects
 - Steps to reproduce, or a small input file that triggers it

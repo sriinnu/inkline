@@ -201,7 +201,8 @@ def to_mermaid(model: Model) -> str:
         body = flowchart(model)
     header = ["%% Exported by Inkline (export_mermaid.py). Layout and skin are Mermaid's own."]
     if model.title:
-        header = ["---", f"title: {json.dumps(re.sub(r'\\s+', ' ', model.title))}", "---"] + header
+        title = re.sub(r"\s+", " ", model.title)
+        header = ["---", f"title: {json.dumps(title)}", "---"] + header
     return "\n".join(header + body) + "\n"
 
 

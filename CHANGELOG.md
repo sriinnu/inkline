@@ -4,12 +4,20 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), issue templates for bugs and feature requests, and a pull request template.
+
 ### Changed
 
+- Install docs and `install.py` no longer assume a private repo: the no-checkout install pipes `install.py` from `raw.githubusercontent.com` with `curl` (or `irm` on Windows PowerShell), with no `gh auth login`.
+- `SECURITY.md` names GitHub private vulnerability reporting as the way to report, and supports the latest release rather than a pinned version.
 - `animation.md`: a process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame, with several items in flight and a return-edge label, instead of replaying the run with swapped IDs.
 
 ### Fixed
 
+- Mermaid export (`export_mermaid.py`) failed to start on Python 3.10 and 3.11 with a `SyntaxError`: a backslash inside an f-string expression is only valid from 3.12. Inkline supports 3.10 and newer, and CI runs 3.10.
+- `test-install.py` failed when the interpreter or checkout path contained "claude" (for example `~/claude/inkline`): it searched the dry-run output for the bare word. It now matches plan lines.
 - `alt_text.py` read the leader from a Section's detail inset as a connection ("Payments — Fraud score"). Unlabelled plain lines in a section are now treated as layout, as they already were in a plan, blueprint or map.
 
 ## [1.5.0] - 2026-10-25

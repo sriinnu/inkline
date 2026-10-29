@@ -18,7 +18,7 @@ This guide takes you from nothing to your first diagram in about five minutes.
 
 | You need | Why | Check |
 |---|---|---|
-| **GitHub access to `sriinnu/inkline`** | The repo is private; every host clones it | `gh auth status` (log in with `gh auth login`) |
+| **Git** | Every host clones the public repo | `git --version` |
 | **Python 3.10+** | Export, import and the installer script | `python --version` |
 | **Playwright + Chromium** *(optional)* | Only for PNG export | `python -c "import playwright"` |
 
@@ -42,11 +42,11 @@ is installed; `python3 scripts/install.py install` installs it into each one thr
 Without a clone:
 
 ```bash
-gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/scripts/install.py | python3 - install
+curl -fsSL https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python3 - install
 ```
 
 That keeps a clone in `~/.inkline/src` for the folder-based agents. The per-agent steps below are what it runs.
-On Windows PowerShell, use `python` in place of `python3`. Without Python, `npx skills add sriinnu/inkline -g -s inkline`
+On Windows PowerShell: `irm https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python - install`. Without Python, `npx skills add sriinnu/inkline -g -s inkline`
 installs the skill folder (skill only; the scripts for export and import still need Python).
 
 Jump to yours. Every route installs the same skill folder, `skills/inkline/`.
@@ -246,7 +246,7 @@ updates every local agent at once; claude.ai always needs the zip re-uploaded by
 | Symptom | Fix |
 |---|---|
 | The skill or commands don't show up | Start a **new session**; skills load at session start |
-| `Repository not found` / authentication error | The repo is private: run `gh auth login`, and check `git ls-remote https://github.com/sriinnu/inkline` works |
+| `Repository not found` / clone error | Check `git ls-remote https://github.com/sriinnu/inkline` works; behind a proxy, set `HTTPS_PROXY` |
 | The skill appears twice | Two install routes for one host (see §1). Uninstall one |
 | ribhu lists the skill as *held* | Run `/skills allow inkline` (needed again after every update) |
 | PNG export says Playwright is missing | Install it (§1). SVG export works without it |

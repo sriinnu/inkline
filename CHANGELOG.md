@@ -16,6 +16,7 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- `test-install.py` failed when the interpreter or checkout path contained "claude" (for example `~/claude/inkline`): it searched the dry-run output for the bare word. It now matches plan lines.
 - `alt_text.py` read the leader from a Section's detail inset as a connection ("Payments — Fraud score"). Unlabelled plain lines in a section are now treated as layout, as they already were in a plan, blueprint or map.
 
 ## [1.5.0] - 2026-10-25

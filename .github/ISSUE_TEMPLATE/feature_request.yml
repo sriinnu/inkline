@@ -1,0 +1,16 @@
+name: Feature or diagram type
+description: Suggest a new type, primitive, import, export or host
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to draw or do
+      description: A real example helps most, such as the request you would type and who reads the result.
+    validations:
+      required: true
+  - type: textarea
+    id: existing
+    attributes:
+      label: Why the existing types don't cover it
+      description: A new type needs a layout grammar no existing type provides (see docs/adr/0007-new-layout-grammars.md). Say which types you tried.

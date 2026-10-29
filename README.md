@@ -49,13 +49,13 @@ python3 scripts/install.py install         # install everywhere (or name agents:
 python3 scripts/install.py update          # later, update everywhere
 ```
 
-No checkout? Pipe it straight from GitHub (needs `gh auth login`, because the repo is private):
+No checkout? Pipe it straight from GitHub:
 
 ```bash
-gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/scripts/install.py | python3 - install
+curl -fsSL https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python3 - install
 ```
 
-On Windows PowerShell, the same with `python` in place of `python3`. No Python? `npx skills add sriinnu/inkline -g -s inkline`
+On Windows PowerShell: `irm https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python - install`. No Python? `npx skills add sriinnu/inkline -g -s inkline`
 installs the skill folder for the agents it detects (skill only, no slash commands).
 
 `~/.agents/skills` is one shared folder read by Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf, Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
@@ -63,7 +63,6 @@ Augment and Amp, so the installer
 uses it for all of them and skips the Codex plugin when it does; Kiro, Qwen Code and Cline get their own folders.
 
 One skill folder (`skills/inkline/`) serves every host; each host gets only the thin adapter it needs.
-The repo is private, so the installing machine needs GitHub access to `sriinnu/inkline` (for example `gh auth login`).
 
 | Host | Install | Commands |
 |---|---|---|
@@ -165,7 +164,7 @@ claude plugin validate .
 python scripts/package-skill.py   # dist/inkline-skill.zip for Claude chat (Settings → Capabilities → Skills)
 ```
 
-Architecture decisions are recorded in [`docs/adr/`](docs/adr/). The full contributor guide is on the [wiki](https://github.com/sriinnu/inkline/wiki/Contributing).
+Architecture decisions are recorded in [`docs/adr/`](docs/adr/). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md); everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

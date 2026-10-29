@@ -1,0 +1,36 @@
+name: Bug report
+description: A diagram, export, import or install that does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked for, what you got, and what you expected. Attach the HTML file or a screenshot if you can.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and host
+      placeholder: Claude Code 2.x on macOS, Codex on Windows, claude.ai chat…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Inkline version
+      placeholder: "1.5.0"
+    validations:
+      required: true
+  - type: input
+    id: type
+    attributes:
+      label: Diagram type or command
+      placeholder: sequence, /inkline:export-diagram, import-mermaid…
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Paste the output of `/inkline:doctor` (or `python3 scripts/install.py` for install problems).
+      render: text

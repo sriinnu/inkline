@@ -8,9 +8,9 @@
     python3 scripts/install.py uninstall pi
     python3 scripts/install.py install --dry-run  # print the commands, change nothing
 
-Without a checkout (the repo is private, so log in with `gh auth login` first):
+Without a checkout:
 
-    gh api -H "Accept: application/vnd.github.raw" repos/sriinnu/inkline/contents/scripts/install.py | python3 - install
+    curl -fsSL https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python3 - install
 
 Each agent gets its own native route, so updates keep working the normal way:
 
@@ -130,7 +130,7 @@ def ensure_source(run: Runner, refresh: bool) -> Path | None:
     else:
         rc, _ = run(["git", "clone", GIT_URL, str(MANAGED_CLONE)])
     if rc != 0:
-        print("    could not clone the repo; check `gh auth status` (the repo is private)")
+        print("    could not clone the repo; check your network and that `git` is on PATH")
         return None
     return MANAGED_CLONE if run.dry_run or (MANAGED_CLONE / ".git").is_dir() else None
 

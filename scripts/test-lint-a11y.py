@@ -178,7 +178,8 @@ fails("a tint of no palette colour", styled(".x { fill: rgba(1, 2, 3, .5) }"), "
 # --- icons the builder makes ------------------------------------------------
 
 icons = importlib.import_module("build-icons")
-for source, icon in (("tabler", icons.normalize_tabler("<svg><path/></svg>")),
+for source, icon in (("inkline", icons.normalize_own("<svg><path/></svg>")),
+                     ("tabler", icons.normalize_tabler("<svg><path/></svg>")),
                      ("simple", icons.normalize_simple("<svg><path/></svg>")),
                      ("url", icons.normalize_url('<svg viewBox="0 0 24 24"><path/></svg>')),
                      ("devicon", icons.normalize_devicon("<svg><path/></svg>")),

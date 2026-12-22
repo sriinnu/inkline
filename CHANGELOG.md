@@ -16,6 +16,7 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **The fifty generic icons are our own.** Server, database, queue, pod and the rest are now drawn for Inkline: a thin line and one solid part. They replace the Tabler icons under the same names, and the sources are in `scripts/icons/`. Brand logos are unchanged.
 - **Every example has been redrawn** with subjects of our own: a parcel locker, a repair café, a village radio station. The page around the drawing is new, and `scripts/pageshell.py` keeps all of them the same. Exploded and axonometric-plan examples have new file names.
 - **Paper Mono** replaces IBM Plex Mono for technical text. It loads from one pinned jsDelivr address, so a page with web fonts now also contacts `cdn.jsdelivr.net`. `--offline` fails until that `@font-face` is removed too. IBM Plex Mono stays as the second family for Cyrillic.
 - The type references, guides, importers, exporters, verifiers and tests have been rewritten in our own words and structure. The credit for the project Inkline began from is unchanged in `LICENSE`, `THIRD_PARTY_LICENSES.md` and the README.

@@ -132,6 +132,9 @@ agent permissions, safety case, SBOM exposure and more ([`semantic-patterns.md`]
 **Counted flows:** give the numbers ("32 requests, 4 need a manager") and Inkline can draw one line for each real item
 ([`primitive-threads.md`](skills/inkline/references/primitive-threads.md)).
 
+**Icons:** fifty of our own for servers, queues, pods, files and the like, plus the logos of common tools
+([`primitive-icons.md`](skills/inkline/references/primitive-icons.md)).
+
 ## The Inkline look
 
 | Token | Light | Dark | Role |
@@ -152,7 +155,7 @@ curated catalog (`references/catalog.json`: keywords per type, behavior patterns
 generated from each reference) and names the 2–3 files to load. When it isn't confident it says so, and the agent reads
 the one-page `references/catalog.md` instead. Routing is measured on two independent, frozen request sets
 (`scripts/fixtures/pick-type-blind2.json` and `blind3.json`, the second in four languages): the first pick is right
-for **72% and 71%**, and **93–94% when the router is confident**. About half of requests fall below the
+for **73% of both**, and **94% when the router is confident**. About half of requests fall below the
 confidence bar, and for those the agent reads the catalog page.
 
 **Industrial pack:** UNS / MQTT topic tree, Purdue / ISA-95 levels, ISA-18.2 alarm lifecycle

@@ -2,6 +2,8 @@
 
 **Best for:** request/response flows, protocol exchanges, multi-actor interactions over time, API call traces, incident reconstructions, auth/token refresh paths with branching.
 
+**See instead:** How long each call took → **Trace waterfall** (`type-trace.md`); stored facts and the screens built from them → **Event model** (`type-event-model.md`).
+
 ## Layout conventions
 - Actors as boxes in a horizontal row at the top.
 - **Lifelines**: dashed vertical lines descending from each actor to the bottom.

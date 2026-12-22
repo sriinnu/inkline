@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Two paths ship the same flaw</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Pattern: Supply chain / SBOM exposure · Inkline</p>
+    <h1>Two paths ship the same flaw</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-supply-chain-title pattern-supply-chain-desc">
+        <title id="pattern-supply-chain-title">Two paths ship the same flaw</title>
+        <desc id="pattern-supply-chain-desc">A web app reaches the vulnerable archive-kit 1.4.2 through both pdf-writer and image-tools, three levels down.</desc>
+        <defs>
+          <marker id="pattern-supply-chain-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="pattern-supply-chain-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <path d="M 168 200 L 208 200 Q 216 200 216 192 L 216 108 Q 216 100 224 100 L 264 100" fill="none" stroke="#0d7a6a" stroke-width="1.6" marker-end="url(#pattern-supply-chain-m-accent)"/>
+        <path d="M 168 216 L 264 216" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-supply-chain-m-muted)"/>
+        <path d="M 168 232 L 208 232 Q 216 232 216 240 L 216 324 Q 216 332 224 332 L 264 332" fill="none" stroke="#0d7a6a" stroke-width="1.6" marker-end="url(#pattern-supply-chain-m-accent)"/>
+        <path d="M 408 100 L 504 100" fill="none" stroke="#0d7a6a" stroke-width="1.6" marker-end="url(#pattern-supply-chain-m-accent)"/>
+        <path d="M 408 216 L 504 216" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-supply-chain-m-muted)"/>
+        <path d="M 408 332 L 504 332" fill="none" stroke="#0d7a6a" stroke-width="1.6" marker-end="url(#pattern-supply-chain-m-accent)"/>
+        <path d="M 648 100 L 704 100 Q 712 100 712 108 L 712 192 Q 712 200 720 200 L 776 200" fill="none" stroke="#0d7a6a" stroke-width="1.6" marker-end="url(#pattern-supply-chain-m-accent)"/>
+        <path d="M 648 332 L 704 332 Q 712 332 712 324 L 712 240 Q 712 232 720 232 L 776 232" fill="none" stroke="#0d7a6a" stroke-width="1.6" marker-end="url(#pattern-supply-chain-m-accent)"/>
+        <text x="40" y="48" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">YOUR BUILD</text>
+        <text x="264" y="48" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">YOU CHOSE THESE</text>
+        <text x="504" y="48" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">THEY CHOSE THESE</text>
+        <text x="776" y="48" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">AND THIS</text>
+        <rect x="40" y="176" width="128" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="176" width="128" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="104" y="214" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Shop web app</text>
+        <text x="104" y="228" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">release 5.2</text>
+        <rect x="264" y="72" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="264" y="72" width="144" height="56" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="336" y="98" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">pdf-writer</text>
+        <text x="336" y="112" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">3.1.0</text>
+        <rect x="264" y="188" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="264" y="188" width="144" height="56" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="336" y="214" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">web-router</text>
+        <text x="336" y="228" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">6.4.2</text>
+        <rect x="264" y="304" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="264" y="304" width="144" height="56" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="336" y="330" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">image-tools</text>
+        <text x="336" y="344" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2.0.7</text>
+        <rect x="504" y="72" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="504" y="72" width="144" height="56" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="576" y="98" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">font-loader</text>
+        <text x="576" y="112" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1.9.3</text>
+        <rect x="504" y="188" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="504" y="188" width="144" height="56" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="576" y="214" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">path-match</text>
+        <text x="576" y="228" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">4.0.0</text>
+        <rect x="504" y="304" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="504" y="304" width="144" height="56" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="576" y="330" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">thumbnailer</text>
+        <text x="576" y="344" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">0.8.1</text>
+        <rect x="776" y="172" width="184" height="88" rx="6" fill="#f7f5f0"/>
+        <rect x="776" y="172" width="184" height="88" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="868" y="202" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">archive-kit</text>
+        <text x="868" y="216" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1.4.2, runs code from</text>
+        <text x="868" y="228" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">a crafted zip file</text>
+        <text x="868" y="240" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">fixed in 1.4.3</text>
+        <text x="500" y="392" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Two paths reach it. Updating only pdf-writer leaves the other one open.</text>
+        <line x1="40" y1="420" x2="960" y2="420" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="444" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="441" x2="144" y2="441" stroke="#0d7a6a" stroke-width="1.6"/>
+        <text x="152" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Path that ships the flaw</text>
+        <line x1="305.6" y1="441" x2="329.6" y2="441" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="337.6" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Path that does not</text>
+        <rect x="458.8" y="435" width="24" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="490.8" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Direct dependency</text>
+        <rect x="606.6" y="435" width="24" height="12" rx="2" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="638.6" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Pulled in by another package</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

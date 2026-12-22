@@ -50,6 +50,7 @@ ARGS: dict[str, list[str]] = {
             "verify-slopegraph.py",
             "verify-streamgraph.py",
             "verify-treemap.py",
+            "verify-type-contracts.py",
             "verify-waterfall.py",
         )
     },
@@ -57,7 +58,7 @@ ARGS: dict[str, list[str]] = {
 # Checks that cannot run without Playwright and a browser.
 NEEDS_PLAYWRIGHT = {"lint-render.py"}
 # Extra commands that are checks but do not follow the naming pattern.
-EXTRA: list[tuple[str, list[str]]] = [("build-catalog.py", ["--check"])]
+EXTRA: list[tuple[str, list[str]]] = [("build-catalog.py", ["--check"]), ("build-type-examples.py", ["--check"])]
 
 
 def discover() -> list[tuple[str, list[str]]]:

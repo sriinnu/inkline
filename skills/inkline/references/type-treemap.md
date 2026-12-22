@@ -2,6 +2,8 @@
 
 **Best for:** part-of-whole where the *relative sizes are the story* — disk and bundle usage, budget or spend breakdowns, market share, population, time allocation. Use when a single total decomposes into parts and the reader's question is "what dominates, and by how much?"
 
+**See instead:** Cost inside nested calls → **Flame graph** (`type-flame.md`).
+
 Not for: ranked lists where exact values matter more than proportion (use a **bar chart**), containment or scope relationships with no quantity (use **nested**), or a hierarchy you need to trace parent-to-child (use a **tree**).
 
 ## Layout conventions

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Where a published picture came from</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Pattern: Content provenance (C2PA) · Inkline</p>
+    <h1>Where a published picture came from</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 448" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-content-provenance-title pattern-content-provenance-desc">
+        <title id="pattern-content-provenance-title">Where a published picture came from</title>
+        <desc id="pattern-content-provenance-desc">A camera photo and an AI background are combined and published with signatures; readers on the site see the history, readers in a chat app do not.</desc>
+        <defs>
+          <marker id="pattern-content-provenance-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="pattern-content-provenance-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <path d="M 184 112 L 224 112 Q 232 112 232 120 L 232 176 Q 232 184 240 184 L 280 184" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-content-provenance-m-muted)"/>
+        <path d="M 184 288 L 224 288 Q 232 288 232 280 L 232 224 Q 232 216 240 216 L 280 216" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-content-provenance-m-muted)"/>
+        <path d="M 440 200 L 520 200" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-content-provenance-m-muted)"/>
+        <path d="M 672 188 L 728 188 Q 736 188 736 180 L 736 120 Q 736 112 744 112 L 800 112" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-content-provenance-m-muted)"/>
+        <path d="M 672 212 L 728 212 Q 736 212 736 220 L 736 280 Q 736 288 744 288 L 800 288" fill="none" stroke="#0d7a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#pattern-content-provenance-m-accent)"/>
+        <rect x="40" y="76" width="144" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="76" width="144" height="72" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="112" y="104" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Photo</text>
+        <text x="112" y="118" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">camera, 14 Oct</text>
+        <text x="112" y="130" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">signed by the camera</text>
+        <rect x="40" y="252" width="144" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="252" width="144" height="72" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="112" y="280" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Background</text>
+        <text x="112" y="294" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">made by an AI model</text>
+        <text x="112" y="306" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">signed by its maker</text>
+        <rect x="280" y="160" width="160" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="280" y="160" width="160" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="360" y="192" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Combined image</text>
+        <text x="360" y="206" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">lists both parts</text>
+        <text x="360" y="218" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">signed by the editor</text>
+        <rect x="520" y="160" width="152" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="520" y="160" width="152" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="596" y="192" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Published image</text>
+        <text x="596" y="206" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">cropped, resized</text>
+        <text x="596" y="218" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">signed by the paper</text>
+        <rect x="800" y="76" width="160" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="800" y="76" width="160" height="72" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="880" y="104" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Reader on the site</text>
+        <text x="880" y="118" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">sees all four steps</text>
+        <text x="880" y="130" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">every signature valid</text>
+        <rect x="800" y="252" width="160" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="800" y="252" width="160" height="72" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="880" y="280" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Reader in a chat</text>
+        <text x="880" y="294" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">app removed the data</text>
+        <text x="880" y="306" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">history unknown</text>
+        <circle cx="170" cy="90" r="6" fill="#1b2733"/>
+        <path d="M 167 90 L 169 92.5 L 173 87.5" fill="none" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="170" cy="266" r="6" fill="#1b2733"/>
+        <path d="M 167 266 L 169 268.5 L 173 263.5" fill="none" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="426" cy="174" r="6" fill="#1b2733"/>
+        <path d="M 423 174 L 425 176.5 L 429 171.5" fill="none" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="658" cy="174" r="6" fill="#1b2733"/>
+        <path d="M 655 174 L 657 176.5 L 661 171.5" fill="none" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round"/>
+        <text x="500" y="364" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">No history is not proof of a fake. It only means the chain cannot be checked.</text>
+        <line x1="40" y1="392" x2="960" y2="392" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="416" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <circle cx="132" cy="413" r="6" fill="#1b2733"/>
+        <text x="152" y="416" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Signed step</text>
+        <line x1="235.4" y1="413" x2="259.4" y2="413" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="267.4" y="416" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Used as a part of</text>
+        <line x1="383.2" y1="413" x2="407.2" y2="413" stroke="#0d7a6a" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="415.2" y="416" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Copy that lost its history</text>
+        <rect x="579.6" y="407" width="24" height="12" rx="2" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="611.6" y="416" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Who checks it</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

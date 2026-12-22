@@ -1,6 +1,6 @@
 {
   "name": "inkline",
-  "description": "Inkline: editorial diagrams drawn in one house style. Architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar, loop, nested, tree, org chart, layer stack, exploded/plan, Venn, pyramid/funnel, bar, waterfall, treemap, heatmap, line, Gantt, scatter, high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, section, deployment, dependency graph, UML class, story map, DB schema, lifecycle phases.",
+  "description": "Inkline: editorial diagrams drawn in one house style. Architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar, loop, nested, tree, org chart, layer stack, exploded/plan, Venn, pyramid/funnel, bar, waterfall, treemap, heatmap, line, Gantt, scatter, high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, section, deployment, dependency graph, UML class, story map, DB schema, trace waterfall, event model, bowtie, distribution, causal loop, flame graph, schematic map, value stream, P&ID, single-line, fan chart, quantum circuit.",
   "version": "1.5.0",
   "author": {
     "name": "sriinnu"

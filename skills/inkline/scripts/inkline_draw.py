@@ -22,6 +22,7 @@ What it enforces (SKILL.md §6):
   `save()` refuses to write while problems remain unless `strict=False`.
 - Colors are roles (`ink`, `muted`, `accent`, `ink@0.10`, ...). `theme` is "light", "dark", or
   "auto" — one file that follows the viewer's prefers-color-scheme.
+Counted flows (references/primitive-threads.md): `bundle()`, `post()`, `dots()`, `numeral()`.
 Sequence diagrams: `lifelines()`, `actor()`, `bar()`, `frame()`, `message()`, `self_message()`.
 """
 from __future__ import annotations
@@ -54,6 +55,7 @@ FONT_LINK = ("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0
              "&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap")
 ARROW_COLOR = {"muted": "muted", "accent": "accent", "link": "link"}
 MAX_LABEL = 14
+MAX_THREADS = 40
 
 
 def text_width(text: str, size: float = 8, tracking: float = 0.08, mono: bool = True) -> float:
@@ -68,6 +70,50 @@ def mask_width(text: str, size: float = 8, tracking: float = 0.08) -> int:
 
 def esc(text: str) -> str:
     return html.escape(text, quote=False)
+
+
+def _n(v: float) -> str:
+    return f"{v:.2f}".rstrip("0").rstrip(".")
+
+
+def thread_path(points, offset: float = 0, radius: float = 8) -> str:
+    """Path data for one thread of a bundle: the right-angle route, moved sideways by ``offset``.
+
+    A positive offset lies to the right of the direction of travel. Corners stay concentric,
+    so parallel threads keep their distance through every turn.
+    """
+    pts = [(float(x), float(y)) for x, y in points]
+    if len(pts) < 2:
+        raise ValueError("a thread needs at least two points")
+    legs = []
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        length = abs(x2 - x1) + abs(y2 - y1)
+        if not length or (x1 != x2 and y1 != y2):
+            raise ValueError(f"thread leg ({x1}, {y1}) to ({x2}, {y2}) is not horizontal or vertical")
+        legs.append(((x2 - x1) / length, (y2 - y1) / length, length))
+    corners = []
+    for (ux, uy, _), (vx, vy, _) in zip(legs, legs[1:]):
+        turn = ux * vy - uy * vx  # 1 turns right, -1 turns left, 0 goes straight on or back
+        if not turn:
+            raise ValueError("a thread must turn at every inner point")
+        if radius - turn * offset < 5:
+            raise ValueError(f"corner radius {radius} is too tight for a thread {offset} off the middle")
+        corners.append((radius - turn * offset, turn))
+    for i, (_, _, length) in enumerate(legs):
+        if length + 0.01 < radius * ((i > 0) + (i < len(legs) - 1)):
+            raise ValueError(f"leg {i + 1} is too short for corner radius {radius}")
+    side = [(-uy * offset, ux * offset) for ux, uy, _ in legs]
+    out = f"M {_n(pts[0][0] + side[0][0])} {_n(pts[0][1] + side[0][1])}"
+    for i, (r, turn) in enumerate(corners):
+        (ux, uy, _), (vx, vy, _) = legs[i], legs[i + 1]
+        x, y = pts[i + 1][0] + side[i][0] + side[i + 1][0], pts[i + 1][1] + side[i][1] + side[i + 1][1]
+        out += f" L {_n(x - ux * r)} {_n(y - uy * r)} A {_n(r)} {_n(r)} 0 0 {int(turn > 0)} {_n(x + vx * r)} {_n(y + vy * r)}"
+    return out + f" L {_n(pts[-1][0] + side[-1][0])} {_n(pts[-1][1] + side[-1][1])}"
+
+
+def thread_offsets(count: int, pitch: float = 7) -> list[float]:
+    """Sideways offsets that centre ``count`` threads on their route."""
+    return [(i - (count - 1) / 2) * pitch for i in range(count)]
 
 
 class Diagram:
@@ -185,6 +231,40 @@ class Diagram:
                 self.label(x1 - 8 - mask_width(text), cy, text, color, anchor="start")
             else:
                 self.label(x1 + 8, cy, text, color, anchor="start")
+
+    # -- threads: one line for each counted item (references/primitive-threads.md) --
+    def bundle(self, points, count: int, color: str = "muted", pitch: float = 7, radius: float | None = None, heavy: bool = False):
+        """``count`` parallel threads along one right-angle route, one for each real item."""
+        if not 1 <= count <= MAX_THREADS:
+            raise ValueError(f"{count} threads cannot be counted by eye; use 1 to {MAX_THREADS} and say what one thread stands for")
+        if pitch < 5:
+            raise ValueError("threads closer than 5px run together")
+        radius = max(8, (count - 1) / 2 * pitch + 6) if radius is None else radius
+        for offset in thread_offsets(count, pitch):
+            self.layers["arrows"].append(f'<path d="{thread_path(points, offset, radius)}"{self.paint("none", color, 2.4 if heavy else 1.15)}/>')
+
+    def dots(self, x, y, count: int = 1, color: str = "muted", pitch: float = 7):
+        """Mark where the threads of a bundle that runs left to right start or stop."""
+        for offset in thread_offsets(count, pitch):
+            self.layers["labels"].append(f'<circle cx="{_n(x)}" cy="{_n(y + offset)}" r="2.8"{self.paint(color)}/>')
+
+    def post(self, x, y, h, name: str = "", caption: str = "", state: str = "gate"):
+        """A slim bar where threads pass a decision, a barrier or an agent. (x, y) is its middle.
+
+        ``state`` is "gate", "source" (filled) or "weak" (dashed accent: not working).
+        """
+        fill, stroke, dash = {"gate": ("paper", "ink", None), "source": ("ink", "ink", None), "weak": ("none", "accent", "4,3")}[state]
+        self.layers["nodes"].append(f'<rect x="{_n(x - 5)}" y="{_n(y - h / 2)}" width="10" height="{_n(h)}" rx="5"{self.paint(fill, stroke, 2, dash)}/>')
+        top = y - h / 2 - (28 if caption else 12)
+        for text, size, weight, color, dy in ((name, 14, 600, "ink", 0), (caption, 12, 400, "muted", 16)):
+            if text:
+                self.layers["overlay"].append(f'<text x="{_n(x)}" y="{_n(top + dy)}"{self.paint(color)} font-size="{size}" font-weight="{weight}" font-family="{SANS}" text-anchor="middle">{esc(text)}</text>')
+
+    def numeral(self, x, y, value, caption: str = "", color: str = "ink", anchor: str = "start"):
+        """The count of a bundle, printed large at its end."""
+        self.layers["overlay"].append(f'<text x="{_n(x)}" y="{_n(y)}"{self.paint(color)} font-size="28" font-family="{SERIF}" text-anchor="{anchor}">{esc(str(value))}</text>')
+        if caption:
+            self.layers["overlay"].append(f'<text x="{_n(x)}" y="{_n(y + 20)}"{self.paint("muted")} font-size="12" font-family="{SANS}" text-anchor="{anchor}">{esc(caption)}</text>')
 
     def legend(self, items, y: int | None = None):
         """items: (kind-or-arrow, text); kinds from KINDS, arrows: accent | link | muted | async."""

@@ -56,6 +56,8 @@ def main() -> int:
         fail(f"sequence messages are not numbered:\n{seq['long']}")
     if data(ASSETS / "example-bar.html")["long"]:
         fail("a chart has no nodes and connectors, so it gets no structured long text")
+    if data(ASSETS / "example-bowtie.html")["long"]:
+        fail("a lone number in a circle is not a named node, so it gets no structured long text")
     print("OK alt: node names, groups, edges and numbered messages are in the long text")
 
     # Maps, journeys, plans and blueprints are not box-and-arrow drawings: their

@@ -29,7 +29,7 @@ CATALOG = ROOT / "skills/inkline/references/catalog.md"
 EXAMPLE = ROOT / "skills/inkline/assets/example-policy-trace-animated.html"
 ADR_0002 = ROOT / "docs/adr/0002-semantic-patterns-do-not-expand-the-taxonomy.md"
 MAX_SKILL_BYTES = 40_000
-VISUAL_TYPE_COUNT = 46
+VISUAL_TYPE_COUNT = 58
 
 PATTERN_NAMES = (
     "Fan-in queue / bottleneck",
@@ -51,6 +51,22 @@ PATTERN_NAMES = (
     "OKR / KPI tree",
     "RACI matrix",
     "Study flow (PRISMA / CONSORT)",
+    "Multi-agent topology",
+    "Agent tool and permission map",
+    "Context window budget",
+    "Agent attack path",
+    "Eval frontier",
+    "Attack tree / fault tree",
+    "Causal DAG",
+    "AI system dossier",
+    "Supply chain / SBOM exposure",
+    "Digital product passport",
+    "Safety case (GSN)",
+    "Content provenance (C2PA)",
+    "Post-quantum migration",
+    "Autonomy ladder",
+    "Digital twin sync",
+    "Robot cell layout",
 )
 PATTERN_FIELDS = (
     "Selection triggers:",

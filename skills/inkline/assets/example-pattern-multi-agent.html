@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Six tasks out, five done, one sent back</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Pattern: Multi-agent topology · Inkline</p>
+    <h1>Six tasks out, five done, one sent back</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 488" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-multi-agent-title pattern-multi-agent-desc">
+        <title id="pattern-multi-agent-title">Six tasks out, five done, one sent back</title>
+        <desc id="pattern-multi-agent-desc">A lead agent gives 3 tasks to the API agent, 2 to the UI agent and 1 to the docs agent. All six meet in one branch, and a reviewer agent that cannot edit accepts 5 and sends 1 back.</desc>
+        <defs>
+          <marker id="pattern-multi-agent-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <g data-threads="tasks" data-total="6">
+        <path d="M 180 184.5 L 276 184.5 A 13 13 0 0 0 289 171.5 L 289 128 A 35 35 0 0 1 324 93 L 566 93 A 35 35 0 0 1 601 128 L 601 171.5 A 13 13 0 0 0 614 184.5 L 924 184.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-thread="1" data-tags="all api done"/>
+        <circle cx="924" cy="184.5" r="2.8" fill="#475a6b"/>
+        <path d="M 180 195.5 L 276 195.5 A 24 24 0 0 0 300 171.5 L 300 128 A 24 24 0 0 1 324 104 L 566 104 A 24 24 0 0 1 590 128 L 590 171.5 A 24 24 0 0 0 614 195.5 L 924 195.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-thread="2" data-tags="all api done"/>
+        <circle cx="924" cy="195.5" r="2.8" fill="#475a6b"/>
+        <path d="M 180 206.5 L 276 206.5 A 35 35 0 0 0 311 171.5 L 311 128 A 13 13 0 0 1 324 115 L 566 115 A 13 13 0 0 1 579 128 L 579 171.5 A 35 35 0 0 0 614 206.5 L 924 206.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-thread="3" data-tags="all api done"/>
+        <circle cx="924" cy="206.5" r="2.8" fill="#475a6b"/>
+        <rect x="435" y="79.5" width="10" height="49" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-gate="API agent" data-tags="api"/>
+        <text x="440" y="53.5" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">API agent</text>
+        <text x="440" y="70.5" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-tally="API agent" data-count="3" data-set="api" data-of="agents">3 tasks, sees src/api</text>
+        <path d="M 180 217.5 L 924 217.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-thread="4" data-tags="all ui done"/>
+        <circle cx="924" cy="217.5" r="2.8" fill="#475a6b"/>
+        <path d="M 180 228.5 L 924 228.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-thread="5" data-tags="all ui done"/>
+        <circle cx="924" cy="228.5" r="2.8" fill="#475a6b"/>
+        <rect x="435" y="204" width="10" height="38" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-gate="UI agent" data-tags="ui"/>
+        <text x="440" y="178" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">UI agent</text>
+        <text x="440" y="195" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-tally="UI agent" data-count="2" data-set="ui" data-of="agents">2 tasks, sees src/ui</text>
+        <path d="M 180 239.5 L 276 239.5 A 24 24 0 0 1 300 263.5 L 300 308 A 24 24 0 0 0 324 332 L 566 332 A 24 24 0 0 0 590 308 L 590 263.5 A 24 24 0 0 1 614 239.5 L 816 239.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-thread="6" data-tags="all docs back"/>
+        <rect x="435" y="318.5" width="10" height="27" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-gate="Docs agent" data-tags="docs"/>
+        <text x="440" y="292.5" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Docs agent</text>
+        <text x="440" y="309.5" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-tally="Docs agent" data-count="1" data-set="docs" data-of="agents">1 task, sees docs</text>
+        <path d="M 816 239.5 L 844 239.5 A 24 24 0 0 1 868 263.5 L 868 376 A 24 24 0 0 1 844 400 L 204 400 A 24 24 0 0 1 180 376 L 180 255" fill="none" stroke="#0d7a6a" stroke-width="2.4" marker-end="url(#pattern-multi-agent-m-accent)" data-returns="6"/>
+        <rect x="175" y="172" width="10" height="80" rx="5" fill="#1b2733" stroke="#1b2733" stroke-width="2" data-gate="lead" data-tags="all"/>
+        <rect x="685" y="172" width="10" height="80" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-gate="branch" data-tags="all"/>
+        <rect x="811" y="172" width="10" height="80" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-gate="review" data-tags="all"/>
+        <text x="160" y="200" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Lead agent</text>
+        <text x="160" y="218" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-tally="lead" data-count="6" data-set="all" data-of="lead">splits 6 tasks</text>
+        <text x="160" y="234" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">from one goal,</text>
+        <text x="160" y="250" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">set by a developer</text>
+        <text x="690" y="140" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Branch</text>
+        <text x="690" y="157" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">all they share</text>
+        <text x="816" y="140" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Reviewer agent</text>
+        <text x="816" y="157" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">cannot edit</text>
+        <text x="940" y="216" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" data-tally="done" data-count="5" data-set="done" data-of="review">5</text>
+        <text x="940" y="234" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">done</text>
+        <text x="524" y="390" fill="#0d7a6a" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-tally="back" data-count="1" data-set="back" data-of="review">1 sent back to be done again</text>
+        </g>
+        <line x1="40" y1="432" x2="960" y2="432" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="456" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="453" x2="144" y2="453" stroke="#475a6b" stroke-width="1.15"/>
+        <text x="152" y="456" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">One task</text>
+        <rect x="226.2" y="444" width="10" height="18" rx="5" fill="#1b2733" stroke="#1b2733" stroke-width="2"/>
+        <text x="251.2" y="456" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Gives out the work</text>
+        <rect x="379.4" y="444" width="10" height="18" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2"/>
+        <text x="404.4" y="456" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Agent or branch a task passes through</text>
+        <line x1="628.2" y1="453" x2="652.2" y2="453" stroke="#0d7a6a" stroke-width="2.4"/>
+        <text x="660.2" y="456" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Sent back for another round</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

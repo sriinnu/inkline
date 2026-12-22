@@ -35,7 +35,7 @@ self-contained HTML file with inline SVG, exportable to SVG, PNG, PDF, PowerPoin
   </tr>
 </table>
 
-<p align="center">46 types in all: see every one in the <a href="https://github.com/sriinnu/inkline/wiki/Gallery">gallery</a>.</p>
+<p align="center">58 types in all: see every one in the <a href="https://github.com/sriinnu/inkline/wiki/Gallery">gallery</a>.</p>
 
 ## Install
 
@@ -113,11 +113,13 @@ Just ask: *"draw an architecture diagram of the order service"*, *"sequence diag
 | `/inkline:doctor` | Check that the environment is ready |
 | `/inkline:from-repo [path] [focus]` | Map a repository and draw an overview + detail diagram set |
 
-**46 types:** architecture, architecture delta, flowchart, sequence, state machine, ER, DB schema, UML class,
+**58 types:** architecture, architecture delta, flowchart, sequence, state machine, ER, DB schema, UML class,
 timeline, Gantt, swimlane, kanban, user journey, service blueprint, section, story map, deployment, dependency graph, data flow, medallion,
 layer stack, exploded axonometric, axonometric plan, tree, org chart, nested, Venn, quadrant, pyramid/funnel,
 radar, polar, bar, dumbbell, waterfall, line, slopegraph, ridgeline, streamgraph, bump, scatter, bubble,
-beeswarm, heatmap, treemap, marimekko, Sankey, fishbone, Wardley map, and more.
+beeswarm, heatmap, treemap, marimekko, Sankey, fishbone, Wardley map, trace waterfall, event model, bowtie,
+distribution, causal loop, flame graph, schematic map, value stream map, P&ID, electrical single-line, fan chart,
+quantum circuit, and more.
 
 ## The Inkline look
 
@@ -134,7 +136,7 @@ One accent per diagram, hairline rules, generous whitespace.
 
 ## How Inkline picks a diagram
 
-Agents don't read all 46 type references. `skills/inkline/scripts/pick_type.py "<request>"` scores the request against a
+Agents don't read all 58 type references. `skills/inkline/scripts/pick_type.py "<request>"` scores the request against a
 curated catalog (`references/catalog.json`: keywords per type, behavior patterns and domain variants, plus terms
 generated from each reference) and names the 2–3 files to load. When it isn't confident it says so, and the agent reads
 the one-page `references/catalog.md` instead. Routing is measured on two independent, frozen request sets

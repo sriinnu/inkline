@@ -182,6 +182,8 @@ def build_sections(model: Model, layout: bool = False) -> list[Section]:
             items.append(item)
     if items:
         sections.append(("Connections", items, False))
+    if [title for title, _, _ in sections] == ["Ungrouped"] and not any(c.isalpha() for name in loose for c in name):
+        return []  # bare numbers in shapes ("2") say nothing without names or connections
     return sections
 
 

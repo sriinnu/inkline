@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Most requests are quick; the slow tail is long</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Distribution · Inkline</p>
+    <h1>Most requests are quick; the slow tail is long</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 528" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="distribution-title distribution-desc">
+        <title id="distribution-title">Most requests are quick; the slow tail is long</title>
+        <desc id="distribution-desc">A histogram of 1,000 response times peaks between 200 and 300 ms while the 95th percentile sits at 875 ms, far above the 365 ms mean.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <g data-distribution="response-time" data-x0="80" data-scale="0.7" data-unit="ms" data-n="1000" data-baseline="320" data-count-scale="0.92">
+        <line x1="80" y1="228" x2="920" y2="228" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
+        <text x="72" y="231" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="end">100</text>
+        <line x1="80" y1="136" x2="920" y2="136" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
+        <text x="72" y="139" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="end">200</text>
+        <text x="40" y="48" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">REQUESTS PER 100 MS, PERCENTILES INTERPOLATED INSIDE THE BINS</text>
+        <rect x="80" y="283.2" width="70" height="36.8" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="0" data-lo="0" data-hi="100" data-count="40"/>
+        <text x="86" y="277.2" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">40</text>
+        <rect x="150" y="154.4" width="70" height="165.6" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="1" data-lo="100" data-hi="200" data-count="180"/>
+        <text x="156" y="148.4" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">180</text>
+        <rect x="220" y="80.8" width="70" height="239.2" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="2" data-lo="200" data-hi="300" data-count="260"/>
+        <text x="226" y="74.8" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">260</text>
+        <rect x="290" y="136" width="70" height="184" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="3" data-lo="300" data-hi="400" data-count="200"/>
+        <text x="296" y="130" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">200</text>
+        <rect x="360" y="209.6" width="70" height="110.4" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="4" data-lo="400" data-hi="500" data-count="120"/>
+        <text x="366" y="203.6" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">120</text>
+        <rect x="430" y="255.6" width="70" height="64.4" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="5" data-lo="500" data-hi="600" data-count="70"/>
+        <text x="436" y="249.6" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">70</text>
+        <rect x="500" y="283.2" width="70" height="36.8" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="6" data-lo="600" data-hi="700" data-count="40"/>
+        <text x="506" y="277.2" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">40</text>
+        <rect x="570" y="297" width="70" height="23" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="7" data-lo="700" data-hi="800" data-count="25"/>
+        <text x="576" y="291" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">25</text>
+        <rect x="640" y="301.6" width="70" height="18.4" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="8" data-lo="800" data-hi="900" data-count="20"/>
+        <text x="646" y="295.6" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">20</text>
+        <rect x="710" y="301.6" width="70" height="18.4" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="9" data-lo="900" data-hi="1000" data-count="20"/>
+        <text x="716" y="295.6" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">20</text>
+        <rect x="780" y="306.2" width="70" height="13.8" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="10" data-lo="1000" data-hi="1100" data-count="15"/>
+        <text x="786" y="300.2" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">15</text>
+        <rect x="850" y="310.8" width="70" height="9.2" fill="rgba(71,90,107,0.28)" stroke="#f7f5f0" stroke-width="1" data-bin="11" data-lo="1100" data-hi="1200" data-count="10"/>
+        <text x="856" y="304.8" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">10</text>
+        <line x1="80" y1="320" x2="920" y2="320" stroke="#1b2733" stroke-width="1"/>
+        <line x1="153.89" y1="372" x2="228.08" y2="372" stroke="#1b2733" stroke-width="1.2"/>
+        <line x1="400.83" y1="372" x2="692.5" y2="372" stroke="#1b2733" stroke-width="1.2"/>
+        <rect x="228.08" y="356" width="172.76" height="32" fill="#ffffff" stroke="#1b2733" stroke-width="1.2" data-box="iqr" data-lo="211.54" data-hi="458.33"/>
+        <line x1="153.89" y1="362" x2="153.89" y2="382" stroke="#1b2733" stroke-width="1.2" data-quantile="5" data-value="105.56"/>
+        <line x1="297" y1="356" x2="297" y2="388" stroke="#1b2733" stroke-width="2" data-quantile="50" data-value="310"/>
+        <line x1="692.5" y1="362" x2="692.5" y2="382" stroke="#0d7a6a" stroke-width="2" data-quantile="95" data-value="875"/>
+        <text x="153.89" y="404" fill="#1b2733" font-size="10" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">p5 106</text>
+        <text x="297" y="404" fill="#1b2733" font-size="10" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">p50 310</text>
+        <text x="692.5" y="404" fill="#0d7a6a" font-size="10" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">p95 875</text>
+        <line x1="692.5" y1="208" x2="692.5" y2="356" stroke="#0d7a6a" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="692.5" y="172" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">1 request in 20 is slower</text>
+        <text x="692.5" y="192" fill="#0d7a6a" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">p95 = 875 ms</text>
+        <line x1="335.15" y1="64" x2="335.15" y2="320" stroke="#1b2733" stroke-width="1" stroke-dasharray="2,3" data-mean="364.5"/>
+        <text x="343.15" y="72" fill="#1b2733" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">mean 365 ms</text>
+        <line x1="80" y1="428" x2="80" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="80" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">0</text>
+        <line x1="220" y1="428" x2="220" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="220" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">200</text>
+        <line x1="360" y1="428" x2="360" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="360" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">400</text>
+        <line x1="500" y1="428" x2="500" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="500" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">600</text>
+        <line x1="640" y1="428" x2="640" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="640" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">800</text>
+        <line x1="780" y1="428" x2="780" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="780" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1000</text>
+        <line x1="920" y1="428" x2="920" y2="434" stroke="#1b2733" stroke-width="1"/>
+        <text x="920" y="448" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1200</text>
+        <line x1="80" y1="428" x2="920" y2="428" stroke="#1b2733" stroke-width="1"/>
+        <text x="932" y="432" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">ms</text>
+        </g>
+        <line x1="40" y1="472" x2="960" y2="472" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="496" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="487" width="24" height="12" rx="2" fill="rgba(71,90,107,0.28)"/>
+        <text x="152" y="496" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Requests in the interval</text>
+        <rect x="305.6" y="487" width="24" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="337.6" y="496" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Middle half, p25 to p75</text>
+        <line x1="485.8" y1="493" x2="509.8" y2="493" stroke="#1b2733" stroke-width="1.4"/>
+        <text x="517.8" y="496" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Whiskers, p5 to p95</text>
+        <line x1="644.4" y1="493" x2="668.4" y2="493" stroke="#1b2733" stroke-width="1.4" stroke-dasharray="2,3"/>
+        <text x="676.4" y="496" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Mean</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>One request in eight needs a manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #1b2733;
+      --color-ink:     #f7f5f0;
+      --color-muted:   #c3c8cc;
+      --color-accent:  #4cc4ad;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart, counted · Inkline</p>
+    <h1>One request in eight needs a manager</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flowchart-threads-dark-title flowchart-threads-dark-desc">
+        <title id="flowchart-threads-dark-title">One request in eight needs a manager</title>
+        <desc id="flowchart-threads-dark-desc">Of 32 requests, the assistant answers 19 with a known answer, support answers 9, and 4 refunds over 50 euros go to a manager.</desc>
+        <rect width="100%" height="100%" fill="#1b2733"/>
+        <g data-threads="requests" data-total="32">
+        <path d="M 168 70 L 800 70" fill="none" stroke="#4cc4ad" stroke-width="1.15" data-thread="manager" data-tags="in open manager"/>
+        <circle cx="168" cy="70" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="70" r="2.8" fill="#4cc4ad"/>
+        <path d="M 168 77 L 800 77" fill="none" stroke="#4cc4ad" stroke-width="1.15" data-thread="manager" data-tags="in open manager"/>
+        <circle cx="168" cy="77" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="77" r="2.8" fill="#4cc4ad"/>
+        <path d="M 168 84 L 800 84" fill="none" stroke="#4cc4ad" stroke-width="1.15" data-thread="manager" data-tags="in open manager"/>
+        <circle cx="168" cy="84" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="84" r="2.8" fill="#4cc4ad"/>
+        <path d="M 168 91 L 800 91" fill="none" stroke="#4cc4ad" stroke-width="1.15" data-thread="manager" data-tags="in open manager"/>
+        <circle cx="168" cy="91" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="91" r="2.8" fill="#4cc4ad"/>
+        <path d="M 168 98 L 628 98 A 68 68 0 0 1 696 166 L 696 192 A 12 12 0 0 0 708 204 L 800 204" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="98" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="204" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 105 L 628 105 A 61 61 0 0 1 689 166 L 689 192 A 19 19 0 0 0 708 211 L 800 211" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="105" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="211" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 112 L 628 112 A 54 54 0 0 1 682 166 L 682 192 A 26 26 0 0 0 708 218 L 800 218" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="112" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="218" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 119 L 628 119 A 47 47 0 0 1 675 166 L 675 192 A 33 33 0 0 0 708 225 L 800 225" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="119" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="225" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 126 L 628 126 A 40 40 0 0 1 668 166 L 668 192 A 40 40 0 0 0 708 232 L 800 232" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="126" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="232" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 133 L 628 133 A 33 33 0 0 1 661 166 L 661 192 A 47 47 0 0 0 708 239 L 800 239" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="133" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="239" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 140 L 628 140 A 26 26 0 0 1 654 166 L 654 192 A 54 54 0 0 0 708 246 L 800 246" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="140" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="246" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 147 L 628 147 A 19 19 0 0 1 647 166 L 647 192 A 61 61 0 0 0 708 253 L 800 253" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="147" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="253" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 154 L 628 154 A 12 12 0 0 1 640 166 L 640 192 A 68 68 0 0 0 708 260 L 800 260" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="support" data-tags="in open support"/>
+        <circle cx="168" cy="154" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="260" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 161 L 362 161 A 141 141 0 0 1 503 302 L 503 322 A 15 15 0 0 0 518 337 L 800 337" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="161" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="337" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 168 L 362 168 A 134 134 0 0 1 496 302 L 496 322 A 22 22 0 0 0 518 344 L 800 344" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="168" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="344" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 175 L 362 175 A 127 127 0 0 1 489 302 L 489 322 A 29 29 0 0 0 518 351 L 800 351" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="175" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="351" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 182 L 362 182 A 120 120 0 0 1 482 302 L 482 322 A 36 36 0 0 0 518 358 L 800 358" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="182" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="358" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 189 L 362 189 A 113 113 0 0 1 475 302 L 475 322 A 43 43 0 0 0 518 365 L 800 365" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="189" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="365" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 196 L 362 196 A 106 106 0 0 1 468 302 L 468 322 A 50 50 0 0 0 518 372 L 800 372" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="196" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="372" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 203 L 362 203 A 99 99 0 0 1 461 302 L 461 322 A 57 57 0 0 0 518 379 L 800 379" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="203" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="379" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 210 L 362 210 A 92 92 0 0 1 454 302 L 454 322 A 64 64 0 0 0 518 386 L 800 386" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="210" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="386" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 217 L 362 217 A 85 85 0 0 1 447 302 L 447 322 A 71 71 0 0 0 518 393 L 800 393" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="217" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="393" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 224 L 362 224 A 78 78 0 0 1 440 302 L 440 322 A 78 78 0 0 0 518 400 L 800 400" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="224" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="400" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 231 L 362 231 A 71 71 0 0 1 433 302 L 433 322 A 85 85 0 0 0 518 407 L 800 407" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="231" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="407" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 238 L 362 238 A 64 64 0 0 1 426 302 L 426 322 A 92 92 0 0 0 518 414 L 800 414" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="238" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="414" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 245 L 362 245 A 57 57 0 0 1 419 302 L 419 322 A 99 99 0 0 0 518 421 L 800 421" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="245" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="421" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 252 L 362 252 A 50 50 0 0 1 412 302 L 412 322 A 106 106 0 0 0 518 428 L 800 428" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="252" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="428" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 259 L 362 259 A 43 43 0 0 1 405 302 L 405 322 A 113 113 0 0 0 518 435 L 800 435" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="259" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="435" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 266 L 362 266 A 36 36 0 0 1 398 302 L 398 322 A 120 120 0 0 0 518 442 L 800 442" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="266" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="442" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 273 L 362 273 A 29 29 0 0 1 391 302 L 391 322 A 127 127 0 0 0 518 449 L 800 449" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="273" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="449" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 280 L 362 280 A 22 22 0 0 1 384 302 L 384 322 A 134 134 0 0 0 518 456 L 800 456" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="280" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="456" r="2.8" fill="#c3c8cc"/>
+        <path d="M 168 287 L 362 287 A 15 15 0 0 1 377 302 L 377 322 A 141 141 0 0 0 518 463 L 800 463" fill="none" stroke="#c3c8cc" stroke-width="1.15" data-thread="assistant" data-tags="in assistant"/>
+        <circle cx="168" cy="287" r="2.8" fill="#c3c8cc"/>
+        <circle cx="800" cy="463" r="2.8" fill="#c3c8cc"/>
+        <rect x="307" y="58.5" width="10" height="240" rx="5" fill="#1b2733" stroke="#f7f5f0" stroke-width="2" data-gate="known" data-tags="in"/>
+        <rect x="567" y="58.5" width="10" height="107" rx="5" fill="#1b2733" stroke="#f7f5f0" stroke-width="2" data-gate="large" data-tags="open"/>
+        <text x="312" y="40" fill="#f7f5f0" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Known answer?</text>
+        <text x="572" y="40" fill="#f7f5f0" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Refund over €50?</text>
+        <text x="440" y="56" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">no</text>
+        <text x="356" y="340" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">yes</text>
+        <text x="696" y="56" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">yes</text>
+        <text x="630" y="214" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">no</text>
+        <text x="152" y="184.5" fill="#f7f5f0" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-tally="requests" data-count="32" data-set="in" data-of="in">32</text>
+        <text x="152" y="204.5" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">requests</text>
+        <text x="848" y="90.5" fill="#4cc4ad" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-tally="Manager" data-count="4" data-set="manager" data-of="out">4</text>
+        <text x="858" y="80.5" fill="#4cc4ad" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Manager</text>
+        <text x="858" y="98.5" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">approves in a day</text>
+        <text x="848" y="242" fill="#f7f5f0" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-tally="Support" data-count="9" data-set="support" data-of="out">9</text>
+        <text x="858" y="232" fill="#f7f5f0" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Support</text>
+        <text x="858" y="250" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">answers in 2 hours</text>
+        <text x="848" y="410" fill="#f7f5f0" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-tally="Assistant" data-count="19" data-set="assistant" data-of="out">19</text>
+        <text x="858" y="400" fill="#f7f5f0" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Assistant</text>
+        <text x="858" y="418" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">answers in a minute</text>
+        </g>
+        <line x1="40" y1="492" x2="960" y2="492" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="516" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="513" x2="144" y2="513" stroke="#c3c8cc" stroke-width="1.15"/>
+        <text x="152" y="516" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">One request</text>
+        <line x1="235.4" y1="513" x2="259.4" y2="513" stroke="#4cc4ad" stroke-width="1.15"/>
+        <text x="267.4" y="516" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Needs a manager</text>
+        <rect x="379.4" y="504" width="10" height="18" rx="5" fill="#1b2733" stroke="#f7f5f0" stroke-width="2"/>
+        <text x="404.4" y="516" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Question, asked once for each request</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

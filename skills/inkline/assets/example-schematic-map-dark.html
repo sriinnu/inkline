@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer records never leave their region</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #1b2733;
+      --color-ink:     #f7f5f0;
+      --color-muted:   #c3c8cc;
+      --color-accent:  #4cc4ad;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Schematic map · Inkline</p>
+    <h1>Customer records never leave their region</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 432" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="schematic-map-dark-title schematic-map-dark-desc">
+        <title id="schematic-map-dark-title">Customer records never leave their region</title>
+        <desc id="schematic-map-dark-desc">Customer records are copied only between data centres in the same region, while anonymous metrics from the EU and India go to Virginia.</desc>
+        <rect width="100%" height="100%" fill="#1b2733"/>
+        <g data-schematic-map="data-residency">
+        <path d="M 40 88 L 80 48 L 308 48 L 348 88 L 348 224 L 308 264 L 80 264 L 40 224 Z" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)" stroke-width="1" stroke-linejoin="round" data-region="us" data-points="40,88 80,48 308,48 348,88 348,224 308,264 80,264 40,224"/>
+        <text x="194" y="76" fill="#f7f5f0" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">UNITED STATES</text>
+        <path d="M 400 88 L 440 48 L 600 48 L 640 88 L 640 224 L 600 264 L 440 264 L 400 224 Z" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)" stroke-width="1" stroke-linejoin="round" data-region="eu" data-points="400,88 440,48 600,48 640,88 640,224 600,264 440,264 400,224"/>
+        <text x="520" y="76" fill="#f7f5f0" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">EUROPEAN UNION</text>
+        <path d="M 692 88 L 732 48 L 920 48 L 960 88 L 960 224 L 920 264 L 732 264 L 692 224 Z" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)" stroke-width="1" stroke-linejoin="round" data-region="in" data-points="692,88 732,48 920,48 960,88 960,224 920,264 732,264 692,224"/>
+        <text x="826" y="76" fill="#f7f5f0" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">INDIA</text>
+        <path d="M 112 128 L 216 128 L 272 184" fill="none" stroke="#f7f5f0" stroke-width="4" stroke-linejoin="round" data-route="us-copy" data-carries="personal" data-ends="oregon virginia" data-points="112,128 216,128 272,184"/>
+        <path d="M 460 128 L 524 128 L 580 184" fill="none" stroke="#4cc4ad" stroke-width="4" stroke-linejoin="round" data-route="eu-copy" data-carries="personal" data-ends="dublin frankfurt" data-points="460,128 524,128 580,184"/>
+        <path d="M 880 128 L 828 128 L 772 184" fill="none" stroke="#f7f5f0" stroke-width="4" stroke-linejoin="round" data-route="in-copy" data-carries="personal" data-ends="hyderabad mumbai" data-points="880,128 828,128 772,184"/>
+        <path d="M 580 184 L 580 288 L 556 312 L 308 312 L 272 276 L 272 184" fill="none" stroke="#8b9cf0" stroke-width="1.6" stroke-dasharray="5,4" stroke-linejoin="round" data-route="eu-metrics" data-carries="metrics" data-ends="frankfurt virginia" data-points="580,184 580,288 556,312 308,312 272,276 272,184"/>
+        <path d="M 772 184 L 772 304 L 740 336 L 296 336 L 256 296 L 256 200 L 272 184" fill="none" stroke="#8b9cf0" stroke-width="1.6" stroke-dasharray="5,4" stroke-linejoin="round" data-route="in-metrics" data-carries="metrics" data-ends="mumbai virginia" data-points="772,184 772,304 740,336 296,336 256,296 256,200 272,184"/>
+        <path d="M 272 232 L 267.92 241.13 L 276.08 241.13 Z" fill="#8b9cf0" stroke-linejoin="round"/>
+        <path d="M 256 248 L 251.92 257.13 L 260.08 257.13 Z" fill="#8b9cf0" stroke-linejoin="round"/>
+        <circle cx="112" cy="128" r="7" fill="#1b2733" stroke="#f7f5f0" stroke-width="2.4" data-site="oregon" data-in="us"/>
+        <text x="112" y="114" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Oregon</text>
+        <circle cx="272" cy="184" r="7" fill="#1b2733" stroke="#f7f5f0" stroke-width="2.4" data-site="virginia" data-in="us"/>
+        <text x="286" y="188" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Virginia</text>
+        <circle cx="460" cy="128" r="7" fill="#1b2733" stroke="#f7f5f0" stroke-width="2.4" data-site="dublin" data-in="eu"/>
+        <text x="460" y="114" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Dublin</text>
+        <circle cx="580" cy="184" r="7" fill="#1b2733" stroke="#f7f5f0" stroke-width="2.4" data-site="frankfurt" data-in="eu"/>
+        <text x="566" y="188" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Frankfurt</text>
+        <circle cx="772" cy="184" r="7" fill="#1b2733" stroke="#f7f5f0" stroke-width="2.4" data-site="mumbai" data-in="in"/>
+        <text x="786" y="188" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Mumbai</text>
+        <circle cx="880" cy="128" r="7" fill="#1b2733" stroke="#f7f5f0" stroke-width="2.4" data-site="hyderabad" data-in="in"/>
+        <text x="880" y="114" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Hyderabad</text>
+        <text x="492" y="244" fill="#4cc4ad" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">copies stay in the EU</text>
+        <rect x="396" y="297" width="96" height="12" fill="#1b2733"/>
+        <text x="444" y="306" fill="#8b9cf0" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">METRICS ONLY</text>
+        <text x="960" y="352" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="end">positions are schematic, distances are not to scale</text>
+        </g>
+        <line x1="40" y1="376" x2="960" y2="376" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="400" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="397" x2="144" y2="397" stroke="#f7f5f0" stroke-width="4"/>
+        <text x="152" y="400" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Customer records, copied in-region</text>
+        <line x1="359.6" y1="397" x2="383.6" y2="397" stroke="#4cc4ad" stroke-width="4"/>
+        <text x="391.6" y="400" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Same, required by EU contracts</text>
+        <line x1="577.6" y1="397" x2="601.6" y2="397" stroke="#8b9cf0" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="609.6" y="400" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Metrics without personal data</text>
+        <circle cx="802.2" cy="397" r="6" fill="#1b2733" stroke="#f7f5f0" stroke-width="2"/>
+        <text x="822.2" y="400" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Data centre</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

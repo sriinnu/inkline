@@ -16,6 +16,8 @@ ADR 0002 and ADR 0004 name this script as the enforcer of these rules:
    once HTML entities are decoded, so no copy drifts from style-guide.md.
 6. The version in SKILL.md metadata, both plugin manifests and the newest
    CHANGELOG release agree (ADR 0009 bumps them together on main).
+7. Every "N types" or "N patterns" claim in the main documents matches the
+   catalog, in digits or in words.
 
 Exit 0 when every rule holds, 1 with one line per violation otherwise.
 """
@@ -147,6 +149,35 @@ def check_versions(fields: dict[str, str]) -> list[str]:
     return []
 
 
+COUNTED_DOCS = ("README.md", "docs/getting-started.md", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "skills/inkline/SKILL.md",
+                "skills/inkline/references/onboarding.md", "skills/inkline/references/semantic-patterns.md")
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER_WORDS = {w: i for i, w in enumerate(ONES)} | {w: 10 * i for i, w in enumerate(TENS, 2)}
+NUMBER_WORDS |= {f"{t}-{o}": NUMBER_WORDS[t] + NUMBER_WORDS[o] for t in TENS for o in ONES[1:10]}
+COUNT_RE = re.compile(r"\b(\d+|[a-z]+(?:-[a-z]+)?)\s+(?:(?:visual|diagram|semantic)\s+)?(types?|patterns)\b", re.IGNORECASE)
+OTHER_COUNTS = (re.compile(r"There are (\d+); see the README"), re.compile(r"Visual-type guide \((\d+)\)"))
+
+
+def count_problems(name: str, text: str, types: int, patterns: int) -> list[str]:
+    """Claims about the whole catalog that disagree with it; small counts ("two types") are ordinary prose."""
+    found = [(m.group(0), m.group(1).lower(), patterns if m.group(2).lower() == "patterns" else types) for m in COUNT_RE.finditer(text)]
+    found += [(m.group(0), m.group(1), types) for pattern in OTHER_COUNTS for m in pattern.finditer(text)]
+    problems = []
+    for phrase, number, want in found:
+        got = int(number) if number.isdigit() else NUMBER_WORDS.get(number)
+        if got is not None and got > 12 and got != want:
+            problems.append(f'{name} says "{" ".join(phrase.split())}", the catalog has {want}')
+    return problems
+
+
+def check_prose_counts(catalog: dict) -> list[str]:
+    counts = len(catalog["types"]), len(catalog["patterns"])
+    if not count_problems("self-test", "Forty-four visual types", *counts):
+        return ["count check does not recognise a stale number word"]
+    return [p for name in COUNTED_DOCS for p in count_problems(name, (ROOT / name).read_text(encoding="utf-8"), *counts)]
+
+
 def main() -> int:
     skill_text = SKILL_MD.read_text(encoding="utf-8")
     fields = frontmatter(skill_text)
@@ -156,6 +187,7 @@ def main() -> int:
         + check_links(skill_text)
         + check_font_parity(skill_text)
         + check_versions(fields)
+        + check_prose_counts(catalog)
     )
     for problem in problems:
         print("FAIL:", problem)

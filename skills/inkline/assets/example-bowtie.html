@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Twenty-five attempts, two leaks</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Bowtie · Inkline</p>
+    <h1>Twenty-five attempts, two leaks</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 492" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="bowtie-title bowtie-desc">
+        <title id="bowtie-title">Twenty-five attempts, two leaks</title>
+        <desc id="bowtie-desc">Of 14 password, 5 bucket and 6 insider attempts on customer data, the barriers stop 23. Two become leaks, and one of those two makes customers leave.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <g data-bowtie="customer-data-leak" data-attempts="25" data-through="2">
+        <path d="M 200 50.5 L 267 50.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="50.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 141.5 L 267 141.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="141.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 57.5 L 267 57.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="57.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 134.5 L 267 134.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="134.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 64.5 L 267 64.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="64.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 127.5 L 267 127.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="127.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 71.5 L 267 71.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="71.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 120.5 L 267 120.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="120.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 78.5 L 267 78.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="78.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 113.5 L 267 113.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="113.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 85.5 L 267 85.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="267" cy="85.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 106.5 L 371 106.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="371" cy="106.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 92.5 L 371 92.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="phish" data-side="threat"/>
+        <circle cx="371" cy="92.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 99.5 L 406 99.5 A 22 22 0 0 1 428 121.5 L 428 188 A 22 22 0 0 0 450 210 L 468 210" fill="none" stroke="#0d7a6a" stroke-width="2.4" data-path="phish" data-side="threat"/>
+        <rect x="271" y="41" width="10" height="110" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="phish" data-order="1" data-state="ok" data-stops="11"/>
+        <text x="276" y="169" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Passkeys</text>
+        <text x="276" y="185" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 11</text>
+        <rect x="375" y="79.5" width="10" height="33" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="phish" data-order="2" data-state="ok" data-stops="2"/>
+        <text x="380" y="130.5" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Sign-in check</text>
+        <text x="380" y="146.5" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 2</text>
+        <text x="64" y="106" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-threat="phish" data-count="14">14</text>
+        <text x="74" y="101" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Stolen password</text>
+        <path d="M 200 210 L 267 210" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="bucket" data-side="threat"/>
+        <circle cx="267" cy="210" r="2.8" fill="#475a6b"/>
+        <path d="M 200 238 L 267 238" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="bucket" data-side="threat"/>
+        <circle cx="267" cy="238" r="2.8" fill="#475a6b"/>
+        <path d="M 200 217 L 267 217" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="bucket" data-side="threat"/>
+        <circle cx="267" cy="217" r="2.8" fill="#475a6b"/>
+        <path d="M 200 231 L 267 231" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="bucket" data-side="threat"/>
+        <circle cx="267" cy="231" r="2.8" fill="#475a6b"/>
+        <path d="M 200 224 L 464 224" fill="none" stroke="#0d7a6a" stroke-width="2.4" data-path="bucket" data-side="threat"/>
+        <rect x="271" y="200.5" width="10" height="47" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="bucket" data-order="1" data-state="ok" data-stops="4"/>
+        <text x="276" y="265.5" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Policy check</text>
+        <text x="276" y="281.5" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 4</text>
+        <rect x="375" y="214" width="10" height="20" rx="5" fill="none" stroke="#0d7a6a" stroke-width="2" stroke-dasharray="4,3" data-barrier="bucket" data-order="2" data-state="weak" data-stops="0"/>
+        <text x="380" y="252" fill="#0d7a6a" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Weekly scan</text>
+        <text x="380" y="268" fill="#0d7a6a" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">last ran in May</text>
+        <text x="64" y="234" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-threat="bucket" data-count="5">5</text>
+        <text x="74" y="229" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Public bucket</text>
+        <path d="M 200 334.5 L 267 334.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="insider" data-side="threat"/>
+        <circle cx="267" cy="334.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 369.5 L 267 369.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="insider" data-side="threat"/>
+        <circle cx="267" cy="369.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 341.5 L 267 341.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="insider" data-side="threat"/>
+        <circle cx="267" cy="341.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 362.5 L 267 362.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="insider" data-side="threat"/>
+        <circle cx="267" cy="362.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 348.5 L 371 348.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="insider" data-side="threat"/>
+        <circle cx="371" cy="348.5" r="2.8" fill="#475a6b"/>
+        <path d="M 200 355.5 L 371 355.5" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="insider" data-side="threat"/>
+        <circle cx="371" cy="355.5" r="2.8" fill="#475a6b"/>
+        <rect x="271" y="325" width="10" height="54" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="insider" data-order="1" data-state="ok" data-stops="4"/>
+        <text x="276" y="397" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Least privilege</text>
+        <text x="276" y="413" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 4</text>
+        <rect x="375" y="339" width="10" height="26" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="insider" data-order="2" data-state="ok" data-stops="2"/>
+        <text x="380" y="383" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Export limit</text>
+        <text x="380" y="399" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 2</text>
+        <text x="64" y="362" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" data-threat="insider" data-count="6">6</text>
+        <text x="74" y="357" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Insider export</text>
+        <path d="M 500 200 L 554 200 A 18 18 0 0 0 572 182 L 572 118 A 26 26 0 0 1 598 92 L 627 92" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="victims" data-side="consequence"/>
+        <circle cx="627" cy="92" r="2.8" fill="#475a6b"/>
+        <path d="M 500 208 L 554 208 A 26 26 0 0 0 580 182 L 580 118 A 18 18 0 0 1 598 100 L 735 100" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="victims" data-side="consequence"/>
+        <circle cx="735" cy="100" r="2.8" fill="#475a6b"/>
+        <rect x="631" y="82" width="10" height="28" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="victims" data-order="1" data-state="ok" data-stops="1"/>
+        <text x="636" y="128" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Field encryption</text>
+        <text x="636" y="144" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 1</text>
+        <rect x="739" y="82" width="10" height="28" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="victims" data-order="2" data-state="ok" data-stops="1"/>
+        <text x="744" y="128" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Key rotation</text>
+        <text x="744" y="144" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 1</text>
+        <text x="812" y="97" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Customers defrauded</text>
+        <text x="812" y="115" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-consequence="victims" data-count="0">after 0 of 2 leaks</text>
+        <path d="M 500 220 L 627 220" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="fine" data-side="consequence"/>
+        <circle cx="627" cy="220" r="2.8" fill="#475a6b"/>
+        <path d="M 500 228 L 627 228" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="fine" data-side="consequence"/>
+        <circle cx="627" cy="228" r="2.8" fill="#475a6b"/>
+        <rect x="631" y="210" width="10" height="28" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="fine" data-order="1" data-state="ok" data-stops="2"/>
+        <text x="636" y="256" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">72 h notice</text>
+        <text x="636" y="272" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 2</text>
+        <rect x="739" y="210" width="10" height="28" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="fine" data-order="2" data-state="ok" data-stops="0"/>
+        <text x="744" y="256" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Audit log</text>
+        <text x="744" y="272" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 0</text>
+        <text x="812" y="225" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Regulator fine</text>
+        <text x="812" y="243" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-consequence="fine" data-count="0">after 0 of 2 leaks</text>
+        <path d="M 500 240 L 554 240 A 26 26 0 0 1 580 266 L 580 330 A 18 18 0 0 0 598 348 L 735 348" fill="none" stroke="#475a6b" stroke-width="1.15" data-path="churn" data-side="consequence"/>
+        <circle cx="735" cy="348" r="2.8" fill="#475a6b"/>
+        <path d="M 500 248 L 554 248 A 18 18 0 0 1 572 266 L 572 330 A 26 26 0 0 0 598 356 L 800 356" fill="none" stroke="#0d7a6a" stroke-width="2.4" data-path="churn" data-side="consequence"/>
+        <circle cx="800" cy="356" r="2.8" fill="#0d7a6a"/>
+        <rect x="631" y="338" width="10" height="28" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="churn" data-order="1" data-state="ok" data-stops="0"/>
+        <text x="636" y="384" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Status page</text>
+        <text x="636" y="400" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 0</text>
+        <rect x="739" y="338" width="10" height="28" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2" data-barrier="churn" data-order="2" data-state="ok" data-stops="1"/>
+        <text x="744" y="384" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Support script</text>
+        <text x="744" y="400" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">stops 1</text>
+        <text x="812" y="353" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Customers leave</text>
+        <text x="812" y="371" fill="#0d7a6a" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-consequence="churn" data-count="1">after 1 of 2 leaks</text>
+        <circle cx="500" cy="224" r="36" fill="#0d7a6a" data-event="leak"/>
+        <text x="500" y="234" fill="#f7f5f0" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle">2</text>
+        <text x="500" y="284" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">leaks</text>
+        </g>
+        <line x1="40" y1="436" x2="960" y2="436" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="460" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="457" x2="144" y2="457" stroke="#475a6b" stroke-width="1.15"/>
+        <text x="152" y="460" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">One attempt or leak, up to the barrier that stops it</text>
+        <line x1="456.8" y1="457" x2="480.8" y2="457" stroke="#0d7a6a" stroke-width="2.4"/>
+        <text x="488.8" y="460" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">It gets through</text>
+        <rect x="600.8" y="448" width="10" height="18" rx="5" fill="#f7f5f0" stroke="#1b2733" stroke-width="2"/>
+        <text x="625.8" y="460" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Barrier</text>
+        <rect x="694.6" y="448" width="10" height="18" rx="5" fill="none" stroke="#0d7a6a" stroke-width="2" stroke-dasharray="4,3"/>
+        <text x="719.6" y="460" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Barrier that is not working</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

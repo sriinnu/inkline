@@ -38,11 +38,14 @@ Inkline now draws 58 types of diagram and knows 35 patterns, with new ones for A
 - `run-all.py` also checks that the gallery and the example pages match their builders.
 - Specialist examples (P&ID, single-line, bowtie, safety case and similar) say on the page that their figures are samples.
 - Install docs and `install.py` no longer assume a private repo: the no-checkout install pipes `install.py` from `raw.githubusercontent.com` with `curl` (or `irm` on Windows PowerShell). It clones with plain `git`, so it works with no `gh auth login`.
+- The README and `docs/getting-started.md` start with one install command, name the route and the check for each of 21 agents, and explain how to add Inkline to any other agent or to one project.
 - `SECURITY.md` names GitHub private vulnerability reporting as the way to report, and supports the latest release rather than a pinned version.
 - `animation.md`: a process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame, with several items in flight and a return-edge label, instead of replaying the run with swapped IDs.
 
 ### Fixed
 
+- `install.py install` gave OpenCode its own copy and then skipped `~/.agents/skills`, so Cursor, Gemini CLI and the others that only read that folder got nothing. OpenCode and Qwen Code now use the shared copy when one of those agents is present, as Codex already did.
+- `install.py install cline` (or `kiro`, `qwen`, `opencode`, `ribhu`) refused when the agent had no command on PATH, which is normal for an editor extension. Naming the agent is now enough.
 - The PNG recipe in `export.md` made pictures one pixel too wide when the drawing did not start on a whole pixel. It also accepts a scale such as 1.5.
 - `--diagram` and a malformed draw.io file ended in a traceback for some input. Both now exit with status 2 and a message.
 - `/inkline:export-diagram` did not say that `--svg-only` and `--png-only` exclude each other.

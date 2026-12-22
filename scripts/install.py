@@ -24,8 +24,9 @@ Each agent gets its own native route, so updates keep working the normal way:
     cline     skill folder ~/.cline/skills/inkline
     agents    shared folder ~/.agents/skills/inkline, read by Gemini CLI, Copilot, Cursor,
               Windsurf, Roo, Kilo, Factory Droid, Goose, Zed, Junie, Augment and Amp.
-              Installed when one of those is found, and skipped when Codex, Pi or
-              OpenCode already has Inkline, because they read it too (--force overrides)
+              Installed when one of those is found, and then used for Codex, OpenCode
+              and Qwen Code as well. Skipped when Codex, Pi or OpenCode already has
+              Inkline, because they read it too (--force overrides)
 
 Without Python, `npx skills add sriinnu/inkline -g -s inkline` installs the skill folder
 for the agents the skills CLI knows; import and export still need Python.
@@ -71,6 +72,8 @@ SHARED_ROOT_ONLY = {
 ORDER = list(BINARIES)
 # Agents that also scan ~/.agents/skills; installing "agents" next to them duplicates the skill.
 SHARED_ROOT_READERS = ("codex", "pi", "opencode")
+# Agents whose own route adds nothing over ~/.agents/skills, so the shared copy can serve them.
+COVERED_BY_SHARED = ("codex", "opencode", "qwen")
 
 
 class Runner:
@@ -277,10 +280,11 @@ def main() -> int:
         targets = list(dict.fromkeys(args.agents))
     elif args.action == "install":
         targets = [a for a in ORDER if present(a)]
-        if "agents" in targets and "codex" in targets and not state(run, "codex").startswith("installed"):
-            # Codex reads ~/.agents/skills too, and its plugin adds no commands: one copy serves both.
-            targets.remove("codex")
-            print("- codex: covered by ~/.agents/skills, which it reads; plugin skipped so Inkline loads once")
+        for agent in COVERED_BY_SHARED if "agents" in targets else ():
+            # One shared copy serves these too. Installing their own first would block the shared one.
+            if agent in targets and not state(run, agent).startswith("installed"):
+                targets.remove(agent)
+                print(f"- {agent}: covered by ~/.agents/skills, which it reads; own copy skipped so Inkline loads once")
     else:
         targets = [a for a in ORDER if state(run, a).startswith("installed")]
     if not targets:
@@ -289,7 +293,8 @@ def main() -> int:
 
     status = 0
     for agent in targets:
-        if args.action != "uninstall" and agent != "agents" and not present(agent):
+        # A folder agent may be an editor extension with no CLI (Cline, Kiro), so naming it is enough.
+        if args.action != "uninstall" and agent not in FOLDERS and not present(agent):
             print(f"- {agent}: skipped, `{BINARIES[agent]}` is not on PATH")
             continue
         if agent == "agents" and args.action == "install" and not args.force:

@@ -44,44 +44,42 @@ self-contained HTML file with inline SVG, exportable to SVG, PNG, PDF, PowerPoin
 
 ## Install
 
-Step-by-step per agent, with checks, updates and troubleshooting: **[docs/getting-started.md](docs/getting-started.md)**. Quick reference:
-
-**Fastest:** one command installs Inkline into every agent it finds on this machine, each through its own route:
-
-```bash
-python3 scripts/install.py                 # status: which agents you have, where Inkline is installed
-python3 scripts/install.py install         # install everywhere (or name agents: install codex ribhu)
-python3 scripts/install.py update          # later, update everywhere
-```
-
-No checkout? Pipe it straight from GitHub:
+One command installs Inkline into every coding agent it finds on your machine:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python3 - install
 ```
 
-On Windows PowerShell: `irm https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python - install`. No Python? `npx skills add sriinnu/inkline -g -s inkline`
-installs the skill folder for the agents it detects (skill only, no slash commands).
+On Windows PowerShell:
 
-`~/.agents/skills` is one shared folder read by Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf, Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
-Augment and Amp, so the installer
-uses it for all of them and skips the Codex plugin when it does; Kiro, Qwen Code and Cline get their own folders.
+```powershell
+irm https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python - install
+```
 
-One skill folder (`skills/inkline/`) serves every host; each host gets only the thin adapter it needs.
+Start a new session in your agent and ask for a diagram. To update later, run the same command with `update` in place of `install`.
+
+- **Only one agent:** add its name, for example `install claude` or `install agents`. Add `--dry-run` to see the commands first.
+- **From a clone:** `python3 scripts/install.py` shows which agents you have and where Inkline is installed.
+- **No Python:** `npx skills add sriinnu/inkline -g -s inkline` installs the skill without the slash commands. Import and export still need Python.
+- **Agent not listed below, or one project only:** see [any other agent](docs/getting-started.md#any-other-agent) and [one project only](docs/getting-started.md#one-project-only).
+
+Each agent's steps, checks, updates and removal are in **[docs/getting-started.md](docs/getting-started.md)**.
 
 | Host | Install | Commands |
 |---|---|---|
 | **Claude Code** | `claude plugin marketplace add sriinnu/inkline` then `claude plugin install inkline@inkline` | `/inkline:export-diagram`, `/inkline:import-*`, `/inkline:from-repo`, `/inkline:diff`, `/inkline:profile`, `/inkline:doctor` |
 | **Codex** | `codex plugin marketplace add sriinnu/inkline` then `codex plugin add inkline@inkline` | skill only; ask in chat |
 | **Pi** | `pi install git:github.com/sriinnu/inkline` | `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/import-tldraw`, `/import-visio`, `/import-structurizr`, `/import-bpmn`, `/import-plantuml`, `/import-dot`, `/import-infra`, `/import-schema`, `/import-ci`, `/import-api`, `/from-repo`, `/diff`, `/profile`, `/doctor` |
-| **OpenChamber / OpenCode** | `python scripts/install-skill.py opencode` | skill only; ask in chat |
-| **ribhu** | `/skills add sriinnu/inkline --skill inkline` inside ribhu, or `python scripts/install-skill.py ribhu` then `/skills allow inkline` | `/inkline-export`, `/inkline-import-*`, `/inkline-from-repo`, `/inkline-diff`, `/inkline-profile`, `/inkline-doctor` |
-| **Kiro / Qwen Code / Cline** | `python scripts/install-skill.py kiro` (or `qwen`, `cline`) | skill only |
-| **Anything that reads `~/.agents/skills`** (Gemini CLI, Copilot, Cursor, Windsurf, …) | `python scripts/install-skill.py agents` | skill only |
+| **ribhu** | `/skills add sriinnu/inkline --skill inkline` inside ribhu, or `install.py install ribhu` then `/skills allow inkline` | `/inkline-export`, `/inkline-import-*`, `/inkline-from-repo`, `/inkline-diff`, `/inkline-profile`, `/inkline-doctor` |
+| **Cursor, GitHub Copilot, Gemini CLI, Windsurf, Roo Code, Kilo, Factory Droid, Goose, Zed, Junie, Augment, Amp** | `install.py install agents`: one copy in `~/.agents/skills`, which they all read | skill only; ask in chat |
+| **OpenCode / OpenChamber, Kiro, Qwen Code, Cline** | `install.py install opencode` (or `kiro`, `qwen`, `cline`) | skill only; ask in chat |
+| **claude.ai** (chat and Cowork) | upload a zip: [steps](docs/getting-started.md#claudeai-chat-and-cowork) | skill only; ask in chat |
 
-`install-skill.py` copies by default; add `--link` to link a checkout so edits apply live, and `--uninstall` to remove.
-It only ever replaces a previous Inkline install. Install each host from one route: OpenCode, for example, also scans
-`~/.agents/skills`, so `opencode` plus `agents` would list the skill twice.
+`install.py` in the table is `python3 scripts/install.py` in a clone, or the piped command above. Use one route for each agent, or it lists the skill twice.
+Codex, OpenCode, Pi and Qwen Code also read `~/.agents/skills`.
+
+One skill folder (`skills/inkline/`) serves every host, and each host gets only the thin adapter it needs. To work on Inkline itself,
+add `--link`: the folder-based agents then use your clone, so edits apply at once.
 
 ### Where each adapter lives
 

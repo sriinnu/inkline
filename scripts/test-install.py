@@ -69,6 +69,23 @@ def main() -> int:
         if "- qwen:" in plan or "- claude:" in plan or (home / ".agents").exists():
             fail(f"dry run touched an undetected agent or wrote files:\n{plan}")
 
+        # OpenCode reads the shared folder. Its own copy would make the installer skip that folder,
+        # and Gemini CLI and Cursor would get nothing.
+        stub(bin_dir, "opencode")
+        plan = run(home, "install", "--dry-run")
+        if "- opencode: covered by ~/.agents/skills" not in plan or "- agents: install" not in plan:
+            fail(f"opencode must share the folder with the agents that have no other route:\n{plan}")
+        (home / ".cursor").rename(home / "cursor-off")
+        (bin_dir / "gemini").rename(bin_dir / "gemini-off") if os.name != "nt" else (bin_dir / "gemini.cmd").unlink()
+        plan = run(home, "install", "--dry-run")
+        if "- opencode: install" not in plan or "- agents:" in plan:
+            fail(f"with no shared-only agent, opencode keeps its own folder:\n{plan}")
+
+        out = run(home, "install", "cline")
+        if not (home / ".cline/skills/inkline/SKILL.md").is_file():
+            fail(f"a named folder agent must install without its CLI on PATH:\n{out}")
+        run(home, "uninstall", "cline")
+
         out = run(home, "install", "kiro", "agents")
         for folder in (".kiro/skills/inkline", ".agents/skills/inkline"):
             if not (home / folder / "SKILL.md").is_file():

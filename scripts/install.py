@@ -125,10 +125,7 @@ def ensure_source(run: Runner, refresh: bool) -> Path | None:
         return MANAGED_CLONE
     if not run.dry_run:
         MANAGED_CLONE.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.which("gh"):
-        rc, _ = run(["gh", "repo", "clone", REPO, str(MANAGED_CLONE)])
-    else:
-        rc, _ = run(["git", "clone", GIT_URL, str(MANAGED_CLONE)])
+    rc, _ = run(["git", "clone", GIT_URL, str(MANAGED_CLONE)])
     if rc != 0:
         print("    could not clone the repo; check your network and that `git` is on PATH")
         return None

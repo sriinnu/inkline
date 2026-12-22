@@ -37,7 +37,7 @@ Inkline now draws 58 types of diagram and knows 35 patterns, with new ones for A
 - The checks and import tools exit with status 2 for a file they cannot read.
 - `run-all.py` also checks that the gallery and the example pages match their builders.
 - Specialist examples (P&ID, single-line, bowtie, safety case and similar) say on the page that their figures are samples.
-- Install docs and `install.py` no longer assume a private repo: the no-checkout install pipes `install.py` from `raw.githubusercontent.com` with `curl` (or `irm` on Windows PowerShell), with no `gh auth login`.
+- Install docs and `install.py` no longer assume a private repo: the no-checkout install pipes `install.py` from `raw.githubusercontent.com` with `curl` (or `irm` on Windows PowerShell). It clones with plain `git`, so it works with no `gh auth login`.
 - `SECURITY.md` names GitHub private vulnerability reporting as the way to report, and supports the latest release rather than a pinned version.
 - `animation.md`: a process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame, with several items in flight and a return-edge label, instead of replaying the run with swapped IDs.
 

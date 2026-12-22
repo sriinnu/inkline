@@ -27,9 +27,12 @@ def stub(bin_dir: Path, name: str) -> None:
         path.chmod(0o755)
 
 
-def run(home: Path, *args: str) -> str:
+def run(home: Path, *args: str, piped: bool = False) -> str:
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PATH": str(home / "bin")}
-    proc = subprocess.run([sys.executable, "-I", str(INSTALL), *args], capture_output=True, text=True, env=env)
+    script = "-" if piped else str(INSTALL)
+    source = INSTALL.read_text(encoding="utf-8") if piped else None
+    proc = subprocess.run([sys.executable, "-I", script, *args], input=source, capture_output=True, text=True,
+                          encoding="utf-8", env=env)
     return proc.stdout + proc.stderr
 
 
@@ -44,6 +47,13 @@ def main() -> int:
         foreign = home / ".qwen" / "skills" / "inkline"
         foreign.mkdir(parents=True)
         (foreign / "SKILL.md").write_text("---\nname: someone-else\n---\n", encoding="utf-8")
+
+        # Piped in, as the README shows. `gh` may be installed and logged out, so the clone uses git.
+        for name in ("gh", "git"):
+            stub(bin_dir, name)
+        piped = run(home, "install", "agents", "--dry-run", piped=True)
+        if "git clone https://" not in piped or "gh repo" in piped:
+            fail(f"without a checkout the installer must clone with plain git:\n{piped}")
 
         status = run(home)
         if "read here by: gemini, cursor" not in status:

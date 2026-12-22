@@ -34,7 +34,6 @@ URLS = {
     "simple": (_SIMPLE + "{id}.svg", "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/{id}.svg"),
     "logz": ("https://raw.githubusercontent.com/log-z/logos/6881928961b8782c37e4915d81e8f1b8538c062e/website-logos/{id}.svg",),
     "devicon": ("https://raw.githubusercontent.com/devicons/devicon/6a37858047b0e8d9c9c0e68f4a071fc410652e89/icons/{id}/{id}-{variant}.svg",),
-    "url": ("{id}",),
 }
 # source: (name in credits, licence, repository), in the order the catalog credits them
 CREDITS = {
@@ -45,7 +44,7 @@ CREDITS = {
 }
 
 # One icon per line: name source/id | description. `inkline/` is our own, in scripts/icons.
-# `url/` takes a full address, whose licence has to be checked by hand.
+# A tool with no logo in a licensed set gets a name tile of ours, not a file from its website.
 MANIFEST = {
     "Compute": """
         laptop     inkline/laptop     | User laptop or workstation.
@@ -132,9 +131,9 @@ MANIFEST = {
     "Data stack": """
         nifi      simple/apachenifi                            | Apache NiFi data flow.
         airflow   simple/apacheairflow                         | Apache Airflow scheduler / DAG runner.
-        hop       url/https://hop.apache.org/img/hop-logo.svg  | Apache Hop data orchestration / ETL.
-        pentaho   url/https://cdn.worldvectorlogo.com/logos/pentaho-2.svg  | Pentaho PDI (Kettle) ETL & data integration.
-        dagster   url/https://cdn.prod.website-files.com/681399f654933b29e12fb8bd/6a04996c4dd28c8ad73bbf3d_Dagster%20Icon.svg  | Dagster data orchestration platform.
+        hop       inkline/hop  | Apache Hop data orchestration / ETL.
+        pentaho   inkline/pentaho  | Pentaho PDI (Kettle) ETL & data integration.
+        dagster   inkline/dagster  | Dagster data orchestration platform.
         trino     simple/trino                                 | Trino distributed SQL query engine.
         superset  simple/apachesuperset                        | Apache Superset BI / dashboards.
         redash    simple/redash                                | Redash open-source BI & dashboards.
@@ -149,8 +148,8 @@ MANIFEST = {
     """,
     "Statistical tools": """
         spss     devicon:plain/spss     | IBM SPSS Statistics.
-        sas      url/https://upload.wikimedia.org/wikipedia/commons/1/10/SAS_logo_horiz.svg  | SAS analytics platform.
-        stata    url/https://icon.icepanel.io/Technology/svg/Stata.svg  | Stata statistical software.
+        sas      inkline/sas  | SAS analytics platform.
+        stata    inkline/stata  | Stata statistical software.
         rstudio  devicon:plain/rstudio  | RStudio / Posit IDE for R and Python.
         qgis     simple/qgis            | QGIS open-source GIS platform.
     """,
@@ -172,13 +171,11 @@ def _entry(line: str) -> tuple[str, str, str, str]:
 ICONS = {category: [_entry(line) for line in text.strip().splitlines()] for category, text in MANIFEST.items()}
 
 
-def vendor_path(slot: str, source: str, source_id: str) -> Path:
+def vendor_path(source: str, source_id: str) -> Path:
     """Where the downloaded SVG is cached."""
     kind, _, variant = source.partition(":")
     if kind == "inkline":
         return OWN_DIR / f"{source_id}.svg"
-    if kind == "url":  # an address makes a poor file name, so the icon's own name is used
-        return VENDOR_DIR / kind / (re.sub(r"[^\w\-]", "_", slot) + ".svg")
     suffix = f"-{variant or 'plain'}" if kind == "devicon" else ""
     return VENDOR_DIR / kind / f"{source_id}{suffix}.svg"
 
@@ -205,7 +202,6 @@ def download(source: str, source_id: str) -> str | None:
 
 
 HEX = r"#[0-9a-fA-F]{3,8}"
-WHITES = {"#fff", "#ffffff", "white", "#fefefe", "#fdfdfd"}
 FILLED = 'fill="currentColor"'
 STROKED = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"'
 
@@ -247,32 +243,6 @@ def normalize_simple(raw: str) -> str:
     return _icon(_body(raw, "Simple Icons payload"))
 
 
-def normalize_url(raw: str) -> str:
-    """Any other SVG: keep its viewBox, and keep white, which cuts shapes out of two-colour logos."""
-
-    def paint(colour: str) -> str:
-        return "#fff" if colour.lower() in WHITES else "currentColor"
-
-    def inline(found: re.Match) -> str:
-        quote, css = found.groups()
-        css = re.sub(rf"(\bfill\s*:\s*)({HEX}|white)\b", lambda m: m[1] + paint(m[2]), css, flags=re.IGNORECASE)
-        css = re.sub(rf"(\bstroke\s*:\s*){HEX}\b", r"\1currentColor", css, flags=re.IGNORECASE)
-        return f"style={quote}{css}{quote}"
-
-    body = _body(raw, "payload", "style", "title", "defs")
-    # Editor canvas offsets would push the drawing outside its own viewBox.
-    body = re.sub(r'\btransform="translate\([^"]+\)"', "", body)
-    rewrites = (
-        (r"""style\s*=\s*(["'])(.*?)\1""", inline),
-        (rf"""\bfill\s*=\s*(["'])({HEX}|white)\1""", lambda m: f'fill="{paint(m[2])}"'),
-        (rf"""\bstroke\s*=\s*(["']){HEX}\1""", 'stroke="currentColor"'),
-        (r"""\bfill\s*=\s*(["'])none\1""", ""),
-    )
-    for pattern, replacement in rewrites:
-        body = re.sub(pattern, replacement, body, flags=re.IGNORECASE)
-    return _icon(body, view_box=_view_box(raw))
-
-
 def normalize_devicon(raw: str) -> str:
     body = _body(raw, "Devicon payload", "style", "title")
     body = re.sub(rf'\b(fill|stroke)="{HEX}"', r'\1="currentColor"', body)
@@ -291,7 +261,6 @@ NORMALIZERS = {
     "simple": normalize_simple,
     "logz": normalize_logz,
     "devicon": normalize_devicon,
-    "url": normalize_url,
 }
 
 INTRO = """# Icons (primitive)
@@ -302,7 +271,7 @@ A monochrome 24×24 icon library for IT/cloud diagrams. Each icon uses `currentC
 
 Find the icon by name (the `### name` headings below). Copy the fenced `<svg>` snippet into your diagram. Default size is 24×24; wrap in `<g transform="translate(x,y) scale(s)">` to position and resize. Set `color`, `fill`, or `stroke` on the parent group/SVG to control color.
 
-Generic icons are drawn for Inkline: a 1.5px line and one solid part that says what the thing is. They stay readable down to 16px. Brand logos belong to their owners and most are filled, so don't mix the two in one diagram without a reason.
+Generic icons are drawn for Inkline: a 1.5px line and one solid part that says what the thing is. They stay readable down to 16px. Hop, Pentaho, Dagster, SAS and Stata are name tiles, the first two letters in a box, because no icon set we use licenses their logos. Brand logos belong to their owners and most are filled, so don't mix the two in one diagram without a reason.
 
 """
 
@@ -311,9 +280,6 @@ def _credit(source: str, source_id: str) -> str:
     kind, _, variant = source.partition(":")
     if kind == "inkline":
         return "Inkline (MIT)"
-    if kind == "url":
-        domain = re.sub(r"https?://([^/]+)/.*", r"\1", source_id)
-        return f"Direct fetch / `{domain}` — verify license before use"
     name, licence, _ = CREDITS[kind]
     suffix = f"-{variant or 'plain'}" if kind == "devicon" else ""
     return f"{name} / `{source_id}{suffix}` ({licence})"
@@ -324,7 +290,7 @@ def _cell(slot: str, icon: str, extra: str = "") -> str:
 
 
 def _load(slot: str, source: str, source_id: str) -> str | None:
-    path = vendor_path(slot, source, source_id)
+    path = vendor_path(source, source_id)
     cached = path.exists()
     print(f"  {'local  ' if cached else 'fetching'} {source}/{source_id} -> {slot}", file=sys.stderr)
     if cached:

@@ -6,7 +6,7 @@ self-contained HTML file with inline SVG, in one house style, exportable to SVG 
 This guide takes you from nothing to your first diagram in about five minutes.
 
 1. [Before you start](#1-before-you-start)
-2. [Install for your agent](#2-install-for-your-agent): Claude Code · Codex · Pi · OpenChamber / OpenCode · ribhu · claude.ai
+2. [Install for your agent](#2-install-for-your-agent): one command, then the steps for each agent, for [any other agent](#any-other-agent) and for [one project only](#one-project-only)
 3. [Your first diagram](#3-your-first-diagram)
 4. [Export, import and brand profiles](#4-export-import-and-brand-profiles)
 5. [Update and uninstall](#5-update-and-uninstall)
@@ -36,20 +36,61 @@ python -m playwright install chromium
 
 ## 2. Install for your agent
 
-**One command for every agent.** From a clone, `python3 scripts/install.py` shows which agents you have and where Inkline
-is installed; `python3 scripts/install.py install` installs it into each one through the route below, and `update` and
-`uninstall` work the same way. Name agents to limit it (`install codex ribhu`); add `--dry-run` to see the commands first.
-Without a clone:
+**One command for every agent.** This finds the coding agents on your machine and installs Inkline into each one:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python3 - install
 ```
 
-That keeps a clone in `~/.inkline/src` for the folder-based agents. The per-agent steps below are what it runs.
-On Windows PowerShell: `irm https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python - install`. Without Python, `npx skills add sriinnu/inkline -g -s inkline`
-installs the skill folder (skill only; the scripts for export and import still need Python).
+On Windows PowerShell:
 
-Jump to yours. Every route installs the same skill folder, `skills/inkline/`.
+```powershell
+irm https://raw.githubusercontent.com/sriinnu/inkline/main/scripts/install.py | python - install
+```
+
+Then start a new session in the agent and ask *"which skills do you have?"*. `inkline` should be in the answer.
+
+| You want to | Change the end of the command to |
+|---|---|
+| See which agents you have, and where Inkline is | `status` |
+| See the commands without running them | `install --dry-run` |
+| Install into some agents only | `install claude agents` |
+| Update everywhere | `update` |
+| Remove it from everywhere, or from one agent | `uninstall`, or `uninstall codex` |
+
+An agent that is only an editor extension, such as Cline, is not found automatically: name it, `install cline`.
+
+From a clone, `python3 scripts/install.py` takes the same words. Without a clone, the script keeps its own in `~/.inkline/src`.
+Without Python, `npx skills add sriinnu/inkline -g -s inkline` installs the skill folder, but import and export still need Python.
+
+**Which name is my agent?**
+
+| Agent | Name for `install.py` | See that it loaded |
+|---|---|---|
+| [Claude Code](#claude-code) | `claude` | `claude plugin list` |
+| [Codex](#codex) | `codex` | `codex plugin list`, or `/skills` |
+| [Pi](#pi) | `pi` | `pi list` |
+| [OpenCode, OpenChamber](#openchamber--opencode) | `opencode` | ask in chat |
+| [ribhu](#ribhu) | `ribhu` | `/skills` |
+| [Kiro](#kiro-qwen-code-cline) | `kiro` | the Agent Steering & Skills panel |
+| [Qwen Code](#kiro-qwen-code-cline) | `qwen` | `/skills` |
+| [Cline](#kiro-qwen-code-cline) | `cline` | the Skills tab |
+| [Cursor](#agents-that-share-one-folder) | `agents` | ask in chat |
+| [GitHub Copilot](#agents-that-share-one-folder) | `agents` | ask in chat |
+| [Gemini CLI](#agents-that-share-one-folder) | `agents` | `gemini skills list` |
+| [Windsurf (now Devin Desktop)](#agents-that-share-one-folder) | `agents` | Customize page, Skills tab |
+| [Roo Code](#agents-that-share-one-folder) | `agents` | ask in chat |
+| [Kilo](#agents-that-share-one-folder) | `agents` | ask in chat |
+| [Factory Droid](#agents-that-share-one-folder) | `agents` | `/skills` |
+| [Goose](#agents-that-share-one-folder) | `agents` | `goose skills list` |
+| [Zed](#agents-that-share-one-folder) | `agents` | Settings, AI, Skills |
+| [Junie](#agents-that-share-one-folder) | `agents` | `/skills` |
+| [Augment](#agents-that-share-one-folder) | `agents` | ask in chat |
+| [Amp](#agents-that-share-one-folder) | `agents` | `amp skills list` |
+| [claude.ai](#claudeai-chat-and-cowork) | none, upload a zip | the Skills page |
+| [Anything else](#any-other-agent) | none, copy the folder | ask in chat |
+
+The sections below are the same routes by hand. Every one installs the same skill folder, `skills/inkline/`.
 
 ### Claude Code
 
@@ -61,8 +102,7 @@ claude plugin install inkline@inkline
 **Check:** `claude plugin list` shows `inkline@inkline ✔ enabled`. Start a **new session**, then run
 `/inkline:doctor`.
 
-**Commands:** `/inkline:export-diagram`, `/inkline:import-mermaid`, `/inkline:import-drawio`,
-`/inkline:import-excalidraw`, `/inkline:profile`, `/inkline:doctor`.
+**Commands:** `/inkline:export-diagram`, `/inkline:import-mermaid`, `/inkline:from-repo`, `/inkline:diff`, `/inkline:profile`, `/inkline:doctor`, and `/inkline:import-*` for the other formats in the [README](../README.md#use).
 
 ### Codex
 
@@ -83,7 +123,7 @@ pi install git:github.com/sriinnu/inkline
 
 **Check:** `pi list` shows the package. Start a new session, then run `/doctor`.
 
-**Commands:** `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/profile`, `/doctor`.
+**Commands:** `/export-diagram`, `/import-mermaid`, `/from-repo`, `/diff`, `/profile`, `/doctor`, and `/import-*` for the other formats in the [README](../README.md#use).
 
 ### OpenChamber / OpenCode
 
@@ -124,19 +164,23 @@ python ~/code/inkline/scripts/install-skill.py ribhu
 
 **Check:** `/skills` lists `inkline` as allowed; `/commands` lists the `/inkline-*` commands.
 
-**Commands:** `/inkline-export`, `/inkline-import-mermaid`, `/inkline-import-drawio`,
-`/inkline-import-excalidraw`, `/inkline-profile`, `/inkline-doctor`.
+**Commands:** `/inkline-export`, `/inkline-import-mermaid`, `/inkline-from-repo`, `/inkline-diff`, `/inkline-profile`, `/inkline-doctor`, and `/inkline-import-*` for the other formats in the [README](../README.md#use).
 
 > ribhu ties an allow to the exact contents of `SKILL.md`. After every Inkline update, run
 > `/skills allow inkline` again.
 
 ### Kiro, Qwen Code, Cline
 
-Each reads its own folder (`~/.kiro/skills`, `~/.qwen/skills`, `~/.cline/skills`):
+Each reads its own folder (`~/.kiro/skills`, `~/.qwen/skills`, `~/.cline/skills`). Clone once, then run the installer:
 
 ```bash
+git clone https://github.com/sriinnu/inkline.git ~/code/inkline
 python ~/code/inkline/scripts/install-skill.py kiro     # or qwen, cline
 ```
+
+**Check:** start a new session. Kiro lists skills in its Agent Steering & Skills panel, Qwen Code with `/skills`, and Cline in its Skills tab.
+
+**Commands:** none. Ask in chat.
 
 ### claude.ai (chat and Cowork)
 
@@ -156,17 +200,53 @@ Playwright (PNG, PDF, carousel) do not run in claude.ai.
 **Check:** **inkline** is listed and switched on under Skills, and in a new chat *"draw a sequence diagram of a login
 flow"* produces an Inkline diagram.
 
-### Any other agent that reads `~/.agents/skills`
+### Agents that share one folder
 
-Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf, Roo, Kilo, Factory Droid, Goose, OpenCode, Pi, Zed, Junie,
-Augment and Amp all read this one folder,
-so a single install covers every one of them:
+Cursor, GitHub Copilot, Gemini CLI, Windsurf, Roo Code, Kilo, Factory Droid, Goose, Zed, Junie, Augment and Amp all read
+`~/.agents/skills`, so one copy covers them:
 
 ```bash
+git clone https://github.com/sriinnu/inkline.git ~/code/inkline
 python ~/code/inkline/scripts/install-skill.py agents
 ```
 
-Codex reads it too, so skip the Codex plugin when you use this route (`install.py` does that for you).
+**Check:** start a new session and use the check for your agent in the table above.
+
+**Commands:** none. Ask in chat.
+
+Codex, OpenCode, Pi and Qwen Code read this folder too. `install.py` uses the shared copy for Codex, OpenCode and Qwen Code when you also have one
+of the agents above. If Codex, OpenCode or Pi already has its own copy, `install.py` skips the shared folder and says so. To move
+to one shared copy, run `uninstall` for that agent and then `install agents`. Pi loses its slash commands that way; to keep them, use
+`install agents --force`, and Pi may then list the skill twice.
+
+### Any other agent
+
+Inkline is a plain folder with a `SKILL.md`, the open [Agent Skills](https://agentskills.io) format. Clone it first:
+
+```bash
+git clone https://github.com/sriinnu/inkline.git ~/code/inkline
+```
+
+- **The agent reads skills from its own folder:** copy `~/code/inkline/skills/inkline` into that folder, so that it holds `inkline/SKILL.md`.
+- **The agent has no skills, only a rules file** such as `AGENTS.md`: add this line to the file, with the full path to your clone:
+
+  ```text
+  When I ask for a diagram, read /home/me/code/inkline/skills/inkline/SKILL.md and follow it.
+  ```
+
+The agent must be able to read files and write one. To export and import, it must also be able to run Python.
+
+### One project only
+
+To give Inkline to everybody who works on a repository, commit the skill folder to it:
+
+```bash
+mkdir -p .agents/skills
+cp -r ~/code/inkline/skills/inkline .agents/skills/
+```
+
+Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Roo Code, Kilo, Factory Droid, Goose, Zed, Junie, Augment, Amp, OpenCode, Kiro and Qwen Code
+read `.agents/skills` in a project. Claude Code and Cline read `.claude/skills` instead. The folder is about 7 MB. To update it, copy it again.
 
 ---
 
@@ -233,6 +313,9 @@ Export flags: `--svg-only`, `--png-only`, `--scale=1|2|3`, `--output=<path>`. PN
 | Codex | `codex plugin marketplace upgrade inkline` | `codex plugin remove inkline@inkline` |
 | Pi | `pi update git:github.com/sriinnu/inkline` | `pi remove git:github.com/sriinnu/inkline` |
 | OpenChamber / OpenCode | `git pull` in the clone, then rerun `install-skill.py opencode` (not needed with `--link`) | `python scripts/install-skill.py opencode --uninstall` |
+| Kiro, Qwen Code, Cline | `git pull` in the clone, then rerun `install-skill.py kiro` (or `qwen`, `cline`) | `python scripts/install-skill.py kiro --uninstall` |
+| Agents that share `~/.agents/skills` | `git pull` in the clone, then rerun `install-skill.py agents` | `python scripts/install-skill.py agents --uninstall` |
+| Any other agent, or one project | `git pull` in the clone, then copy the folder again | Delete the `inkline` folder you copied, or the line in the rules file |
 | ribhu | `git pull`, rerun `install-skill.py ribhu`, then `/skills allow inkline` | `python scripts/install-skill.py ribhu --uninstall`, then `/skills revoke inkline` |
 | claude.ai (chat and Cowork) | `git pull`, run `python scripts/package-skill.py`, then in **Settings → Capabilities → Skills** remove the old **inkline** and upload the new `dist/inkline-skill.zip` | Remove **inkline** in **Settings → Capabilities → Skills** |
 
@@ -247,6 +330,7 @@ updates every local agent at once; claude.ai always needs the zip re-uploaded by
 |---|---|
 | The skill or commands don't show up | Start a **new session**; skills load at session start |
 | `Repository not found` / clone error | Check `git ls-remote https://github.com/sriinnu/inkline` works; behind a proxy, set `HTTPS_PROXY` |
+| One agent has Inkline and another does not | Run `install.py` with no words after it to see where it is, then `install` with the name from the table in §2 |
 | The skill appears twice | Two install routes for one host (see §1). Uninstall one |
 | ribhu lists the skill as *held* | Run `/skills allow inkline` (needed again after every update) |
 | PNG export says Playwright is missing | Install it (§1). SVG export works without it |

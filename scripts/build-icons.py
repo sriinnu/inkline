@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the icon catalog (references/primitive-icons.md) and gallery (assets/icons.html).
 
-Each manifest icon is read from scripts/vendor/icons, or downloaded there once from a
-pinned upstream, and rewritten to paint with `currentColor`. Both outputs are committed.
+The generic icons are ours: scripts/icons/<name>.svg, thin lines with one solid part. Edit
+the file and run this. Logos are read from scripts/vendor/icons, or downloaded there once
+from a pinned upstream, and repainted with `currentColor`. Both outputs are committed.
 
 Run: python scripts/build-icons.py (exit 1 if any icon is missing or unreadable)
 """
@@ -23,6 +24,7 @@ REPO = Path(__file__).resolve().parent.parent
 MD_OUT = REPO / "skills/inkline/references/primitive-icons.md"
 HTML_OUT = REPO / "skills/inkline/assets/icons.html"
 VENDOR_DIR = REPO / "scripts/vendor/icons"
+OWN_DIR = REPO / "scripts/icons"
 
 # Upstreams are pinned to a commit or an exact npm version; bump them on purpose.
 _TABLER = "https://raw.githubusercontent.com/tabler/tabler-icons/a4ce1404bc6d24d3c365afe7b258d6bf6f48d62d/icons/"
@@ -42,75 +44,75 @@ CREDITS = {
     "logz": ("log-z/logos", "MIT", "https://github.com/log-z/logos"),
 }
 
-# One icon per line: name [source/]upstream-id | description. No source means tabler.
+# One icon per line: name source/id | description. `inkline/` is our own, in scripts/icons.
 # `url/` takes a full address, whose licence has to be checked by hand.
 MANIFEST = {
     "Compute": """
-        laptop   device-laptop   | User laptop or workstation.
-        phone    device-mobile   | Mobile phone or tablet client.
-        desktop  device-desktop  | Desktop computer.
-        server     server   | Physical server or VM host.
-        container  package  | Container image or running instance.
-        vm         cube     | Virtual machine.
+        laptop     inkline/laptop     | User laptop or workstation.
+        phone      inkline/phone      | Mobile phone or tablet client.
+        desktop    inkline/desktop    | Desktop computer.
+        server     inkline/server     | Physical server or VM host.
+        container  inkline/container  | Container image or running instance.
+        vm         inkline/vm         | Virtual machine.
     """,
     "People": """
-        user   user         | End user or single actor.
-        users  users        | Group / cohort / team.
-        admin  user-shield  | Privileged user / admin.
-        robot  robot        | Bot, agent, or automated process.
+        user   inkline/user   | End user or single actor.
+        users  inkline/users  | Group / cohort / team.
+        admin  inkline/admin  | Privileged user / admin.
+        robot  inkline/robot  | Bot, agent, or automated process.
     """,
     "Network": """
-        cloud          cloud         | Cloud provider or boundary.
-        internet       world         | Public internet.
-        cdn            world-www     | CDN or edge cache.
-        firewall       wall          | Firewall or perimeter control.
-        vpn            shield-lock   | VPN or encrypted tunnel.
-        load-balancer  arrows-split  | Load balancer / traffic split.
-        gateway        door-enter    | API gateway or ingress door.
-        dns            tag           | DNS / name resolution.
+        cloud          inkline/cloud          | Cloud provider or boundary.
+        internet       inkline/internet       | Public internet.
+        cdn            inkline/cdn            | CDN or edge cache.
+        firewall       inkline/firewall       | Firewall or perimeter control.
+        vpn            inkline/vpn            | VPN or encrypted tunnel.
+        load-balancer  inkline/load-balancer  | Load balancer / traffic split.
+        gateway        inkline/gateway        | API gateway or ingress door.
+        dns            inkline/dns            | DNS / name resolution.
     """,
     "Data": """
-        database  database       | Relational or document database.
-        file      file           | Generic file.
-        log       file-text      | Log file / event stream.
-        queue     stack-2        | Message queue / FIFO.
-        cache     bolt           | Cache layer.
-        bucket    bucket         | Object storage / S3 bucket.
-        backup    device-floppy  | Backup or snapshot.
-        search    search         | Search index / query.
+        database  inkline/database  | Relational or document database.
+        file      inkline/file      | Generic file.
+        log       inkline/log       | Log file / event stream.
+        queue     inkline/queue     | Message queue / FIFO.
+        cache     inkline/cache     | Cache layer.
+        bucket    inkline/bucket    | Object storage / S3 bucket.
+        backup    inkline/backup    | Backup or snapshot.
+        search    inkline/search    | Search index / query.
     """,
     "Kubernetes": """
-        pod         hexagon              | Pod (smallest deployable unit).
-        node        topology-star        | Cluster node.
-        service     world-cog            | K8s service / virtual endpoint.
-        deployment  rocket               | Deployment rollout.
-        ingress     arrow-right-rhombus  | Ingress controller / route in.
-        volume      device-sd-card       | Persistent volume.
+        pod         inkline/pod         | Pod (smallest deployable unit).
+        node        inkline/node        | Cluster node.
+        service     inkline/service     | K8s service / virtual endpoint.
+        deployment  inkline/deployment  | Deployment rollout.
+        ingress     inkline/ingress     | Ingress controller / route in.
+        volume      inkline/volume      | Persistent volume.
     """,
     "Action": """
-        api       braces          | API surface / endpoint.
-        request   arrow-right     | Outbound request.
-        response  arrow-left      | Inbound response.
-        sync      refresh         | Sync / reconcile loop.
-        lock      lock            | Locked / authenticated.
-        key       key             | Key / secret.
-        alert     alert-triangle  | Warning / paged alert.
+        api       inkline/api       | API surface / endpoint.
+        request   inkline/request   | Outbound request.
+        response  inkline/response  | Inbound response.
+        sync      inkline/sync      | Sync / reconcile loop.
+        lock      inkline/lock      | Locked / authenticated.
+        key       inkline/key       | Key / secret.
+        alert     inkline/alert     | Warning / paged alert.
     """,
     "DevOps": """
-        git-branch  git-branch  | Branch / fork point.
-        terminal    terminal    | Shell / CLI.
-        pipeline    git-merge   | CI/CD pipeline.
-        bug         bug         | Bug / defect.
-        monitoring  chart-line  | Metrics / observability.
-        test        test-pipe   | Test / experiment.
+        git-branch  inkline/git-branch  | Branch / fork point.
+        terminal    inkline/terminal    | Shell / CLI.
+        pipeline    inkline/pipeline    | CI/CD pipeline.
+        bug         inkline/bug         | Bug / defect.
+        monitoring  inkline/monitoring  | Metrics / observability.
+        test        inkline/test        | Test / experiment.
     """,
-    # Tabler's stroked brand marks match the set; Simple Icons fills the brands it lacks.
+    # Logos are never redrawn. Tabler has some as outlines; Simple Icons fills the rest.
     "Brand": """
-        docker            brand-docker               | Docker engine / image.
-        terraform         brand-terraform            | Terraform IaC.
-        aws               brand-aws                  | Amazon Web Services.
-        azure             brand-azure                | Microsoft Azure.
-        github            brand-github               | GitHub.
+        docker            tabler/brand-docker        | Docker engine / image.
+        terraform         tabler/brand-terraform     | Terraform IaC.
+        aws               tabler/brand-aws           | Amazon Web Services.
+        azure             tabler/brand-azure         | Microsoft Azure.
+        github            tabler/brand-github        | GitHub.
         kubernetes        simple/kubernetes          | Kubernetes.
         gcp               simple/googlecloud         | Google Cloud.
         postgres          simple/postgresql          | PostgreSQL.
@@ -118,7 +120,7 @@ MANIFEST = {
         nginx             simple/nginx               | Nginx.
         gitea             simple/gitea               | Gitea self-hosted git.
         keycloak          simple/keycloak            | Keycloak identity / SSO.
-        active-directory  address-book               | Active Directory / LDAP identity directory.
+        active-directory  inkline/active-directory   | Active Directory / LDAP identity directory.
         minio             simple/minio               | MinIO S3-compatible object storage.
         mysql             logz/mysql                 | MySQL.
         oracle            simple/oracle              | Oracle Database.
@@ -128,34 +130,34 @@ MANIFEST = {
         starrocks         logz/starrocks             | StarRocks MPP analytical DB.
     """,
     "Data stack": """
-        nifi      simple/apachenifi      | Apache NiFi data flow.
-        airflow   simple/apacheairflow   | Apache Airflow scheduler / DAG runner.
-        hop       url/https://hop.apache.org/img/hop-logo.svg            | Apache Hop data orchestration / ETL.
+        nifi      simple/apachenifi                            | Apache NiFi data flow.
+        airflow   simple/apacheairflow                         | Apache Airflow scheduler / DAG runner.
+        hop       url/https://hop.apache.org/img/hop-logo.svg  | Apache Hop data orchestration / ETL.
         pentaho   url/https://cdn.worldvectorlogo.com/logos/pentaho-2.svg  | Pentaho PDI (Kettle) ETL & data integration.
-        dagster   url/https://cdn.prod.website-files.com/681399f654933b29e12fb8bd/6a04996c4dd28c8ad73bbf3d_Dagster%20Icon.svg | Dagster data orchestration platform.
-        trino     simple/trino           | Trino distributed SQL query engine.
-        superset  simple/apachesuperset  | Apache Superset BI / dashboards.
-        redash    simple/redash          | Redash open-source BI & dashboards.
-        tableau   simple/tableau         | Tableau data visualization.
-        powerbi   simple/powerbi         | Microsoft Power BI.
-        jupyter   simple/jupyter         | Jupyter / JupyterLab notebooks.
+        dagster   url/https://cdn.prod.website-files.com/681399f654933b29e12fb8bd/6a04996c4dd28c8ad73bbf3d_Dagster%20Icon.svg  | Dagster data orchestration platform.
+        trino     simple/trino                                 | Trino distributed SQL query engine.
+        superset  simple/apachesuperset                        | Apache Superset BI / dashboards.
+        redash    simple/redash                                | Redash open-source BI & dashboards.
+        tableau   simple/tableau                               | Tableau data visualization.
+        powerbi   simple/powerbi                               | Microsoft Power BI.
+        jupyter   simple/jupyter                               | Jupyter / JupyterLab notebooks.
     """,
     "Language": """
         python  simple/python  | Python.
         r       simple/r       | R statistical language.
-        sql     sql            | SQL / generic relational query.
+        sql     inkline/sql    | SQL / generic relational query.
     """,
     "Statistical tools": """
         spss     devicon:plain/spss     | IBM SPSS Statistics.
-        sas      url/https://upload.wikimedia.org/wikipedia/commons/1/10/SAS_logo_horiz.svg | SAS analytics platform.
-        stata    url/https://icon.icepanel.io/Technology/svg/Stata.svg | Stata statistical software.
+        sas      url/https://upload.wikimedia.org/wikipedia/commons/1/10/SAS_logo_horiz.svg  | SAS analytics platform.
+        stata    url/https://icon.icepanel.io/Technology/svg/Stata.svg  | Stata statistical software.
         rstudio  devicon:plain/rstudio  | RStudio / Posit IDE for R and Python.
         qgis     simple/qgis            | QGIS open-source GIS platform.
     """,
     "File formats": """
-        excel  file-type-xls  | Microsoft Excel spreadsheet.
-        csv    file-type-csv  | Comma-separated values file.
-        txt    file-type-txt  | Plain text file.
+        excel  inkline/excel  | Microsoft Excel spreadsheet.
+        csv    inkline/csv    | Comma-separated values file.
+        txt    inkline/txt    | Plain text file.
     """,
 }
 
@@ -163,8 +165,8 @@ MANIFEST = {
 def _entry(line: str) -> tuple[str, str, str, str]:
     left, blurb = line.split("|", 1)
     slot, ref = left.split()
-    source, slash, ident = ref.partition("/")
-    return (slot, source, ident, blurb.strip()) if slash else (slot, "tabler", ref, blurb.strip())
+    source, _, ident = ref.partition("/")
+    return slot, source, ident, blurb.strip()
 
 
 ICONS = {category: [_entry(line) for line in text.strip().splitlines()] for category, text in MANIFEST.items()}
@@ -173,6 +175,8 @@ ICONS = {category: [_entry(line) for line in text.strip().splitlines()] for cate
 def vendor_path(slot: str, source: str, source_id: str) -> Path:
     """Where the downloaded SVG is cached."""
     kind, _, variant = source.partition(":")
+    if kind == "inkline":
+        return OWN_DIR / f"{source_id}.svg"
     if kind == "url":  # an address makes a poor file name, so the icon's own name is used
         return VENDOR_DIR / kind / (re.sub(r"[^\w\-]", "_", slot) + ".svg")
     suffix = f"-{variant or 'plain'}" if kind == "devicon" else ""
@@ -193,7 +197,7 @@ def fetch(url: str) -> str | None:
 
 def download(source: str, source_id: str) -> str | None:
     kind, _, variant = source.partition(":")
-    for template in URLS[kind]:
+    for template in URLS.get(kind, ()):  # ours has no upstream
         raw = fetch(template.format(id=source_id, variant=variant or "plain"))
         if raw:
             return raw
@@ -227,6 +231,10 @@ def _icon(body: str, paint: str = FILLED, view_box: str = "0 0 24 24") -> str:
         f'<svg aria-hidden="true" width="24" height="24" viewBox="{view_box}" '
         f'{paint}>{" ".join(body.split())}</svg>'
     )
+
+
+def normalize_own(raw: str) -> str:
+    return _icon(_body(raw, "own icon"), STROKED)
 
 
 def normalize_tabler(raw: str) -> str:
@@ -278,6 +286,7 @@ def normalize_logz(raw: str) -> str:
 
 
 NORMALIZERS = {
+    "inkline": normalize_own,
     "tabler": normalize_tabler,
     "simple": normalize_simple,
     "logz": normalize_logz,
@@ -293,13 +302,15 @@ A monochrome 24×24 icon library for IT/cloud diagrams. Each icon uses `currentC
 
 Find the icon by name (the `### name` headings below). Copy the fenced `<svg>` snippet into your diagram. Default size is 24×24; wrap in `<g transform="translate(x,y) scale(s)">` to position and resize. Set `color`, `fill`, or `stroke` on the parent group/SVG to control color.
 
-Generic icons are stroked (1.5px, hairline, like the rest of the skill); brand silhouettes are filled. Don't mix the two styles in the same diagram unnecessarily.
+Generic icons are drawn for Inkline: a 1.5px line and one solid part that says what the thing is. They stay readable down to 16px. Brand logos belong to their owners and most are filled, so don't mix the two in one diagram without a reason.
 
 """
 
 
 def _credit(source: str, source_id: str) -> str:
     kind, _, variant = source.partition(":")
+    if kind == "inkline":
+        return "Inkline (MIT)"
     if kind == "url":
         domain = re.sub(r"https?://([^/]+)/.*", r"\1", source_id)
         return f"Direct fetch / `{domain}` — verify license before use"
@@ -348,7 +359,7 @@ def build() -> tuple[list[str], list[str], list[str]]:
         gallery.append("</div></section>")
     credits = "".join(f"- **{name}** — {licence} — {home}\n" for name, licence, home in CREDITS.values())
     catalog.append(
-        f"---\n\n## License attribution\n\n{credits}\n"
+        f"---\n\n## License attribution\n\n- **Inkline** — MIT — the generic icons\n{credits}\n"
         "All libraries' licenses permit redistribution, including in this repository's MIT-licensed source. "
         "Brand logos retain their respective trademarks; this set is for documentation and illustrative use only.\n"
     )
@@ -467,11 +478,11 @@ GALLERY_TEMPLATE = """<!DOCTYPE html>
     <div class="header">
       <p class="eyebrow">Icons · Inkline</p>
       <h1>Icon library</h1>
-      <p class="subtitle">A small, monochrome library for IT/cloud illustrations. Stroked icons from <a href="https://tabler.io/icons" style="color:inherit">Tabler Icons</a> (MIT); brand silhouettes from <a href="https://simpleicons.org" style="color:inherit">Simple Icons</a> (CC0). Every icon uses <code>currentColor</code> so it inherits ink from its parent.</p>
+      <p class="subtitle">A small, monochrome library for IT/cloud illustrations. The generic icons are our own: a thin line and one solid part. Brand logos come from <a href="https://simpleicons.org" style="color:inherit">Simple Icons</a> (CC0), <a href="https://tabler.io/icons" style="color:inherit">Tabler Icons</a> (MIT) and others. Every icon uses <code>currentColor</code> so it inherits ink from its parent.</p>
     </div>
     {SECTIONS}
     <footer>
-      Tabler Icons · MIT · github.com/tabler/tabler-icons &nbsp;·&nbsp; Simple Icons · CC0 · github.com/simple-icons/simple-icons &nbsp;·&nbsp; Devicon · MIT · github.com/devicons/devicon
+      Inkline · MIT · generic icons &nbsp;·&nbsp; Tabler Icons · MIT · github.com/tabler/tabler-icons &nbsp;·&nbsp; Simple Icons · CC0 · github.com/simple-icons/simple-icons &nbsp;·&nbsp; Devicon · MIT · github.com/devicons/devicon
     </footer>
   </div>
 </body>

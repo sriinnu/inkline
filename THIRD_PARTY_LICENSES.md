@@ -6,7 +6,7 @@ The Inkline plugin itself is MIT-licensed (see [`LICENSE`](LICENSE)). It bundles
 
 - **License:** MIT
 - **Upstream:** https://github.com/tabler/tabler-icons
-- **Used in:** stroked icons in `skills/inkline/references/primitive-icons.md` and `skills/inkline/assets/icons.html` (categories: Compute, People, Network, Data, Kubernetes, Action, DevOps, plus the stroked Brand outlines for Docker, Terraform, AWS, Azure, GitHub).
+- **Used in:** the outline logos for Docker, Terraform, AWS, Azure and GitHub in `skills/inkline/references/primitive-icons.md` and `skills/inkline/assets/icons.html`. The generic icons there are our own (`scripts/icons/`).
 
 The MIT license is reproduced in full at https://github.com/tabler/tabler-icons/blob/main/LICENSE.
 

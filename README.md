@@ -180,7 +180,7 @@ claude plugin validate .
 python scripts/package-skill.py   # dist/inkline-skill.zip for Claude chat (Settings → Capabilities → Skills)
 ```
 
-Architecture decisions are recorded in [`docs/adr/`](docs/adr/). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md); everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
+What changed in each release is in [CHANGELOG.md](CHANGELOG.md). Architecture decisions are recorded in [`docs/adr/`](docs/adr/). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md); everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

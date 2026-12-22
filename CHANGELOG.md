@@ -4,6 +4,16 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
+Inkline now draws 58 types of diagram and knows 35 patterns, with new ones for AI agents, safety, compliance and industry. Every example is redrawn, and the generic icons are our own.
+
+**If you are upgrading:**
+
+- Animated pages made from the old `template-motion.html` need the new motion controller copied in, or the checks reject them.
+- Pages with web fonts now also load Paper Mono from `cdn.jsdelivr.net`. Allow that address if your network or content security policy blocks it.
+- The named exploded and axonometric-plan examples, such as `example-exploded-phone.html`, are replaced by new ones, so links to them break.
+
 ### Added
 
 - **Twelve visual types** (47–58): trace waterfall, event model, bowtie, distribution, causal loop, flame graph, schematic map, value stream map, P&ID, electrical single-line, fan chart, and quantum circuit. Each ships light, dark and full examples, a gallery tab and a data contract. See ADR 0018.

@@ -4,6 +4,16 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
+Inkline now draws 58 types of diagram and knows 35 patterns, with new ones for AI agents, safety, compliance and industry. Every example is redrawn, and the generic icons are our own.
+
+**If you are upgrading:**
+
+- Animated pages made from the old `template-motion.html` need the new motion controller copied in, or the checks reject them.
+- Pages with web fonts now also load Paper Mono from `cdn.jsdelivr.net`. Allow that address if your network or content security policy blocks it.
+- The named exploded and axonometric-plan examples, such as `example-exploded-phone.html`, are replaced by new ones, so links to them break.
+
 ### Added
 
 - **Twelve visual types** (47–58): trace waterfall, event model, bowtie, distribution, causal loop, flame graph, schematic map, value stream map, P&ID, electrical single-line, fan chart, and quantum circuit. Each ships light, dark and full examples, a gallery tab and a data contract. See ADR 0018.
@@ -16,7 +26,8 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
-- **The fifty generic icons are our own.** Server, database, queue, pod and the rest are now drawn for Inkline: a thin line and one solid part. They replace the Tabler icons under the same names, and the sources are in `scripts/icons/`. Brand logos are unchanged.
+- **The fifty generic icons are our own.** Server, database, queue, pod and the rest are now drawn for Inkline: a thin line and one solid part. They replace the Tabler icons under the same names, and the sources are in `scripts/icons/`.
+- **Hop, Pentaho, Dagster, SAS and Stata are name tiles**, the first two letters in a box, under the same names. Their logos came from websites and we could not confirm that we may redistribute them. `build-icons.py` no longer accepts a logo by web address. The other brand logos are unchanged.
 - **Every example has been redrawn** with subjects of our own: a parcel locker, a repair café, a village radio station. The page around the drawing is new, and `scripts/pageshell.py` keeps all of them the same. Exploded and axonometric-plan examples have new file names.
 - **Paper Mono** replaces IBM Plex Mono for technical text. It loads from one pinned jsDelivr address, so a page with web fonts now also contacts `cdn.jsdelivr.net`. `--offline` fails until that `@font-face` is removed too. IBM Plex Mono stays as the second family for Cyrillic.
 - The type references, guides, importers, exporters, verifiers and tests have been rewritten in our own words and structure. The credit for the project Inkline began from is unchanged in `LICENSE`, `THIRD_PARTY_LICENSES.md` and the README.

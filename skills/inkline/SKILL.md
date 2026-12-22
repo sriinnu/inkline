@@ -3,7 +3,7 @@ name: inkline
 description: Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar chart, loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap/marimekko, heatmap, bar/dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt, scatter (bubble, beeswarm), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, architectural section, deployment, dependency graph, UML class, story map, database schema, trace waterfall, event model, bowtie, distribution, causal loop, flame graph, schematic map, value stream, P&ID, electrical single-line, fan chart, or quantum circuit diagrams as HTML/SVG/PNG. Imports .drawio, Mermaid, .excalidraw, PlantUML, Graphviz DOT, Compose/K8s/Terraform, SQL/Prisma/dbt, GitHub Actions, OpenAPI/AsyncAPI. Also pie, mind map, C4, CSV.
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Inkline

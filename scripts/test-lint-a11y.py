@@ -181,7 +181,6 @@ icons = importlib.import_module("build-icons")
 for source, icon in (("inkline", icons.normalize_own("<svg><path/></svg>")),
                      ("tabler", icons.normalize_tabler("<svg><path/></svg>")),
                      ("simple", icons.normalize_simple("<svg><path/></svg>")),
-                     ("url", icons.normalize_url('<svg viewBox="0 0 24 24"><path/></svg>')),
                      ("devicon", icons.normalize_devicon("<svg><path/></svg>")),
                      ("logz", icons.normalize_logz("<svg><path/></svg>"))):
     passes(f"a {source} icon", svg(extra=icon))

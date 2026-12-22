@@ -48,10 +48,6 @@ The licenses are reproduced in full at https://github.com/google/fonts/blob/main
 - **Upstream:** https://github.com/cathrynlavery/diagram-design (v2.6.74)
 - **Used in:** Inkline's skill structure, diagram-type references, templates, and verification scripts derive from this project. Its copyright notice is retained in [`LICENSE`](LICENSE).
 
-## One-off sourced icons
-
-The `scripts/vendor/icons/url/` directory contains one-off sourced icons for SAS, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:SAS_logo_horiz.svg) (public domain), and Stata, from the [IcePanel Technology Icons collection](https://icon.icepanel.io/Technology/svg/Stata.svg) published via techicons.dev. Their provenance is recorded here; use of these product marks is covered by the Trademarks note below.
-
 ## Trademarks
 
 Brand logos remain the trademarks of their respective owners. Their inclusion in this icon set is for documentation and illustrative use only. The presence of a brand mark in this repository does not imply endorsement, sponsorship, or affiliation.

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A pump and the model that advises it</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Pattern: Digital twin sync · Inkline</p>
+    <h1>A pump and the model that advises it</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-digital-twin-title pattern-digital-twin-desc">
+        <title id="pattern-digital-twin-title">A pump and the model that advises it</title>
+        <desc id="pattern-digital-twin-desc">A pump sends its state to a twin every second, a drift check decides whether the twin is trusted, and an operator approves each new setpoint.</desc>
+        <defs>
+          <marker id="pattern-digital-twin-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="pattern-digital-twin-m-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#3b4fb8"/></marker>
+          <marker id="pattern-digital-twin-m-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1b2733"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <rect x="40" y="48" width="296" height="312" rx="6" fill="rgba(27,39,51,0.03)"/>
+        <rect x="472" y="48" width="488" height="312" rx="6" fill="rgba(27,39,51,0.03)"/>
+        <text x="56" y="72" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">ON SITE</text>
+        <text x="488" y="72" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">IN THE CONTROL ROOM</text>
+        <path d="M 304 140 L 504 140" fill="none" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#pattern-digital-twin-m-link)"/>
+        <rect x="372" y="119" width="64" height="12" fill="#f7f5f0"/>
+        <text x="404" y="128" fill="#3b4fb8" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">STATE, 1 S</text>
+        <path d="M 504 300 L 304 300" fill="none" stroke="#1b2733" stroke-width="1.2" marker-end="url(#pattern-digital-twin-m-ink)"/>
+        <rect x="360.8" y="279" width="86.4" height="12" fill="#f7f5f0"/>
+        <text x="404" y="288" fill="#1b2733" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">DAILY SETPOINT</text>
+        <path d="M 664 140 L 760 140" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-digital-twin-m-muted)"/>
+        <path d="M 844 180 L 844 260" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-digital-twin-m-muted)"/>
+        <path d="M 760 300 L 664 300" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-digital-twin-m-muted)"/>
+        <path d="M 188 260 L 188 180" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-digital-twin-m-muted)"/>
+        <rect x="72" y="100" width="232" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="72" y="100" width="232" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="188" y="132" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Water pump</text>
+        <text x="188" y="146" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">speed, pressure, vibration</text>
+        <text x="188" y="158" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">the real one is always right</text>
+        <rect x="72" y="260" width="232" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="72" y="260" width="232" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="188" y="292" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Pump controller</text>
+        <text x="188" y="306" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">refuses commands older than 5 s</text>
+        <text x="188" y="318" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">refuses speeds above 1,480 rpm</text>
+        <rect x="504" y="100" width="160" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="504" y="100" width="160" height="80" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="584" y="132" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Pump twin</text>
+        <text x="584" y="146" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">copy of the state</text>
+        <text x="584" y="158" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2 s old at most</text>
+        <rect x="760" y="100" width="168" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="760" y="100" width="168" height="80" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="844" y="132" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Drift check</text>
+        <text x="844" y="146" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">model against sensor</text>
+        <text x="844" y="158" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">over 5%: stop advising</text>
+        <rect x="760" y="260" width="168" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="760" y="260" width="168" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="844" y="292" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Try a new speed</text>
+        <text x="844" y="306" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1,000 runs in the model</text>
+        <text x="844" y="318" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">nothing real moves</text>
+        <rect x="504" y="260" width="160" height="80" rx="6" fill="#f7f5f0"/>
+        <rect x="504" y="260" width="160" height="80" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="584" y="292" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Operator</text>
+        <text x="584" y="306" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">approves or rejects</text>
+        <text x="584" y="318" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">every setpoint</text>
+        <line x1="40" y1="384" x2="960" y2="384" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="408" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="405" x2="144" y2="405" stroke="#3b4fb8" stroke-width="1.4"/>
+        <text x="152" y="408" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Measured state, one way</text>
+        <line x1="300.2" y1="405" x2="324.2" y2="405" stroke="#1b2733" stroke-width="1.4"/>
+        <text x="332.2" y="408" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Command, approved by a person</text>
+        <rect x="512.8" y="399" width="24" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="544.8" y="408" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Copy, never the source</text>
+        <rect x="687.6" y="399" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="719.6" y="408" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Decides if the copy can be trusted</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

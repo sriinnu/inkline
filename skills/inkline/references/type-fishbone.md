@@ -2,6 +2,8 @@
 
 **Best for:** structured root-cause analysis. One observed effect, causes grouped by category, sub-causes hanging off each category. The standard artefact of an incident post-mortem — use it when a reader needs to see *what was investigated*, not just the conclusion.
 
+**See instead:** Barriers and consequences around one event → **Bowtie** (`type-bowtie.md`).
+
 ## Layout conventions
 
 - **Spine.** A horizontal line (`ink`, 1.2px) runs left→right at the vertical centre `CY`, terminating with an arrowhead into an **effect box** at the right head — the node-box pattern from SKILL.md §6 ([primitives-core.md](primitives-core.md#node-box--full-pattern)), the observed-effect statement inside.

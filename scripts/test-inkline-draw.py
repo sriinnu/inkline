@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "inkline" / "scripts"))
-from inkline_draw import Diagram  # noqa: E402
+from inkline_draw import Diagram, thread_path  # noqa: E402
 
 failures = []
 
@@ -28,6 +28,11 @@ def sample(theme, slug):
     d.node(240, 168, 160, 64, "focal", "API", "Order API", "FastAPI :8000")
     d.node(496, 168, 176, 64, "store", "DB", "PostgreSQL", "orders schema")
     d.node(496, 268, 176, 56, "optional", "BUS", "Event bus", "NATS")
+    d.bundle([(120, 330), (240, 330), (240, 400), (480, 400)], 9)
+    d.dots(480, 400, 9)
+    d.post(180, 330, 68, "Known?", state="source")
+    d.post(400, 400, 68, "Checked", "stops none", state="weak")
+    d.numeral(500, 408, 9, "answered")
     d.legend([("focal", "Focal"), ("store", "Store"), ("link", "HTTP"), ("accent", "Write path"), ("async", "Async")])
     return d
 
@@ -38,6 +43,16 @@ def main():
         ok(False, "diagonal arrow is rejected")
     except ValueError:
         ok(True, "diagonal arrow is rejected")
+    route = [(0, 100), (200, 100), (200, 300), (400, 300)]
+    for name, call in {"diagonal thread": lambda: thread_path([(0, 0), (10, 10)]), "corner too tight for its bundle": lambda: thread_path(route, 30, 30),
+                       "leg too short for its corners": lambda: thread_path(route, 0, 120), "thread that does not turn": lambda: thread_path([(0, 0), (50, 0), (90, 0)]),
+                       "more threads than anyone can count": lambda: Diagram("x", 9, 9, "t", "d").bundle(route, 41), "threads that touch": lambda: Diagram("x", 9, 9, "t", "d").bundle(route, 3, pitch=2)}.items():
+        try:
+            call()
+            ok(False, f"{name} is rejected")
+        except ValueError:
+            ok(True, f"{name} is rejected")
+    ok(thread_path(route, 7, 40) == "M 0 107 L 160 107 A 33 33 0 0 1 193 140 L 193 260 A 47 47 0 0 0 240 307 L 400 307", "corners of a bundle stay concentric")
     d = Diagram("x", 400, 200, "t", "d")
     d.label(100, 60, "OVERLAP")
     d.node(80, 40, 120, 64, "backend", "API", "Box", "")

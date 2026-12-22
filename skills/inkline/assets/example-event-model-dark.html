@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking a table, as facts in order</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #1b2733;
+      --color-ink:     #f7f5f0;
+      --color-muted:   #c3c8cc;
+      --color-accent:  #4cc4ad;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Event model · Inkline</p>
+    <h1>Booking a table, as facts in order</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 516" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="event-model-dark-title event-model-dark-desc">
+        <title id="event-model-dark-title">Booking a table, as facts in order</title>
+        <desc id="event-model-dark-desc">A guest requests a table, the host confirms it from a list of open requests, and the guest can later cancel; three stored events drive every screen.</desc>
+        <defs>
+          <marker id="event-model-dark-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c3c8cc"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#1b2733"/>
+        <g data-event-model="table-booking" data-x0="132" data-step="140">
+        <rect x="40" y="56" width="920" height="88" rx="4" fill="rgba(247,245,240,0.03)"/>
+        <text x="48" y="76" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">SCREENS</text>
+        <rect x="40" y="184" width="920" height="88" rx="4" fill="rgba(247,245,240,0.03)"/>
+        <text x="48" y="204" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start">COMMANDS AND</text>
+        <text x="48" y="216" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start">READ MODELS</text>
+        <rect x="40" y="312" width="920" height="88" rx="4" fill="rgba(247,245,240,0.03)"/>
+        <text x="48" y="332" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">EVENTS</text>
+        <path d="M 190 128 L 190 200" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="form" data-to="request"/>
+        <path d="M 190 256 L 190 328" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="request" data-to="requested"/>
+        <path d="M 248 356 L 322 356 Q 330 356 330 348 L 330 256" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="requested" data-to="pending"/>
+        <path d="M 330 200 L 330 128" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="pending" data-to="tablet"/>
+        <path d="M 388 100 L 462 100 Q 470 100 470 108 L 470 200" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="tablet" data-to="confirm"/>
+        <path d="M 470 256 L 470 328" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="confirm" data-to="confirmed"/>
+        <path d="M 528 356 L 602 356 Q 610 356 610 348 L 610 256" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="confirmed" data-to="mine"/>
+        <path d="M 610 200 L 610 128" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="mine" data-to="page"/>
+        <path d="M 668 100 L 742 100 Q 750 100 750 108 L 750 200" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="page" data-to="cancel"/>
+        <path d="M 750 256 L 750 328" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="cancel" data-to="cancelled"/>
+        <path d="M 808 356 L 882 356 Q 890 356 890 348 L 890 256" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="cancelled" data-to="free"/>
+        <path d="M 890 200 L 890 128" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#event-model-dark-m-muted)" data-from="free" data-to="floor"/>
+        <rect x="132" y="72" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="132" y="72" width="116" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1" data-element="form" data-kind="screen" data-col="0"/>
+        <text x="190" y="98" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Booking form</text>
+        <text x="190" y="112" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">guest</text>
+        <rect x="132" y="200" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="132" y="200" width="116" height="56" rx="6" fill="rgba(139,156,240,0.08)" stroke="#8b9cf0" stroke-width="1" data-element="request" data-kind="command" data-col="0"/>
+        <text x="190" y="226" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Request table</text>
+        <text x="190" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">date, party</text>
+        <rect x="132" y="328" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="132" y="328" width="116" height="56" rx="6" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="1" data-element="requested" data-kind="event" data-col="0"/>
+        <text x="190" y="354" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Table requested</text>
+        <text x="190" y="368" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">id, date, party</text>
+        <rect x="272" y="200" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="272" y="200" width="116" height="56" rx="6" fill="rgba(247,245,240,0.02)" stroke="#c3c8cc" stroke-width="1" stroke-dasharray="4,3" data-element="pending" data-kind="read" data-col="1"/>
+        <text x="330" y="226" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Open requests</text>
+        <text x="330" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">by date</text>
+        <rect x="272" y="72" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="272" y="72" width="116" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1" data-element="tablet" data-kind="screen" data-col="1"/>
+        <text x="330" y="98" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Host tablet</text>
+        <text x="330" y="112" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">restaurant</text>
+        <rect x="412" y="200" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="412" y="200" width="116" height="56" rx="6" fill="rgba(139,156,240,0.08)" stroke="#8b9cf0" stroke-width="1" data-element="confirm" data-kind="command" data-col="2"/>
+        <text x="470" y="226" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Confirm table</text>
+        <text x="470" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">id, table no.</text>
+        <rect x="412" y="328" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="412" y="328" width="116" height="56" rx="6" fill="rgba(76,196,173,0.10)" stroke="#4cc4ad" stroke-width="1.2" data-element="confirmed" data-kind="event" data-col="2"/>
+        <text x="470" y="354" fill="#4cc4ad" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Table confirmed</text>
+        <text x="470" y="368" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">id, table no.</text>
+        <rect x="552" y="200" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="552" y="200" width="116" height="56" rx="6" fill="rgba(247,245,240,0.02)" stroke="#c3c8cc" stroke-width="1" stroke-dasharray="4,3" data-element="mine" data-kind="read" data-col="3"/>
+        <text x="610" y="226" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">My booking</text>
+        <text x="610" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">by guest</text>
+        <rect x="552" y="72" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="552" y="72" width="116" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1" data-element="page" data-kind="screen" data-col="3"/>
+        <text x="610" y="98" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Booking page</text>
+        <text x="610" y="112" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">guest</text>
+        <rect x="692" y="200" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="692" y="200" width="116" height="56" rx="6" fill="rgba(139,156,240,0.08)" stroke="#8b9cf0" stroke-width="1" data-element="cancel" data-kind="command" data-col="4"/>
+        <text x="750" y="226" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Cancel booking</text>
+        <text x="750" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">id</text>
+        <rect x="692" y="328" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="692" y="328" width="116" height="56" rx="6" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="1" data-element="cancelled" data-kind="event" data-col="4"/>
+        <text x="750" y="354" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Booking cancelled</text>
+        <text x="750" y="368" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">id, reason</text>
+        <rect x="832" y="200" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="832" y="200" width="116" height="56" rx="6" fill="rgba(247,245,240,0.02)" stroke="#c3c8cc" stroke-width="1" stroke-dasharray="4,3" data-element="free" data-kind="read" data-col="5"/>
+        <text x="890" y="226" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Free tables</text>
+        <text x="890" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">by date</text>
+        <rect x="832" y="72" width="116" height="56" rx="6" fill="#1b2733"/>
+        <rect x="832" y="72" width="116" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1" data-element="floor" data-kind="screen" data-col="5"/>
+        <text x="890" y="98" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Floor plan</text>
+        <text x="890" y="112" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">restaurant</text>
+        </g>
+        <line x1="132" y1="424" x2="948" y2="424" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <path d="M 956 424 L 948.7 420.74 L 948.7 427.26 Z" fill="#f7f5f0" stroke-linejoin="round"/>
+        <text x="132" y="440" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">time</text>
+        <line x1="40" y1="460" x2="960" y2="460" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="484" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="475" width="24" height="12" rx="2" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="152" y="484" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Screen</text>
+        <rect x="208.4" y="475" width="24" height="12" rx="2" fill="rgba(139,156,240,0.08)" stroke="#8b9cf0" stroke-width="1"/>
+        <text x="240.4" y="484" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Command: asks for a change</text>
+        <rect x="404.8" y="475" width="24" height="12" rx="2" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="1"/>
+        <text x="436.8" y="484" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Event: a stored fact</text>
+        <rect x="568.8" y="475" width="24" height="12" rx="2" fill="rgba(247,245,240,0.02)" stroke="#c3c8cc" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="600.8" y="484" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Read model, built from events</text>
+        <rect x="781.4" y="475" width="24" height="12" rx="2" fill="rgba(76,196,173,0.10)" stroke="#4cc4ad" stroke-width="1"/>
+        <text x="813.4" y="484" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">The promise to the guest</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

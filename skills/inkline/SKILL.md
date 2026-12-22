@@ -1,6 +1,6 @@
 ---
 name: inkline
-description: Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar chart (radial lollipop), loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap/marimekko, heatmap, bar/dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt, scatter (bubble, beeswarm), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, architectural section, deployment, dependency graph, UML class, story map, or database schema diagrams as HTML/SVG/PNG. Imports .drawio, Mermaid, .excalidraw, PlantUML, Graphviz DOT, Compose/K8s/Terraform/CFN, SQL DDL/Prisma/dbt, GitHub Actions and OpenAPI/AsyncAPI. Also lifecycle phase maps, block decomposition trees, onboarding, pie/donut (as bar), mind map (as tree), C4 and network diagrams, and redraws from D2, CSV or JSON.
+description: Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, timeline, swimlane, quadrant, radar/spider, polar chart, loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap/marimekko, heatmap, bar/dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt, scatter (bubble, beeswarm), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, journey, service blueprint, architectural section, deployment, dependency graph, UML class, story map, database schema, trace waterfall, event model, bowtie, distribution, causal loop, flame graph, schematic map, value stream, P&ID, electrical single-line, fan chart, or quantum circuit diagrams as HTML/SVG/PNG. Imports .drawio, Mermaid, .excalidraw, PlantUML, Graphviz DOT, Compose/K8s/Terraform, SQL/Prisma/dbt, GitHub Actions, OpenAPI/AsyncAPI. Also pie, mind map, C4, CSV.
 license: MIT
 metadata:
   version: "1.5.0"
@@ -10,7 +10,7 @@ metadata:
 
 Create diagrams as self-contained HTML files with inline SVG and an editorial design system.
 
-Forty-four visual types. Semantic patterns describe behavior; type references describe layout.
+58 visual types and 35 semantic patterns. Semantic patterns describe behavior; type references describe layout.
 
 ---
 
@@ -49,7 +49,7 @@ Applied to schematics:
 
 ## 2. When to Use
 
-Use for any of the 46 visual types (§3) when a reader will learn more from a visual than from prose, a table, or a bulleted list.
+Use for any of the 58 visual types (§3) when a reader will learn more from a visual than from prose, a table, or a bulleted list.
 
 **Don't use for:**
 
@@ -87,14 +87,30 @@ When behavior, state, enforcement, or risk carries the meaning, first load [`ref
 | Objective or metric decomposed into results or drivers with targets and owners | **OKR / KPI tree** → Tree |
 | Activities × roles with R / A / C / I letters | **RACI matrix** → DP security matrix |
 | Records or participants through screening or allocation, with n and exclusion reasons | **Study flow (PRISMA / CONSORT)** → Flowchart |
+| Several AI agents split work, with a lead, separate scopes, and a merge or review | **Multi-agent topology** → Architecture |
+| Agents × tools with allowed, ask first, and not available | **Agent tool and permission map** → DP security matrix |
+| Token budget split by system prompt, tools, history, files and free space | **Context window budget** → Bar |
+| Prompt injection: untrusted input, private data and a way out meet in one agent | **Agent attack path** → Data flow |
+| Models by score and cost, with the best-value line | **Eval frontier** → Scatter |
+| One top event broken down through AND and OR gates | **Attack tree / fault tree** → Tree |
+| Treatment, outcome, confounders and colliders | **Causal DAG** → Dependency graph |
+| AI system parts mapped to the technical documents a regulator asks for | **AI system dossier** → Architecture |
+| A flawed package reaches a product through indirect dependencies | **Supply chain / SBOM exposure** → Dependency graph |
+| Material, maker, use, repair and recycling write to one product record | **Digital product passport** → Swimlane |
+| A safety claim broken into sub-claims that end in evidence | **Safety case (GSN)** → Tree |
+| Sources, AI steps and edits, each signed or unsigned | **Content provenance (C2PA)** → Dependency graph |
+| Systems by algorithm, years of secrecy needed and time to migrate | **Post-quantum migration** → Heatmap |
+| Levels of autonomy with who decides at each | **Autonomy ladder** → Layer stack |
+| A machine and its model exchange state and advice | **Digital twin sync** → Data flow |
+| A robot's reach, fences, light curtain and safe distance on the floor | **Robot cell layout** → Axonometric plan |
 
 The pattern owns semantic primitives and its tighter budget; the type owns layout grammar. Use [`references/animation.md`](references/animation.md) only when motion is requested or materially clarifies ordered change; static remains the default.
 
-### Visual-type guide (46) — routed, not listed
+### Visual-type guide (58) — routed, not listed
 
 Don't read every type reference. Pick first, then load only what the pick names:
 
-1. From this skill's directory run `python scripts/pick_type.py "<the user's request>"` (`python3` on macOS/Linux). It ranks the 46 types against the curated [`references/catalog.json`](references/catalog.json) and prints the type reference and closest example to load, with their token cost. It costs no model tokens.
+1. From this skill's directory run `python scripts/pick_type.py "<the user's request>"` (`python3` on macOS/Linux). It ranks the 58 types against the curated [`references/catalog.json`](references/catalog.json) and prints the type reference and closest example to load, with their token cost. It costs no model tokens.
 2. If Python is unavailable, or the pick says *low confidence*, read [`references/catalog.md`](references/catalog.md): one line per type, with "use X instead" hints.
 3. Load **only** the named `type-*.md` (plus `semantic-patterns.md` when a pattern matched) and one example. Never bulk-read `references/` or `assets/`.
 
@@ -177,6 +193,7 @@ Universal building blocks. Type-specialized primitives (lifeline, activation bar
 - Editorial callouts → [primitive-annotation.md](references/primitive-annotation.md)
 - Hand-drawn variant → [primitive-sketchy.md](references/primitive-sketchy.md)
 - Icon set (laptop, server, DB, K8s, Docker, AWS, …) → [primitive-icons.md](references/primitive-icons.md). Browse the gallery at [`assets/icons.html`](assets/icons.html).
+- Counted flows, one line for each real item → [primitive-threads.md](references/primitive-threads.md)
 - Terminal / CLI-window variant → [primitive-terminal.md](references/primitive-terminal.md)
 - Optional explanatory motion → [animation.md](references/animation.md)
 

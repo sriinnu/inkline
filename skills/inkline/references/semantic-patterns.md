@@ -1,6 +1,6 @@
 # Semantic patterns
 
-Semantic patterns describe **what a system does**; the 46 visual types describe **how information is arranged**. Choose a pattern first when behavior, state, enforcement, or risk is load-bearing, then use its nearest visual type as the layout grammar. If no pattern matches, choose a visual type directly.
+Semantic patterns describe **what a system does**; the 58 visual types describe **how information is arranged**. Choose a pattern first when behavior, state, enforcement, or risk is load-bearing, then use its nearest visual type as the layout grammar. If no pattern matches, choose a visual type directly.
 
 Use one primary pattern per figure. A second pattern may supply at most one supporting primitive; if both need full treatment, split overview and detail. Labels and outcomes must remain complete in a static frame.
 
@@ -27,6 +27,22 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 | How an objective or top metric breaks into measurable results or drivers, with owners | **OKR / KPI tree** | Tree |
 | Who is responsible, accountable, consulted, and informed for each activity | **RACI matrix** | DP security matrix |
 | How records or participants move through a review or trial, with counts and exclusions | **Study flow (PRISMA / CONSORT)** | Flowchart |
+| Which agent gives work to which, what each can see, and where results meet | **Multi-agent topology** | Architecture |
+| What each agent may do alone, what needs a person, and what it cannot do | **Agent tool and permission map** | DP security matrix |
+| What fills a model's context window and how much room is left | **Context window budget** | Bar |
+| How untrusted text could steer an agent into doing harm, and which control stops it | **Agent attack path** | Data flow |
+| Which model or setup gives the best score for its cost or speed | **Eval frontier** | Scatter |
+| Which combinations of failures or attacker steps lead to one bad result | **Attack tree / fault tree** | Tree |
+| What may cause what, and which variables a study must or must not adjust for | **Causal DAG** | Dependency graph |
+| What an AI system consists of and which required document covers each part | **AI system dossier** | Architecture |
+| How a vulnerable package gets into a product and what to change | **Supply chain / SBOM exposure** | Dependency graph |
+| Who adds what to a product's record during its life, and who may read it | **Digital product passport** | Swimlane |
+| Why someone claims a system is safe and which evidence supports it | **Safety case (GSN)** | Tree |
+| Where a picture, video or text came from and which edits were signed | **Content provenance (C2PA)** | Dependency graph |
+| Which systems must change their cryptography first | **Post-quantum migration** | Heatmap |
+| How much a system may do alone now and what it must prove to do more | **Autonomy ladder** | Layer stack |
+| How a physical asset and its model stay in step, and when the model is trusted | **Digital twin sync** | Data flow |
+| Where the robot, its reach and its safeguards stand in a cell | **Robot cell layout** | Axonometric plan |
 
 ## 1. Fan-in queue / bottleneck
 
@@ -295,6 +311,262 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 **Static fallback:** Every phase label, step, n, exclusion box, and reason is readable in one frame, in black and white.
 
 **Nearest visual type:** **Flowchart**. Use **Pyramid / funnel** only when the counts are the whole story and no exclusion reasons need to be shown; use **Sankey** when records split and merge across many paths.
+
+## 20. Multi-agent topology
+
+**Selection triggers:** Two or more AI agents share a task: orchestrator and workers, parallel subagents, handoffs, or a reviewer with a fresh context.
+
+**Required primitives:** One box or post for each agent with its role and what it can see; who assigns work; what is passed on (task, patch, summary); where results merge; who checks them; a return path for findings; the person who starts or approves.
+
+**Complexity budget:** ≤6 agents, one merge point, one return path, ≤10 arrows. Draw a pool of equal workers as one box with a count. When the tasks were counted, draw one thread for each ([primitive-threads.md](primitive-threads.md)) in place of arrows.
+
+**Anti-patterns:** Every agent talking to every other; robots as icons; arrows without content; hiding that agents do not share context.
+
+**Static fallback:** Roles, scopes, passed items and the return path are all printed.
+
+**Nearest visual type:** **Architecture**. Use **Loop** for one agent's plan-act-observe cycle and **Sequence** when message order is the story.
+
+Example: `assets/example-pattern-multi-agent.html`.
+
+## 21. Agent tool and permission map
+
+**Selection triggers:** The question is which tools or MCP servers each agent can call, and which calls need approval.
+
+**Required primitives:** Tools as rows and agents as columns; one of a few fixed answers in every cell (`alone`, `asks`, `never`); the reach of each tool (`reads`, `writes`, `spends money`); one focal risky cell.
+
+**Complexity budget:** ≤8 tools, ≤5 agents, ≤4 answers. Group read-only tools into one row.
+
+**Anti-patterns:** Colour without a word in the cell; blank cells; listing what a prompt asks for as if it were enforced.
+
+**Static fallback:** Every cell can be read in black and white.
+
+**Nearest visual type:** **DP security matrix**. Use **RACI matrix** for people and activities.
+
+Example: `assets/example-pattern-agent-permissions.html`.
+
+## 22. Context window budget
+
+**Selection triggers:** The story is how tokens in a context window are spent, at one moment or as a session grows.
+
+**Required primitives:** One bar for each moment, all at the same scale; segments for instructions, tools, history, files and output; free space; the window limit as a line; token counts.
+
+**Complexity budget:** ≤4 bars, ≤6 segments, one limit. Fold segments under 3% into the nearest group.
+
+**Anti-patterns:** Percentages without the window size; a donut; segment order that changes between bars; estimates shown as counts.
+
+**Static fallback:** Counts, the limit and the free space are printed.
+
+**Nearest visual type:** **Bar**, stacked. Use **Treemap** for one moment with many parts.
+
+Example: `assets/example-pattern-context-window.html`.
+
+## 23. Agent attack path
+
+**Selection triggers:** Prompt injection, tool poisoning or data theft through an agent, where the reader must see each step and the control that breaks the chain.
+
+**Required primitives:** The untrusted source; the agent; the private data; the way out; the trust boundary; numbered steps; the control drawn on the step it blocks; the dashed path that no longer happens.
+
+**Complexity budget:** ≤7 nodes, ≤5 steps, one or two controls.
+
+**Anti-patterns:** A hacker icon; a filter shown as a complete defence; steps that skip how the text reached the agent; a working attack string.
+
+**Static fallback:** Numbered steps, the boundary and the blocked step are all visible.
+
+**Nearest visual type:** **Data flow**. Use **Threat model** to list threats for a whole system and **Bowtie** to compare barriers across several threats.
+
+Example: `assets/example-pattern-agent-attack-path.html`.
+
+## 24. Eval frontier
+
+**Selection triggers:** Models, prompts or agent setups are compared on quality against cost or latency.
+
+**Required primitives:** One point for each setup with its name; cost or latency on x and score on y; the best-value line in steps; an interval on each score; beaten setups drawn hollow; one pick.
+
+**Complexity budget:** ≤12 points, one line, one pick.
+
+**Anti-patterns:** A smooth curve through the best points; no intervals; costs from different dates or prompt sizes; a score axis cut without saying so.
+
+**Static fallback:** Names, the line, intervals and the pick can be read without hovering.
+
+**Nearest visual type:** **Scatter**. Use **Bar** when only the score matters.
+
+Example: `assets/example-pattern-eval-frontier.html`.
+
+## 25. Attack tree / fault tree
+
+**Selection triggers:** The reader must see how single failures or attacker steps combine: any one of them (OR) or all together (AND).
+
+**Required primitives:** One top event; gates labelled AND or OR; basic events at the bottom; a probability or cost for each when known; the path that matters most.
+
+**Complexity budget:** ≤4 levels, ≤12 events, ≤5 gates.
+
+**Anti-patterns:** Branches without gates; mixing causes and consequences; adding probabilities under an AND; numbers with no source.
+
+**Static fallback:** Gate words are printed as text, not just as shapes.
+
+**Nearest visual type:** **Tree**. Use **Fishbone** for causes sorted by category and **Bowtie** when barriers matter more than combinations.
+
+Example: `assets/example-pattern-fault-tree.html`.
+
+## 26. Causal DAG
+
+**Selection triggers:** A study or analysis claims an effect, and the reader needs the assumptions: confounders, mediators, colliders.
+
+**Required primitives:** Treatment and outcome; arrows for assumed causes; each other variable named by its role; which are adjusted for; the effect in question as the focal arrow; unmeasured variables dashed.
+
+**Complexity budget:** ≤8 variables, ≤12 arrows, no cycles.
+
+**Anti-patterns:** Arrows for correlations; a cycle; leaving out known unmeasured confounders; adjusting for a collider.
+
+**Static fallback:** Roles are printed on the variables.
+
+**Nearest visual type:** **Dependency graph**. Use **Causal loop** when effects feed back on their causes.
+
+Example: `assets/example-pattern-causal-dag.html`.
+
+## 27. AI system dossier
+
+**Selection triggers:** An AI system must be documented for a regulator, buyer or auditor, for example under EU AI Act Annex IV, and the reader needs to see gaps.
+
+**Required primitives:** The system's parts (data, model, oversight, logs); the document for each part with its reference; its state (ready or missing); the intended purpose; the person who oversees it.
+
+**Complexity budget:** ≤8 parts, one document reference for each, one focal gap.
+
+**Anti-patterns:** A green tick for the whole system; legal references without a date; a model card in place of the system; claiming compliance.
+
+**Static fallback:** References and states are printed next to each part.
+
+**Nearest visual type:** **Architecture**. Use **Governance / control catalog** for controls by layer and **Heatmap** for many systems at once.
+
+Example: `assets/example-pattern-ai-dossier.html`.
+
+## 28. Supply chain / SBOM exposure
+
+**Selection triggers:** A vulnerability or licence problem sits deep in the dependencies, and the reader needs every path to it.
+
+**Required primitives:** The product; direct and indirect packages with versions; the affected package; every path from it to the product; the fixed version; packages that are not affected in a quieter tone.
+
+**Complexity budget:** ≤9 packages, ≤4 levels, one affected package.
+
+**Anti-patterns:** The full SBOM as a graph; one path when there are several; a severity score with no word on whether the code is reached.
+
+**Static fallback:** Versions, every path and the fix are printed.
+
+**Nearest visual type:** **Dependency graph**. Use **Sankey** only for amounts.
+
+Example: `assets/example-pattern-supply-chain.html`.
+
+## 29. Digital product passport
+
+**Selection triggers:** A product carries a record through its life, such as the EU battery passport, and the reader needs to see who writes and who reads.
+
+**Required primitives:** A lane for each party; the product's steps in order; what each party writes; the record; who can read which part; the end of life.
+
+**Complexity budget:** ≤5 lanes, ≤8 steps, one record.
+
+**Anti-patterns:** A blockchain icon in place of the record; readers and writers mixed; stopping at the sale.
+
+**Static fallback:** Every write to the record is labelled.
+
+**Nearest visual type:** **Swimlane**. Use **Timeline** when dates matter more than parties.
+
+Example: `assets/example-pattern-product-passport.html`.
+
+## 30. Safety case (GSN)
+
+**Selection triggers:** A claim about safety or assurance needs an argument that others can check.
+
+**Required primitives:** A top claim; the strategy that splits it; sub-claims; evidence with its reference at the bottom; context or assumptions at the side; an open mark where evidence is missing.
+
+**Complexity budget:** ≤3 levels, ≤5 sub-claims, ≤6 pieces of evidence.
+
+**Anti-patterns:** Evidence that is only a promise; claims phrased as tasks; hiding an open claim.
+
+**Static fallback:** Claims, strategies and evidence are named in words, and open claims are marked.
+
+**Nearest visual type:** **Tree**. Use **Attack tree / fault tree** to show how it could fail.
+
+Example: `assets/example-pattern-safety-case.html`.
+
+## 31. Content provenance (C2PA)
+
+**Selection triggers:** The origin of a piece of content matters: AI-made parts, edits, signatures and where the record is lost.
+
+**Required primitives:** Sources; each edit and the tool that made it; which steps are signed; AI-generated inputs marked in words; where it was published; where the record is removed.
+
+**Complexity budget:** ≤8 steps, ≤3 sources.
+
+**Anti-patterns:** A single "real" or "fake" mark; treating a missing signature as proof of a fake; a signature shown as proof that the content is true.
+
+**Static fallback:** Signed and unsigned steps differ in shape or word, not only in colour.
+
+**Nearest visual type:** **Dependency graph**. Use **Timeline** when the dates of edits matter most.
+
+Example: `assets/example-pattern-content-provenance.html`.
+
+## 32. Post-quantum migration
+
+**Selection triggers:** Old public-key cryptography must be replaced, and the order depends on how long data must stay secret and how long the change takes.
+
+**Required primitives:** One row for each system; its algorithm and replacement; years of secrecy; years to migrate; the target year; which systems go past it.
+
+**Complexity budget:** ≤8 systems, ≤5 columns, one target year.
+
+**Anti-patterns:** A claimed date for a quantum computer as a fact; symmetric ciphers marked as broken; everything urgent.
+
+**Static fallback:** The numbers behind each shade are printed.
+
+**Nearest visual type:** **Heatmap**. Use **Gantt** once the order is agreed.
+
+Example: `assets/example-pattern-post-quantum.html`.
+
+## 33. Autonomy ladder
+
+**Selection triggers:** An agent, vehicle or robot gets more freedom in steps, and the reader needs the present level and the test for the next.
+
+**Required primitives:** Numbered levels from the bottom up; who decides and who acts at each; evidence needed to move up; the present level; what makes it move down.
+
+**Complexity budget:** ≤6 levels, one present level.
+
+**Anti-patterns:** Climbing as the goal in itself; levels without evidence; only a way up.
+
+**Static fallback:** The present level is marked in words.
+
+**Nearest visual type:** **Layer stack**. Use **State machine** when moves in both directions are the story.
+
+Example: `assets/example-pattern-autonomy-ladder.html`.
+
+## 34. Digital twin sync
+
+**Selection triggers:** A machine, building or line has a live model, and the reader needs what is sent, how often, and what happens when they differ.
+
+**Required primitives:** The asset; its sensors; the model; state going in and advice coming back, each with its rate; a drift check; who approves a change to the asset.
+
+**Complexity budget:** ≤7 nodes, two directions, one drift check.
+
+**Anti-patterns:** A glowing 3D copy; a model that writes to the machine with no limit or approval; no word on delay.
+
+**Static fallback:** Both directions, rates and the drift rule are printed.
+
+**Nearest visual type:** **Data flow**. Use **Architecture** when platform parts matter more than the exchange.
+
+Example: `assets/example-pattern-digital-twin.html`.
+
+## 35. Robot cell layout
+
+**Selection triggers:** A robot shares a floor with people, and distances, reach and safeguards decide whether the layout works.
+
+**Required primitives:** The cell floor to scale; the robot and its reach; fences and sensors; where people and parts enter; the measured safe distance and how it was worked out.
+
+**Complexity budget:** ≤8 objects, one reach, one focal distance.
+
+**Anti-patterns:** A detailed robot model; reach left out; a safe distance with no formula; claiming certification from the drawing.
+
+**Static fallback:** Reach and distance are printed in metres.
+
+**Nearest visual type:** **Axonometric plan**. Use **Safety case (GSN)** for the argument that the cell is safe.
+
+Example: `assets/example-pattern-robot-cell.html`.
 
 ## Composition rules
 

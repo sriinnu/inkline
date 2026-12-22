@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Why shortcuts make delivery slower</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Causal loop · Inkline</p>
+    <h1>Why shortcuts make delivery slower</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="causal-loop-title causal-loop-desc">
+        <title id="causal-loop-title">Why shortcuts make delivery slower</title>
+        <desc id="causal-loop-desc">Delivery pressure causes shortcuts, which build technical debt, slow delivery and raise pressure again; refactoring and overtime push back.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <g data-causal-loop="technical-debt">
+        <path d="M 232 192 Q 268 104 354.2 83.4" fill="none" stroke="#1b2733" stroke-width="1.8" stroke-linejoin="round" data-link="pressure-shortcuts" data-from="pressure" data-to="shortcuts" data-sign="plus"/>
+        <path d="M 360 82 L 350.17 80.16 L 352.07 88.09 Z" fill="#1b2733" stroke-linejoin="round"/>
+        <text x="340" y="76" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="pressure-shortcuts">+</text>
+        <path d="M 496 82 Q 592 100 629.3 174.6" fill="none" stroke="#1b2733" stroke-width="1.8" stroke-linejoin="round" data-link="shortcuts-debt" data-from="shortcuts" data-to="debt" data-sign="plus"/>
+        <path d="M 632 180 L 631.56 170.01 L 624.27 173.66 Z" fill="#1b2733" stroke-linejoin="round"/>
+        <text x="644" y="164" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="shortcuts-debt">+</text>
+        <path d="M 632 240 Q 592 324 501.9 337.1" fill="none" stroke="#1b2733" stroke-width="1.8" stroke-linejoin="round" data-link="debt-speed" data-from="debt" data-to="speed" data-sign="minus"/>
+        <path d="M 496 338 L 505.62 340.72 L 504.45 332.65 Z" fill="#1b2733" stroke-linejoin="round"/>
+        <text x="520" y="360" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="debt-speed">−</text>
+        <path d="M 400 322 Q 352 236 289.7 215.8" fill="none" stroke="#1b2733" stroke-width="1.8" stroke-linejoin="round" data-link="speed-pressure" data-from="speed" data-to="pressure" data-sign="minus"/>
+        <path d="M 284 214 L 291.43 220.69 L 293.94 212.93 Z" fill="#1b2733" stroke-linejoin="round"/>
+        <text x="300" y="206" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="speed-pressure">−</text>
+        <path d="M 680 184 Q 764 116 847.4 186.1" fill="none" stroke="#475a6b" stroke-width="1.3" stroke-linejoin="round" data-link="debt-refactor" data-from="debt" data-to="refactor" data-sign="plus" data-delay="true"/>
+        <path d="M 852 190 L 847.64 181 L 842.39 187.24 Z" fill="#475a6b" stroke-linejoin="round"/>
+        <text x="862" y="174" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="debt-refactor">+</text>
+        <line x1="761" y1="143.5" x2="761" y2="159.5" stroke="#1b2733" stroke-width="1.6"/>
+        <line x1="769" y1="143.5" x2="769" y2="159.5" stroke="#1b2733" stroke-width="1.6"/>
+        <text x="765" y="137.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">delay</text>
+        <path d="M 852 234 Q 764 308 694.4 244.1" fill="none" stroke="#475a6b" stroke-width="1.3" stroke-linejoin="round" data-link="refactor-debt" data-from="refactor" data-to="debt" data-sign="minus"/>
+        <path d="M 690 240 L 693.96 249.18 L 699.48 243.18 Z" fill="#475a6b" stroke-linejoin="round"/>
+        <text x="704" y="280" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="refactor-debt">−</text>
+        <path d="M 172 232 Q 128 264 142.4 314.2" fill="none" stroke="#475a6b" stroke-width="1.3" stroke-linejoin="round" data-link="pressure-overtime" data-from="pressure" data-to="overtime" data-sign="plus"/>
+        <path d="M 144 320 L 145.41 310.1 L 137.57 312.34 Z" fill="#475a6b" stroke-linejoin="round"/>
+        <text x="124" y="308" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="pressure-overtime">+</text>
+        <path d="M 184 354 Q 268 404 362.6 356.7" fill="none" stroke="#475a6b" stroke-width="1.3" stroke-linejoin="round" data-link="overtime-speed" data-from="overtime" data-to="speed" data-sign="plus"/>
+        <path d="M 368 354 L 358.01 354.44 L 361.66 361.73 Z" fill="#475a6b" stroke-linejoin="round"/>
+        <text x="352" y="380" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-sign-of="overtime-speed">+</text>
+        <text x="212" y="216" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-var="pressure">Delivery pressure</text>
+        <text x="428" y="88" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-var="shortcuts">Shortcuts taken</text>
+        <rect x="584" y="192" width="120" height="40" fill="#ffffff" stroke="#1b2733" stroke-width="1.6" data-var="debt" data-stock="true"/>
+        <text x="644" y="216" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Technical debt</text>
+        <text x="428" y="344" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-var="speed">Delivery speed</text>
+        <text x="872" y="216" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-var="refactor">Refactoring time</text>
+        <text x="148" y="344" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-var="overtime">Overtime</text>
+        <circle cx="428" cy="206" r="16" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2" data-loop="R1" data-members="pressure shortcuts debt speed"/>
+        <path d="M 405.4 214 A 24 24 0 1 1 450.6 214" fill="none" stroke="#0d7a6a" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M 450 218 L 454.87 212.97 L 449.5 211.02 Z" fill="#0d7a6a" stroke-linejoin="round"/>
+        <text x="428" y="210" fill="#0d7a6a" font-size="11" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">R1</text>
+        <text x="428" y="240" fill="#0d7a6a" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">Debt spiral</text>
+        <circle cx="764" cy="206" r="16" fill="none" stroke="#1b2733" stroke-width="1.2" data-loop="B1" data-members="debt refactor"/>
+        <path d="M 741.4 214 A 24 24 0 1 1 786.6 214" fill="none" stroke="#1b2733" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M 786 218 L 790.87 212.97 L 785.5 211.02 Z" fill="#1b2733" stroke-linejoin="round"/>
+        <text x="764" y="210" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">B1</text>
+        <text x="764" y="240" fill="#1b2733" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">Clean up</text>
+        <circle cx="252" cy="298" r="16" fill="none" stroke="#1b2733" stroke-width="1.2" data-loop="B2" data-members="pressure overtime speed"/>
+        <path d="M 274.6 306 A 24 24 0 1 0 229.4 306" fill="none" stroke="#1b2733" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M 230 310 L 230.5 303.02 L 225.13 304.97 Z" fill="#1b2733" stroke-linejoin="round"/>
+        <text x="252" y="302" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">B2</text>
+        <text x="252" y="332" fill="#1b2733" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">Work late</text>
+        </g>
+        <line x1="40" y1="420" x2="960" y2="420" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="444" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="132" y="446" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">+</text>
+        <text x="152" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Moves the same way</text>
+        <text x="285.2" y="446" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">−</text>
+        <text x="305.2" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Moves the opposite way</text>
+        <text x="460" y="445" fill="#0d7a6a" font-size="11" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">R</text>
+        <text x="480" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Feeds itself</text>
+        <text x="580.8" y="445" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">B</text>
+        <text x="600.8" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Pushes back</text>
+        <rect x="684.2" y="435" width="24" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="716.2" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Stock, builds up</text>
+        <line x1="826.6" y1="441" x2="850.6" y2="441" stroke="#1b2733" stroke-width="2"/>
+        <text x="858.6" y="444" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Links of R1</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

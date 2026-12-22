@@ -107,6 +107,56 @@ CASES = [
     ("model training and serving with a feature store and retraining", "data-flow"),
     ("Flussdiagramm für den Freigabeprozess", "flowchart"),
     ("Klassendiagramm der Bestellung", "uml-class"),
+    ("why was this checkout request slow, show the spans", "trace"),
+    ("event modeling for our booking flow with commands and events", "event-model"),
+    ("bowtie for a data breach with barriers", "bowtie"),
+    ("histogram of response times with p95", "distribution"),
+    ("causal loop diagram of technical debt", "causal-loop"),
+    ("flame graph of our CI build", "flame"),
+    ("which cloud regions hold customer data, data residency map", "schematic-map"),
+    ("value stream map from ticket to release with waiting time", "value-stream"),
+    ("P&ID of a buffer tank with a level controller", "pid"),
+    ("single-line diagram for a site with solar and battery feeders", "single-line"),
+    ("GPU spend forecast with uncertainty bands", "fan-chart"),
+    ("quantum circuit for teleportation", "quantum-circuit"),
+    ("orchestrator and workers multi-agent setup", "architecture"),
+    ("which tools can each agent call and what needs approval", "dp-security-matrix"),
+    ("what fills the context window by turn 40", "bar"),
+    ("how a prompt injection steals files", "data-flow"),
+    ("pareto frontier of models by cost vs quality", "scatter"),
+    ("fault tree for the site going offline", "tree"),
+    ("causal DAG with confounders for our discount study", "dependency"),
+    ("EU AI Act Annex IV dossier for our model", "architecture"),
+    ("SBOM: how the vulnerable dependency reaches our app", "dependency"),
+    ("battery passport across its life", "swimlane"),
+    ("GSN safety case for a robot", "tree"),
+    ("C2PA content credentials for a published photo", "dependency"),
+    ("post-quantum migration order for our systems", "heatmap"),
+    ("levels of autonomy for our agent", "layers"),
+    ("digital twin of a pump", "data-flow"),
+    ("robot cell with a light curtain", "axonometric-plan"),
+]
+
+
+# Everyday requests that share a word with a specialist type or pattern. Each must win, with confidence.
+ORDINARY = [
+    ("flowchart where a step needs approval", "flowchart"),
+    ("architecture of our forecast service", "architecture"),
+    ("architecture with an electrical vehicle charging service", "architecture"),
+    ("architecture diagram with a watermark service", "architecture"),
+    ("timeline of CVE disclosure and patching", "timeline"),
+    ("swimlane of how we handle a CVE", "swimlane"),
+    ("pie chart of budget distribution by department", "bar"),
+    ("treemap of customer regions", "treemap"),
+    ("forecast accuracy heatmap by region", "heatmap"),
+]
+# Requests with one weak signal: the right type first, or none; never a confident wrong one.
+UNSURE = [
+    ("RACI for who needs approval", "dp-security-matrix", "RACI matrix"),
+    ("a flow chart for adjusting a price for inflation: what to adjust for", "flowchart", None),
+    ("mind map of systems thinking", "tree", None),
+    ("lean canvas for our startup", None, None),
+    ("where does the time go in our CI build", "section", None),
 ]
 
 
@@ -135,6 +185,14 @@ def main() -> int:
     print(f"top-1 {top1}/{len(CASES)} = {rate:.0%}")
     if rate < TOP1_MIN:
         failures.append(f"top-1 accuracy {rate:.0%} < {TOP1_MIN:.0%}")
+    for request, expected in ORDINARY:
+        results = pick_type.pick(request, CATALOG)
+        if [r["type"] for r in results][:1] != [expected] or not pick_type.is_confident(results):
+            failures.append(f"ordinary request: {request!r} -> {[(r['type'], r['score']) for r in results]} (want {expected}, confident)")
+    for request, expected, pattern in UNSURE:
+        first_pick = (pick_type.pick(request, CATALOG) or [{"type": None, "pattern": None}])[0]
+        if (first_pick["type"], first_pick["pattern"]) != (expected, pattern):
+            failures.append(f"weak request: {request!r} -> {first_pick['type']} / {first_pick['pattern']} (want {expected} / {pattern})")
     for name, (prec_min, top3_min, top1_min, low_max) in HELD_OUT.items():
         cases = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
         conf = right = top3 = first = 0

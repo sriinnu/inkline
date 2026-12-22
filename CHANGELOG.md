@@ -6,6 +6,12 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **Twelve visual types** (47–58): trace waterfall, event model, bowtie, distribution, causal loop, flame graph, schematic map, value stream map, P&ID, electrical single-line, fan chart, and quantum circuit. Each ships light, dark and full examples, a gallery tab and a data contract. See ADR 0018.
+- **Sixteen semantic patterns** (20–35), each with a gallery example: multi-agent topology, agent tool and permission map, context window budget, agent attack path, eval frontier, attack tree / fault tree, causal DAG, AI system dossier, supply chain / SBOM exposure, digital product passport, safety case (GSN), content provenance (C2PA), post-quantum migration, autonomy ladder, digital twin sync, robot cell layout.
+- **Threads**, a primitive for flows that were counted: one line is one real item, and slim posts replace boxes (`primitive-threads.md`, ADR 0019). Value stream and bowtie are drawn with it, the multi-agent example uses it, and Flowchart gets a counted example in light, dark and full. `inkline_draw.py` gains `bundle()`, `dots()`, `post()` and `numeral()`.
+- `verify-type-contracts.py` recomputes the twelve types and the thread figures from their declared data, and compares the printed numbers, the drawn shapes and the budgets with them. Its test breaks a drawing for every check and fails when a check has never been seen failing.
+- Routing tests for everyday requests that share a word with a specialist type ("architecture of our forecast service").
+- `AGENTS.md` and `CLAUDE.md`: working rules for coding agents in this repository.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), issue templates for bugs and feature requests, and a pull request template.
 
 ### Changed
@@ -16,9 +22,10 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- `SKILL.md` said "Forty-four visual types" while the catalog held 46. `verify-docs-sync.py` now checks every type and pattern count in the main documents against the catalog.
 - Mermaid export (`export_mermaid.py`) failed to start on Python 3.10 and 3.11 with a `SyntaxError`: a backslash inside an f-string expression is only valid from 3.12. Inkline supports 3.10 and newer, and CI runs 3.10.
 - `test-install.py` failed when the interpreter or checkout path contained "claude" (for example `~/claude/inkline`): it searched the dry-run output for the bare word. It now matches plan lines.
-- `alt_text.py` read the leader from a Section's detail inset as a connection ("Payments — Fraud score"). Unlabelled plain lines in a section are now treated as layout, as they already were in a plan, blueprint or map.
+- `alt_text.py` read the leader from a Section's detail inset as a connection ("Payments — Fraud score"). Unlabelled plain lines in a section are now treated as layout, as they already were in a plan, blueprint or map. A drawing whose only shape text is a number no longer gets long text ("Ungrouped: 2").
 
 ## [1.5.0] - 2026-10-25
 

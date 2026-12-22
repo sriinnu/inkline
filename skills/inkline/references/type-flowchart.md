@@ -21,3 +21,4 @@
 - `assets/example-flowchart.html` — minimal light
 - `assets/example-flowchart-dark.html` — minimal dark
 - `assets/example-flowchart-full.html` — full editorial
+- `assets/example-flowchart-threads.html` (also `-dark`, `-full`) — counted: one line for each request, see [primitive-threads.md](primitive-threads.md)

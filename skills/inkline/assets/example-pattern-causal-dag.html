@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Does the discount cause renewals?</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f7f5f0;
+      --color-ink:     #1b2733;
+      --color-muted:   #475a6b;
+      --color-accent:  #0d7a6a;
+      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
+      --font-serif:    'Fraunces', serif;
+      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Pattern: Causal DAG · Inkline</p>
+    <h1>Does the discount cause renewals?</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 504" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-causal-dag-title pattern-causal-dag-desc">
+        <title id="pattern-causal-dag-title">Does the discount cause renewals?</title>
+        <desc id="pattern-causal-dag-desc">Company size affects both discount and renewal and must be adjusted for, while a place on the reference list is caused by both and must not be.</desc>
+        <defs>
+          <marker id="pattern-causal-dag-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="pattern-causal-dag-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/></marker>
+          <marker id="pattern-causal-dag-m-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1b2733"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <path d="M 420 84 L 164 84 Q 156 84 156 92 L 156 192" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#pattern-causal-dag-m-accent)"/>
+        <path d="M 580 84 L 836 84 Q 844 84 844 92 L 844 192" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#pattern-causal-dag-m-accent)"/>
+        <path d="M 236 224 L 420 224" fill="none" stroke="#1b2733" stroke-width="1.8" marker-end="url(#pattern-causal-dag-m-ink)"/>
+        <path d="M 580 224 L 764 224" fill="none" stroke="#1b2733" stroke-width="1.8" marker-end="url(#pattern-causal-dag-m-ink)"/>
+        <path d="M 156 256 L 156 356 Q 156 364 164 364 L 420 364" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-causal-dag-m-muted)"/>
+        <path d="M 844 256 L 844 356 Q 844 364 836 364 L 580 364" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#pattern-causal-dag-m-muted)"/>
+        <rect x="420" y="52" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="420" y="52" width="160" height="64" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="500" y="82" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Company size</text>
+        <text x="500" y="96" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">common cause</text>
+        <rect x="76" y="192" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="76" y="192" width="160" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="156" y="222" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Discount</text>
+        <text x="156" y="236" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">what we change</text>
+        <rect x="420" y="192" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="420" y="192" width="160" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="500" y="222" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Product use</text>
+        <text x="500" y="236" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">part of the effect</text>
+        <rect x="764" y="192" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="764" y="192" width="160" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="844" y="222" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Renewal</text>
+        <text x="844" y="236" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">what we measure</text>
+        <rect x="420" y="332" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="420" y="332" width="160" height="64" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="500" y="362" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Reference list</text>
+        <text x="500" y="376" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">common result</text>
+        <text x="500" y="140" fill="#0d7a6a" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">adjust for this</text>
+        <text x="500" y="280" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">leave alone</text>
+        <text x="500" y="420" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="middle" font-style="italic">never adjust: it invents a link</text>
+        <line x1="40" y1="448" x2="960" y2="448" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="472" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="469" x2="144" y2="469" stroke="#1b2733" stroke-width="1.8"/>
+        <text x="152" y="472" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Effect we want</text>
+        <line x1="251.6" y1="469" x2="275.6" y2="469" stroke="#0d7a6a" stroke-width="1.4"/>
+        <text x="283.6" y="472" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Path that misleads if ignored</text>
+        <line x1="464.2" y1="469" x2="488.2" y2="469" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="496.2" y="472" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Closed path, stays closed</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

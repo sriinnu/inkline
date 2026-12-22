@@ -62,6 +62,19 @@ These are the per-type limits. The universal rows in SKILL.md §7 (9 nodes, 12 a
 | Max classes / relationships (UML class) | 7 / 8, 5 members per compartment |
 | Max activities / slices / cards (story map) | 5 / 3 / 12 |
 | Max tables / columns / FKs (db schema) | 5 / 8 shown / 6 |
+| Max spans (trace) | 12 spans, 4 levels, 1 focal span |
+| Max elements (event model) | 14 elements, 7 columns, 3 lanes |
+| Max threats / consequences / barriers (bowtie) | 5 / 5 / 3 on a path, 40 threads, 1 top event |
+| Max bins (distribution) | 20 bins, 4 percentile marks |
+| Max variables / links / loops (causal loop) | 9 / 12 / 4 |
+| Max boxes (flame graph) | 24 boxes, 5 levels, 1 focal leaf |
+| Max regions / sites / routes (schematic map) | 6 / 12 / 8 |
+| Max steps (value stream) | 7 steps, 6 waits, 40 threads, 1 focal wait |
+| Max threads / gates (threads) | 40 threads, 6 gates; above 40 items, one thread stands for ten or a hundred |
+| Max tagged items (P&ID) | 16 items, 3 control loops, 1 focal loop |
+| Max feeders (single-line) | 8 feeders, 2 busbars, 1 transformer for each busbar |
+| Max bands (fan chart) | 3 bands, 1 limit, 24 time steps |
+| Max qubits / columns / gates (quantum circuit) | 6 / 10 / 16 |
 
 If you exceed, split into two diagrams (overview + detail).
 

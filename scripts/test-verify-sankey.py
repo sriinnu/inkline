@@ -206,7 +206,8 @@ with tempfile.TemporaryDirectory() as folder:
     reference.write_text(f"```svg\n{real}\n```\n", encoding="utf-8")
     t.holds("variants agree", t.checker.variants(copy) == [], t.checker.variants(copy))
     t.holds("a literal excerpt passes", t.checker.excerpts(copy, reference) == [])
-    reference.write_text(f"```svg\n{real.replace('<rect', '<rect data-nudged=\"1\"')}\n```\n", encoding="utf-8")
+    nudged = real.replace("<rect", '<rect data-nudged="1"')
+    reference.write_text(f"```svg\n{nudged}\n```\n", encoding="utf-8")
     t.holds("a nudged excerpt fails", "real excerpt" in " ".join(t.checker.excerpts(copy, reference)))
     t.holds("a missing reference fails", t.checker.excerpts(copy, copy / "none.md"))
 

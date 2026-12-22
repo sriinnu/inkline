@@ -1,69 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>One request in eight needs a manager</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #1b2733;
-      --color-ink:     #f7f5f0;
-      --color-muted:   #c3c8cc;
-      --color-accent:  #4cc4ad;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Flowchart, counted · Inkline</p>
-    <h1>One request in eight needs a manager</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>One request in eight needs a manager</h1>
+      <p class="kicker">Flowchart, counted</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flowchart-threads-dark-title flowchart-threads-dark-desc">
         <title id="flowchart-threads-dark-title">One request in eight needs a manager</title>
         <desc id="flowchart-threads-dark-desc">Of 32 requests, the assistant answers 19 with a known answer, support answers 9, and 4 refunds over 50 euros go to a manager.</desc>
@@ -186,7 +154,7 @@
         <text x="858" y="418" fill="#c3c8cc" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">answers in a minute</text>
         </g>
         <line x1="40" y1="492" x2="960" y2="492" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-        <text x="40" y="516" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="516" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <line x1="120" y1="513" x2="144" y2="513" stroke="#c3c8cc" stroke-width="1.15"/>
         <text x="152" y="516" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">One request</text>
         <line x1="235.4" y1="513" x2="259.4" y2="513" stroke="#4cc4ad" stroke-width="1.15"/>
@@ -194,7 +162,7 @@
         <rect x="379.4" y="504" width="10" height="18" rx="5" fill="#1b2733" stroke="#f7f5f0" stroke-width="2"/>
         <text x="404.4" y="516" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Question, asked once for each request</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

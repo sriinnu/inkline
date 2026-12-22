@@ -1,287 +1,129 @@
 #!/usr/bin/env python3
-"""Adversarial tests for verify-waterfall.py — both polarities.
-
-Per ADR 0005, a geometric contract in this repo is a checker plus fixtures
-that prove it fires when it should and stays quiet when it shouldn't. Every
-mutation below is a waterfall that still renders perfectly — the defects are
-arithmetic and geometric lies, which is exactly what no other gate reads.
-
-Usage: python3 scripts/test-verify-waterfall.py
-Exit: 0 all pass, 1 a case failed.
-"""
-
+"""Cases for verify-waterfall.py: one honest walk, spoiled one way at a time."""
 from __future__ import annotations
 
-import re
-import subprocess
-from decimal import Decimal
 import sys
-import tempfile
+from decimal import Decimal
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CHECKER = ROOT / "scripts/verify-waterfall.py"
-GOOD = ROOT / "skills/inkline/assets/example-waterfall.html"
-SHIPPED = sorted(GOOD.parent.glob("example-waterfall*.html"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from casekit import Cases
+
+PAPER, TINT, MUTED, INK = "#f7f5f0", "rgba(71,90,107,0.15)", "#475a6b", "#1b2733"
+BASE = 400
 
 
-def run(*args: str, timeout: float | None = None) -> tuple[int, str]:
-    result = subprocess.run(
-        [sys.executable, str(CHECKER), *args],
-        capture_output=True,
-        timeout=timeout,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    return result.returncode, (result.stdout or "") + (result.stderr or "")
+def signed(v: Decimal) -> str:
+    return f"+{v:f}" if v > 0 else f"{v:f}"
 
 
-def write(directory: Path, name: str, source: str) -> Path:
-    path = directory / name
-    path.write_text(source, encoding="utf-8")
-    return path
+def chart(steps=("64", "-38", "22"), start="240", px=1.0, mid=None, extra="", before="", after="", css="",
+          paint=None, paper=PAPER) -> str:
+    """The honest walk at `px` pixels per unit. `extra` lands on the first step's bar.
+
+    `mid` is the number of steps before a subtotal; `paint` maps a bar number to
+    (fill, stroke).
+    """
+    rows = [("total", Decimal(start))]
+    for i, step in enumerate(map(Decimal, steps)):
+        if i == mid:
+            rows.append(("subtotal", None))
+        rows.append(("delta", step))
+    rows.append(("total", None))
+    level, marks = Decimal(0), []
+    for i, (role, value) in enumerate(rows):
+        value = level if value is None else value
+        low, high = sorted((level, level + value)) if role == "delta" else (Decimal(0), value)
+        level = level + value if role == "delta" else value
+        x, top, bottom = 100 + 144 * i, BASE - px * float(high), BASE - px * float(low)
+        fill, stroke = ("rgba(27,39,51,0.08)", INK) if role != "delta" else (TINT if value > 0 else paper, MUTED)
+        fill, stroke = (paint or {}).get(i, (fill, stroke))
+        text = signed(value) if role == "delta" else f"{value:f}"
+        label_y = bottom + 12 if role == "delta" and value < 0 else top - 8
+        marks.append(f'<rect {extra if i == 1 else ""} x="{x}" y="{top:g}" width="96" height="{bottom - top:g}" '
+                     f'fill="{fill}" stroke="{stroke}" data-role="{role}" data-value="{text}" data-name="Bar {i}"/>\n'
+                     f'<text x="{x + 48}" y="{label_y:g}" text-anchor="middle">{text.replace("-", "−")}</text>\n')
+        if i < len(rows) - 1:
+            y = BASE - px * float(level)
+            marks.append(f'<line x1="{x + 96}" y1="{y:g}" x2="{x + 144}" y2="{y:g}" data-carry="{level:f}"/>\n')
+    return (f"<!DOCTYPE html><style>:root {{ --color-paper: {paper}; }} {css}</style>"
+            f"<svg><desc>Waterfall chart.</desc>\n{before}{''.join(marks)}{after}</svg>")
 
 
-def decimal_budget(source: str, factor: str, cents: bool = False) -> str:
-    """Render the shipped walk in another unit, with exact decimal declarations."""
-    values = [Decimal(n) * Decimal(factor) for n in (240, 64, -38, 22, -52)]
-    if cents:
-        values = [v + d for v, d in zip(values, map(Decimal, (".1", ".1", "-.1", ".1", "-.3")))]
-    values.append(sum(values))
-    formatted = [str(v) if i in (0, 5) else f"{v:+}" for i, v in enumerate(values)]
-    it = iter(formatted)
-    result = re.sub(r'data-value="[^"]+"', lambda m: f'data-value="{next(it)}"', source)
-    levels = [values[0]]
-    for value in values[1:-1]:
-        levels.append(levels[-1] + value)
-    it = iter(levels)
-    result = re.sub(r'data-carry="[^"]+"', lambda m: f'data-carry="{next(it)}"', result)
-    for old, new in zip(("240", "+64", "−38", "+22", "−52", "236"), formatted):
-        result = result.replace(f">{old}</text>", f">{new.replace('-', '−')}</text>")
-    return result
+CHART = chart()                      # 240 +64 -38 +22 = 288
+CENTS = chart(("64000000.1", "-38000000.1", "22000000.1"), "240000000.1", px=1e-6)
 
 
-
-def main() -> int:
-    source = GOOD.read_text(encoding="utf-8")
-    failures: list[str] = []
-
-    # Positive polarity: every shipped variant must pass, individually and via --all.
-    for path in SHIPPED:
-        code, output = run(str(path))
-        if code != 0:
-            failures.append(f"shipped example failed: {path.name}\n{output}")
-        else:
-            print(f"OK: shipped {path.name} passes")
-    code, output = run("--all")
-    if code != 0:
-        failures.append(f"--all failed on the shipped set\n{output}")
-    else:
-        print("OK: --all passes on the shipped set")
-
-    # Negative polarity: each mutation must fail with a finding that names the lie.
-    # Every case below is (name, old, new, expected fragment of the finding).
-    cases = (
-        (
-            "conservation break: a delta declares more than the walk absorbs",
-            'data-role="delta" data-value="+64"',
-            'data-role="delta" data-value="+70"',
-            "the running total must conserve",
-        ),
-        (
-            "geometry lie: the end total is drawn taller than its value",
-            '<rect x="832" y="196" width="96" height="224" fill="rgba(27,39,51,0.08)"',
-            '<rect x="832" y="160" width="96" height="260" fill="rgba(27,39,51,0.08)"',
-            "shared scale puts",
-        ),
-        (
-            "bridge lie: a bridge is stretched past its two running levels",
-            '<rect x="688" y="146" width="96" height="50" fill="rgba(13,122,106,0.12)"',
-            '<rect x="688" y="146" width="96" height="70" fill="rgba(13,122,106,0.12)"',
-            "shared scale puts",
-        ),
-        (
-            "bridge top lie: its bottom stays at the correct running level",
-            '<rect x="688" y="146" width="96" height="50" fill="rgba(13,122,106,0.12)"',
-            '<rect x="688" y="136" width="96" height="60" fill="rgba(13,122,106,0.12)"',
-            "top edge drawn",
-        ),
-        (
-            "missing carry: a gap has no connector conserving the total",
-            '<line x1="496" y1="167" x2="544" y2="167" stroke="rgba(27,39,51,0.55)" stroke-width="1" data-carry="266"/>',
-            "",
-            "no carry spans it",
-        ),
-        (
-            "misplaced carry: the connector reconnects the walk at the wrong level",
-            '<line x1="496" y1="167" x2="544" y2="167" stroke="rgba(27,39,51,0.55)" stroke-width="1" data-carry="266"/>',
-            '<line x1="496" y1="146" x2="544" y2="146" stroke="rgba(27,39,51,0.55)" stroke-width="1" data-carry="266"/>',
-            "level sits at",
-        ),
-        (
-            "carry declaration lie: the connector declares a different total",
-            'data-carry="288"',
-            'data-carry="266"',
-            "running total between these bars",
-        ),
-        (
-            "printed label mismatch: the text names a value no bar declares",
-            '>+64</text>',
-            '>+46</text>',
-            "no printed label states its value +64",
-        ),
-        (
-            "unsigned delta label: the printed bridge value drops its sign",
-            '>−38</text>',
-            '>38</text>',
-            "no printed label states its value -38",
-        ),
-        (
-            "unsigned delta declaration: data-value drops the sign",
-            'data-value="+22"',
-            'data-value="22"',
-            "explicit sign",
-        ),
-        (
-            "sign-treatment collapse: a decrease wears the increase fill",
-            '<rect x="400" y="131" width="96" height="36" fill="#f7f5f0" stroke="#475a6b" stroke-width="1" data-role="delta" data-value="-38"',
-            '<rect x="400" y="131" width="96" height="36" fill="rgba(71,90,107,0.15)" stroke="#475a6b" stroke-width="1" data-role="delta" data-value="-38"',
-            "share the same fill",
-        ),
-        (
-            "non-finite carry: a connector declares an unverifiable total",
-            'data-carry="240"',
-            'data-carry="nan"',
-            "non-numeric data-carry",
-        ),
-        (
-            "label stolen from elsewhere: the bar's own label is gone and a "
-            "decoy on the far side of the chart carries its number",
-            '<text x="448" y="179" fill="#475a6b" font-size="8" '
-            'font-family="\'IBM Plex Mono\', monospace" text-anchor="middle">\u2212 38</text>'.replace("\u2212 ", "\u2212"),
-            '<text x="5" y="5" fill="#475a6b" font-size="8" '
-            'font-family="\'IBM Plex Mono\', monospace" text-anchor="middle">\u2212 38</text>'.replace("\u2212 ", "\u2212"),
-            "no printed label states its value",
-        ),
-        (
-            "polarity swap on a lone decrease: the only fall wears the rise tint",
-            '<rect x="400" y="131" width="96" height="36" fill="#f7f5f0" stroke="#475a6b" stroke-width="1" data-role="delta" data-value="-38"',
-            '<rect x="400" y="131" width="96" height="36" fill="rgba(71,90,107,0.15)" stroke="#475a6b" stroke-width="1" data-role="delta" data-value="-38"',
-            "decreases require hollow paper",
-        ),
-        (
-            "element transform: a translated bar no longer occupies its declared coordinates",
-            '<rect x="256" y="131" width="96" height="61" fill="rgba(71,90,107,0.15)" stroke="#475a6b"',
-            '<rect transform="translate(0 80)" x="256" y="131" width="96" height="61" fill="rgba(71,90,107,0.15)" stroke="#475a6b"',
-            "waterfall bar carries transform",
-        ),
-        (
-            "ancestor transform: a group moves a bar away from its declared coordinates",
-            '<rect x="256" y="131" width="96" height="61" fill="rgba(71,90,107,0.15)" stroke="#475a6b" stroke-width="1" data-role="delta" data-value="+64" data-name="Headcount"/>',
-            '<g transform="translate(0 80)"><rect x="256" y="131" width="96" height="61" fill="rgba(71,90,107,0.15)" stroke="#475a6b" stroke-width="1" data-role="delta" data-value="+64" data-name="Headcount"/></g>',
-            "ancestor transform",
-        ),
-        (
-            "CSS transform: a matching rule can move verified bars after parsing",
-            "  </style>",
-            '    [data-role="delta"] { transform: translateY(80px); }\n  </style>',
-            "CSS 'transform' declaration",
-        ),
-        (
-            "second accent bar: the focal treatment repeats",
-            '<rect x="256" y="131" width="96" height="61" fill="rgba(71,90,107,0.15)" stroke="#475a6b"',
-            '<rect x="256" y="131" width="96" height="61" fill="rgba(13,122,106,0.12)" stroke="#0d7a6a"',
-            "at most one bar",
-        ),
-        (
-            "degenerate start: a zero start total has no scale to fit",
-            'data-role="total" data-value="240"',
-            'data-role="total" data-value="0"',
-            "totals must be positive",
-        ),
-        (
-            "zero delta: invisible ink that still occupies a column",
-            'data-role="delta" data-value="+22"',
-            'data-role="delta" data-value="+0"',
-            "zero delta",
-        ),
-        (
-            "missing contract: no bar declares its role and value",
-            'data-role="',
-            'data-gone="',
-            "data contract is missing",
-        ),
-    )
-
-    with tempfile.TemporaryDirectory() as tmp:
-        directory = Path(tmp)
-        bridge_paths: list[Path] = []
-        for index, (name, old, new, expected) in enumerate(cases):
-            if old not in source:
-                failures.append(f"fixture drift: {name} — mutation target not found in {GOOD.name}")
-                continue
-            mutated = source.replace(old, new)
-            path = write(directory, f"example-waterfall-mutant-{index}.html", mutated)
-            if name.startswith("bridge"):
-                bridge_paths.append(path)
-            code, output = run(str(path))
-            if code == 0:
-                failures.append(f"checker stayed quiet on: {name}")
-            elif code != 1 or "Traceback" in output:
-                failures.append(f"checker must return findings without crashing on {name}:\n{output}")
-            elif expected not in output:
-                failures.append(
-                    f"checker fired on {name} but without naming the lie "
-                    f"(wanted {expected!r}):\n{output}"
-                )
-            else:
-                print(f"OK: fails on {name}")
-
-        code, output = run(*(str(path) for path in bridge_paths), str(GOOD))
-        if code != 1 or "Traceback" in output or any(f"FAIL {path}" not in output for path in bridge_paths) or f"OK {GOOD}" not in output:
-            failures.append(f"geometry findings must not stop checks of remaining files:\n{output}")
-        else:
-            print("OK: bridge findings do not stop subsequent file checks")
-
-        # Usage contract: no arguments is an error, not a silent pass.
-        code, _ = run()
-        if code != 2:
-            failures.append(f"no-argument invocation must exit 2; got {code}")
-        else:
-            print("OK: usage error exits 2")
-
-    with tempfile.TemporaryDirectory() as tmp:
-        d = Path(tmp)
-        budget = decimal_budget(source, "1000000", cents=True)
-        small = decimal_budget(source, "0.001")
-        scientific = small.replace('data-value="0.240"', 'data-value="2.40e-1"')
-        decimal_cases = (
-            ("large dollars and cents", budget, True, ""),
-            ("small fractional units", small, True, ""),
-            ("equivalent exponent declaration", scientific, True, ""),
-            ("one-cent end mismatch", budget.replace('data-value="235999999.9"', 'data-value="235999999.91"'), False, "running total must conserve"),
-            ("one-cent carry mismatch", budget.replace('data-carry="240000000.1"', 'data-carry="240000000.11"'), False, "carry declares"),
-            ("one-cent printed mismatch", budget.replace('>+64000000.1</text>', '>+64000000.11</text>'), False, "no printed label"),
-            ("tiny real discrepancy", small.replace('data-value="0.236"', 'data-value="0.2360000001"'), False, "running total must conserve"),
-            ("nonzero underflow", source.replace('data-value="+64"', 'data-value="+1e-1000000000"'), False, "is not a number"),
-            ("running overflow", source.replace('data-value="240"', 'data-value="1.6e308"').replace('data-value="+64"', 'data-value="+1.6e308"'), False, "running total must remain finite"),
-        )
-        for index, (name, changed, expected_pass, fragment) in enumerate(decimal_cases):
-            code, output = run(str(write(d, f"decimal-{index}.html", changed)), timeout=10)
-            if (code == 0) != expected_pass or (not expected_pass and fragment not in output) or "Traceback" in output:
-                failures.append(f"decimal case {name} unexpected result: {output}")
-            else:
-                print(f"OK: decimal case {name}")
-
-    if failures:
-        print("\nFAIL verify-waterfall tests:")
-        for failure in failures:
-            print(f"  - {failure}")
-        return 1
-    print(f"\nOK: verify-waterfall passes {len(SHIPPED)} shipped files and fails all {len(cases)} mutations; 9 decimal controls pass")
-    return 0
+def swap(old, new, source=CHART) -> str:
+    assert old in source, old
+    return source.replace(old, new, 1)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+t = Cases("verify-waterfall")
+t.shipped()
+t.command()
+t.movers(chart, "bar 'Bar 1'")
+
+t.passes("an honest walk", CHART)
+t.passes("with a subtotal", chart(mid=2))
+t.passes("one focal bar", chart(paint={2: ("rgba(13,122,106,0.12)", "#0d7a6a")}))
+t.passes("the dark theme", chart(paper="#1b2733", paint={1: ("rgba(195,200,204,0.15)", "#c3c8cc"),
+                                                         2: ("#1b2733", "#c3c8cc"),
+                                                         3: ("rgba(195,200,204,0.15)", "#c3c8cc")}))
+t.passes("dollars and cents", CENTS)
+t.passes("fractions", chart(("0.064", "-0.038", "0.022"), "0.240", px=1000))
+t.passes("an exponent means the same number", swap('data-value="240"', 'data-value="2.40e2"'))
+
+t.fails("a step that does not add up", swap('data-value="+64"', 'data-value="+70"'), "'Bar 4'", "must conserve")
+t.fails("one cent out at the end", swap('data-value="288000000.2"', 'data-value="288000000.21"', CENTS), "must conserve")
+t.fails("one ten-billionth out", swap('data-value="0.288"', 'data-value="0.2880000001"',
+                                      chart(("0.064", "-0.038", "0.022"), "0.240", px=1000)), "must conserve")
+t.fails("below the floor", chart(("-300", "100")), "'Bar 1'", "below the zero floor")
+t.fails("an overflowing total", chart().replace('data-value="240"', 'data-value="1.6e308"')
+        .replace('data-value="+64"', 'data-value="+1.6e308"'), "must remain finite")
+t.fails("an underflowing value", swap('data-value="+64"', 'data-value="+1e-1000000000"'), "not a number")
+t.fails("a value that is no number", swap('data-value="+22"', 'data-value="lots"'), "'Bar 3'", "'lots'")
+t.fails("an unsigned step", swap('data-value="+22"', 'data-value="22"'), "'Bar 3'", "explicit sign")
+t.fails("a zero step", swap('data-value="+22"', 'data-value="+0"'), "'Bar 3'", "zero delta")
+t.fails("a zero start", swap('data-value="240"', 'data-value="0"'), "totals must be positive")
+t.fails("an unknown role", swap('data-role="delta"', 'data-role="gain"'), "'gain'")
+t.fails("no contract", CHART.replace('data-role="', 'data-was="'), "data contract is missing")
+t.fails("too few bars", chart(()), "only 2 bar(s)")
+t.fails("too many bars", chart(("1",) * 7), "budget of 8")
+t.fails("a walk that starts with a step", swap('data-role="total"', 'data-role="delta"'), "first bar")
+t.fails("a walk that ends with a subtotal", swap('data-role="total" data-value="288"', 'data-role="subtotal" data-value="288"'),
+        "last bar")
+t.fails("a total inside", swap('data-role="delta"', 'data-role="total"'), "call a resting point a subtotal")
+t.fails("two subtotals", chart(("64", "-38", "22", "5")).replace('data-role="delta"', 'data-role="subtotal"', 2), "2 subtotals")
+t.fails("no steps", CHART.replace('data-role="delta"', 'data-role="subtotal"'), "no step bars")
+t.fails("a bar without geometry", swap('width="96" ', ""), "'Bar 0'", "no readable x, y, width and height")
+t.fails("a flat bar", swap('height="64"', 'height="0"'), "'Bar 1'", "positive, finite")
+
+t.fails("a total drawn too tall", swap('y="112" width="96" height="288"', 'y="80" width="96" height="320"'),
+        "top edge of bar 'Bar 4'", "scale puts")
+t.fails("a stretched step", swap('height="64"', 'height="84"'), "bottom edge of bar 'Bar 1'")
+t.fails("a step raised at the top only", swap('y="96" width="96" height="64"', 'y="86" width="96" height="74"'),
+        "top edge of bar 'Bar 1'")
+
+carry = '<line x1="340" y1="96" x2="388" y2="96" data-carry="304"/>'
+t.fails("a missing carry", swap(carry, ""), "'Bar 1' and 'Bar 2'", "no carry spans it")
+t.fails("two carries in one gap", swap(carry, carry * 2), "2 carries")
+t.fails("a carry at the wrong level", swap(carry, carry.replace('"96"', '"120"')), "level sits at")
+t.fails("a carry declaring another total", swap('data-carry="266"', 'data-carry="288"'), "declares 288", "266")
+t.fails("one cent out on a carry", swap('data-carry="240000000.1"', 'data-carry="240000000.11"', CENTS), "carry declares")
+t.fails("a NaN carry", swap('data-carry="240"', 'data-carry="nan"'), "non-numeric data-carry")
+t.fails("a sloping carry", swap(carry, carry.replace('y2="96"', 'y2="99"')), "slopes")
+
+t.fails("a wrong printed number", swap(">+64<", ">+46<"), "'Bar 1'", "value +64")
+t.fails("one cent out in print", swap(">+64000000.1<", ">+64000000.11<", CENTS), "no printed label")
+t.fails("a fall printed without its sign", swap(">−38<", ">38<"), "value -38", "explicit sign")
+t.fails("the label moved elsewhere", swap('<text x="436"', '<text x="5"'), "'Bar 2'", "no printed label")
+t.fails("a label faded out", swap('<text x="436"', '<text opacity="0" x="436"'), "'Bar 2'", "no printed label")
+
+t.fails("a fall wearing the rise tint", chart(paint={2: (TINT, MUTED)}), "'Bar 2'", "hollow paper")
+t.fails("both directions alike", chart(paint={2: (TINT, MUTED)}), "share the same fill")
+t.fails("two rise fills", chart(paint={3: ("#eee", MUTED)}), "increases must share one fill")
+for ink in ("#0d7a6a", "#4cc4ad", "rgb(13,122,106)"):
+    t.fails(f"two accents {ink}", chart(paint={1: (TINT, ink), 3: (TINT, ink)}), "at most one bar")
+
+sys.exit(t.done())

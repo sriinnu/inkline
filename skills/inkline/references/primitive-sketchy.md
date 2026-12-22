@@ -1,43 +1,33 @@
-# Sketchy Filter (hand-drawn variant)
+# Sketchy filter
 
-Optional displacement filter that wobbles every stroke and edge slightly — turns any minimal variant into a hand-drawn "editorial" register without changing layout. Use when the diagram accompanies an essay rather than technical docs.
+A small SVG filter that makes lines waver, as if drawn by hand. It changes how shapes look and nothing about where they are. Use it when a figure should read as a working sketch or sits inside an essay. Leave it off for reference documentation, dense figures and tight alignments, where the wobble reads as noise. Check dark variants by eye before you ship them.
 
-## Grammar
+## Markup
+
+The section blueprint variant (`assets/example-section-blueprint.html`) uses it on its structure layer:
 
 ```svg
 <defs>
-  <filter id="sketchy" x="-2%" y="-2%" width="104%" height="104%">
+  <filter id="{slug}-sketchy" x="-2%" y="-2%" width="104%" height="104%">
     <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4"/>
     <feDisplacementMap in="SourceGraphic" scale="1.5"/>
   </filter>
 </defs>
-
-<!-- Apply to a group wrapping shapes — NOT text -->
-<g filter="url(#sketchy)">
-  <!-- rects, paths, circles, lines go here -->
+<g data-role="structure" filter="url(#{slug}-sketchy)">
+  <!-- shapes only -->
 </g>
-
-<!-- Text sits OUTSIDE the filtered group — legibility stays crisp -->
-<text ...>Labels go here</text>
+<g>
+  <!-- every <text> element -->
+</g>
 ```
 
-## Tuning
+Text never goes inside the filtered group: displaced letters are hard to read. Prefix the id with the diagram slug so two figures on one page do not collide.
 
-| Parameter | Range | Effect |
-|---|---|---|
-| `baseFrequency` | 0.01–0.04 | Lower = lazy wavy lines; higher = jittery. 0.02 default. |
-| `numOctaves` | 1–3 | More = more noise detail. 2 is plenty. |
-| `scale` | 1–6 | 1 barely-there, 1.5 default, 2 visible, 4+ cartoon. |
-| `seed` | integer | Swap for a different random pattern. |
+## Settings
 
-## Critical rule
-Filter shapes, NOT text. Displacement-mapped text becomes illegible. Structure your SVG so text is in a sibling group outside the filtered group.
-
-## When to use
-- Essay / blog post / newsletter where the diagram is the hero of a narrative page.
-- "Working sketch" register — showing something is mid-thought, not final architecture.
-
-## When not to use
-- Technical documentation (precision matters).
-- Diagrams with dense labels or tight alignments (filter reads as noise).
-- Dark variants — wobble reads as artifact on dark backgrounds. Test first.
+| Attribute | Default | Range | Higher value gives |
+|---|---|---|---|
+| `scale` | 1.5 | 1 to 6 | A larger wobble; 4 and above looks like a cartoon |
+| `baseFrequency` | 0.02 | 0.01 to 0.04 | A shorter, more jittery wave |
+| `numOctaves` | 2 | 1 to 3 | Finer noise on top of the wave |
+| `seed` | 4 | any integer | A different pattern, not a stronger one |

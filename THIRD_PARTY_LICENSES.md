@@ -34,13 +34,13 @@ The MIT license is reproduced in full at https://github.com/log-z/logos/blob/mai
 
 The MIT license is reproduced in full at https://github.com/devicons/devicon/blob/master/LICENSE.
 
-## Fraunces, IBM Plex Sans, IBM Plex Mono
+## Fraunces, IBM Plex Sans, Paper Mono
 
 - **License:** SIL Open Font License 1.1
-- **Upstream:** https://github.com/undercasetype/Fraunces and https://github.com/IBM/plex
-- **Used in:** the default skin's typography. Generated diagrams load them from Google Fonts at view time (or fall back to system fonts in `system` font mode); `assets/logo-wordmark*.svg` names Fraunces as live text. No font file is bundled.
+- **Upstream:** https://github.com/undercasetype/Fraunces https://github.com/IBM/plex and https://github.com/paper-design/paper-mono
+- **Used in:** the default skin's typography. Generated diagrams load the first two from Google Fonts and Paper Mono from jsDelivr at view time (or fall back to system fonts in `system` font mode); `assets/logo-wordmark*.svg` names Fraunces as live text. No font file is bundled.
 
-The licenses are reproduced in full at https://github.com/google/fonts/blob/main/ofl/fraunces/OFL.txt and https://github.com/IBM/plex/blob/master/LICENSE.txt.
+The licenses are reproduced in full at https://github.com/google/fonts/blob/main/ofl/fraunces/OFL.txt, https://github.com/IBM/plex/blob/master/LICENSE.txt and https://github.com/paper-design/paper-mono/blob/v1.000/OFL.txt.
 
 ## diagram-design
 

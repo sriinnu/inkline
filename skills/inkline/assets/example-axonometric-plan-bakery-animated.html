@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Neighbourhood bakery · From oven to counter</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root {
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+      --motion-step: 600ms; --motion-hold: 900ms; --motion-ease: cubic-bezier(.2,.8,.2,1);
+    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
+    .motion-ready [data-motion-item] { transform-box: fill-box; transform-origin: center; transition: opacity var(--motion-step) var(--motion-ease), transform var(--motion-step) var(--motion-ease); }
+    .motion-ready [data-motion-item]:where(:not(.is-visible)) { opacity: .12; transform: translateY(8px); }
+    [data-motion-controls] { display: none; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 24px; }
+    .motion-ready [data-motion-controls] { display: flex; }
+    [data-motion-controls][hidden] { display: none !important; }
+    [data-motion-controls] button { min-width: 48px; min-height: 44px; margin-right: -1px; padding: 0 16px; border: 1px solid var(--color-muted); background: none; color: var(--color-ink); font: 500 14px/1 var(--font-sans); cursor: pointer; }
+    [data-motion-controls] button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+    [data-motion-controls] button:disabled { color: var(--color-soft); border-style: dashed; cursor: default; }
+    [data-motion-controls] button:focus-visible { position: relative; outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    .count, .keys { margin-left: 16px; color: var(--color-muted); font: 400 12px/1.4 var(--font-mono); }
+    .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html[data-motion] [data-motion-controls], html[data-motion] [data-motion-decorative] { display: none !important; }
+    html[data-motion] [data-motion-item] { animation: none !important; transition: none !important; }
+    html[data-motion="static"] [data-motion-item] { opacity: 1 !important; transform: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+      [data-motion-item] { opacity: 1 !important; transform: none !important; }
+      [data-motion-controls], [data-motion-decorative] { display: none !important; }
+    }
+    @media print {
+      [data-motion-item] { opacity: 1 !important; transform: none !important; }
+      [data-motion-controls], [data-motion-decorative] { display: none !important; }
+    }
+    .motion-ready [data-motion-item][data-appear]:not(.is-visible) { opacity: 0; transform: translateY(-16px); transition: none; }
+  </style>
+</head>
+<body>
+  <main class="sheet" data-motion-root data-motion-mode="reveal" data-step-count="3" data-step-current="3" data-frame="static" data-static-frame="complete">
+    <header class="masthead">
+      <h1>Neighbourhood bakery · From oven to counter</h1>
+      <p class="kicker">Axonometric plan</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="axonometric-plan-bakery-animated-title axonometric-plan-bakery-animated-desc">
+        <title id="axonometric-plan-bakery-animated-title">Neighbourhood bakery · From oven to counter</title>
+        <desc id="axonometric-plan-bakery-animated-desc">Axonometric floor plan of a bakery with a bake room, a cold store, a shop counter and a small cafe, with the bake room as the focal room.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <g data-axo-plan data-origin="448 76">
+        <g data-plate data-rect="0 0 380 280 0" data-z="0" data-t="6"><path data-role="silhouette" d="M 168 210 L 168 210 L 448 70 L 448 70 L 828 260 L 828 260 L 828 266 L 828 266 L 548 406 L 548 406 L 168 216 L 168 216 Z" fill="#ffffff"/><path d="M 168 210 L 168 210 L 548 400 L 548 400 L 548 406 L 548 406 L 168 216 L 168 216 Z" fill="rgba(27,39,51,0.07)"/><path d="M 548 400 L 548 400 L 828 260 L 828 260 L 828 266 L 828 266 L 548 406 L 548 406 Z" fill="rgba(27,39,51,0.15)"/><path d="M 168 210 L 168 210 L 548 400 L 548 400 L 828 260 L 828 260 M 548 400 L 548 406" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 168 210 L 168 210 L 448 70 L 448 70 L 828 260 L 828 260 L 828 266 L 828 266 L 548 406 L 548 406 L 168 216 L 168 216 Z" fill="none" stroke="#1b2733" stroke-width="1.2" stroke-linejoin="round"/></g>
+        <g data-room data-name="Bake room" data-rect="6 6 238 130 0" data-focal><path d="M 556 254 L 556 254 L 324 138 L 324 138 L 448 76 L 448 76 L 680 192 L 680 192 Z" fill="rgba(13,122,106,0.12)"/></g>
+        <g data-room data-name="Cold store" data-rect="244 6 374 130 0"></g>
+        <g data-room data-name="Counter" data-rect="6 136 374 200 0"></g>
+        <g data-room data-name="Cafe" data-rect="6 200 374 274 0"></g>
+        <g data-box data-rect="0 0 380 6 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 442 51 L 442 51 L 448 48 L 448 48 L 828 238 L 828 238 L 828 260 L 828 260 L 822 263 L 822 263 L 442 73 L 442 73 Z" fill="#ffffff"/><path d="M 442 51 L 442 51 L 822 241 L 822 241 L 822 263 L 822 263 L 442 73 L 442 73 Z" fill="rgba(27,39,51,0.07)"/><path d="M 822 241 L 822 241 L 828 238 L 828 238 L 828 260 L 828 260 L 822 263 L 822 263 Z" fill="rgba(27,39,51,0.15)"/><path d="M 442 51 L 442 51 L 822 241 L 822 241 L 828 238 L 828 238 M 822 241 L 822 263" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 442 51 L 442 51 L 448 48 L 448 48 L 828 238 L 828 238 L 828 260 L 828 260 L 822 263 L 822 263 L 442 73 L 442 73 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-box data-rect="0 6 6 280 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 168 188 L 168 188 L 442 51 L 442 51 L 448 54 L 448 54 L 448 76 L 448 76 L 174 213 L 174 213 L 168 210 L 168 210 Z" fill="#ffffff"/><path d="M 168 188 L 168 188 L 174 191 L 174 191 L 174 213 L 174 213 L 168 210 L 168 210 Z" fill="rgba(27,39,51,0.07)"/><path d="M 174 191 L 174 191 L 448 54 L 448 54 L 448 76 L 448 76 L 174 213 L 174 213 Z" fill="rgba(27,39,51,0.15)"/><path d="M 168 188 L 168 188 L 174 191 L 174 191 L 448 54 L 448 54 M 174 191 L 174 213" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 168 188 L 168 188 L 442 51 L 442 51 L 448 54 L 448 54 L 448 76 L 448 76 L 174 213 L 174 213 L 168 210 L 168 210 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-motion-item data-step="1" data-appear aria-label="The bake room: ovens, mixer and bench"><g data-box data-rect="26 14 70 48 0" data-z="6" data-h="34" data-kind="furniture"><path data-role="silhouette" d="M 426 73 L 426 73 L 460 56 L 460 56 L 504 78 L 504 78 L 504 112 L 504 112 L 470 129 L 470 129 L 426 107 L 426 107 Z" fill="#ffffff"/><path d="M 426 73 L 426 73 L 470 95 L 470 95 L 470 129 L 470 129 L 426 107 L 426 107 Z" fill="rgba(27,39,51,0.07)"/><path d="M 470 95 L 470 95 L 504 78 L 504 78 L 504 112 L 504 112 L 470 129 L 470 129 Z" fill="rgba(27,39,51,0.15)"/><path d="M 470 92 L 470 92 L 432 73 L 432 73 L 460 59 L 460 59 L 498 78 L 498 78 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 426 73 L 426 73 L 470 95 L 470 95 L 504 78 L 504 78 M 470 95 L 470 129" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 426 73 L 426 73 L 460 56 L 460 56 L 504 78 L 504 78 L 504 112 L 504 112 L 470 129 L 470 129 L 426 107 L 426 107 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="82 14 126 48 0" data-z="6" data-h="34" data-kind="furniture"><path data-role="silhouette" d="M 482 101 L 482 101 L 516 84 L 516 84 L 560 106 L 560 106 L 560 140 L 560 140 L 526 157 L 526 157 L 482 135 L 482 135 Z" fill="#ffffff"/><path d="M 482 101 L 482 101 L 526 123 L 526 123 L 526 157 L 526 157 L 482 135 L 482 135 Z" fill="rgba(27,39,51,0.07)"/><path d="M 526 123 L 526 123 L 560 106 L 560 106 L 560 140 L 560 140 L 526 157 L 526 157 Z" fill="rgba(27,39,51,0.15)"/><path d="M 526 120 L 526 120 L 488 101 L 488 101 L 516 87 L 516 87 L 554 106 L 554 106 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 482 101 L 482 101 L 526 123 L 526 123 L 560 106 L 560 106 M 526 123 L 526 157" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 482 101 L 482 101 L 516 84 L 516 84 L 560 106 L 560 106 L 560 140 L 560 140 L 526 157 L 526 157 L 482 135 L 482 135 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="40 76 196 102 0" data-z="6" data-h="16" data-kind="furniture"><path data-role="silhouette" d="M 386 125 L 386 125 L 412 112 L 412 112 L 568 190 L 568 190 L 568 206 L 568 206 L 542 219 L 542 219 L 386 141 L 386 141 Z" fill="#ffffff"/><path d="M 386 125 L 386 125 L 542 203 L 542 203 L 542 219 L 542 219 L 386 141 L 386 141 Z" fill="rgba(27,39,51,0.07)"/><path d="M 542 203 L 542 203 L 568 190 L 568 190 L 568 206 L 568 206 L 542 219 L 542 219 Z" fill="rgba(27,39,51,0.15)"/><path d="M 542 200 L 542 200 L 392 125 L 392 125 L 412 115 L 412 115 L 562 190 L 562 190 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 386 125 L 386 125 L 542 203 L 542 203 L 568 190 L 568 190 M 542 203 L 542 219" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 386 125 L 386 125 L 412 112 L 412 112 L 568 190 L 568 190 L 568 206 L 568 206 L 542 219 L 542 219 L 386 141 L 386 141 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="164 18 190 44 0" data-z="6" data-h="26" data-kind="furniture"><path data-role="silhouette" d="M 568 148 L 568 148 L 594 135 L 594 135 L 620 148 L 620 148 L 620 174 L 620 174 L 594 187 L 594 187 L 568 174 L 568 174 Z" fill="#ffffff"/><path d="M 568 148 L 568 148 L 594 161 L 594 161 L 594 187 L 594 187 L 568 174 L 568 174 Z" fill="rgba(27,39,51,0.07)"/><path d="M 594 161 L 594 161 L 620 148 L 620 148 L 620 174 L 620 174 L 594 187 L 594 187 Z" fill="rgba(27,39,51,0.15)"/><path d="M 568 148 L 568 148 L 594 161 L 594 161 L 620 148 L 620 148 M 594 161 L 594 187" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 568 148 L 568 148 L 594 135 L 594 135 L 620 148 L 620 148 L 620 174 L 620 174 L 594 187 L 594 187 L 568 174 L 568 174 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g></g>
+        <g data-box data-rect="6 130 160 136 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 318 119 L 318 119 L 324 116 L 324 116 L 478 193 L 478 193 L 478 215 L 478 215 L 472 218 L 472 218 L 318 141 L 318 141 Z" fill="#ffffff"/><path d="M 318 119 L 318 119 L 472 196 L 472 196 L 472 218 L 472 218 L 318 141 L 318 141 Z" fill="rgba(27,39,51,0.07)"/><path d="M 472 196 L 472 196 L 478 193 L 478 193 L 478 215 L 478 215 L 472 218 L 472 218 Z" fill="rgba(27,39,51,0.15)"/><path d="M 318 119 L 318 119 L 472 196 L 472 196 L 478 193 L 478 193 M 472 196 L 472 218" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 318 119 L 318 119 L 324 116 L 324 116 L 478 193 L 478 193 L 478 215 L 478 215 L 472 218 L 472 218 L 318 141 L 318 141 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-box data-rect="238 6 244 58 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 628 196 L 628 196 L 680 170 L 680 170 L 686 173 L 686 173 L 686 195 L 686 195 L 634 221 L 634 221 L 628 218 L 628 218 Z" fill="#ffffff"/><path d="M 628 196 L 628 196 L 634 199 L 634 199 L 634 221 L 634 221 L 628 218 L 628 218 Z" fill="rgba(27,39,51,0.07)"/><path d="M 634 199 L 634 199 L 686 173 L 686 173 L 686 195 L 686 195 L 634 221 L 634 221 Z" fill="rgba(27,39,51,0.15)"/><path d="M 628 196 L 628 196 L 634 199 L 634 199 L 686 173 L 686 173 M 634 199 L 634 221" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 628 196 L 628 196 L 680 170 L 680 170 L 686 173 L 686 173 L 686 195 L 686 195 L 634 221 L 634 221 L 628 218 L 628 218 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-box data-rect="262 22 354 36 0" data-z="6" data-h="40" data-kind="rack"><path data-role="silhouette" d="M 674 179 L 674 179 L 688 172 L 688 172 L 780 218 L 780 218 L 780 258 L 780 258 L 766 265 L 766 265 L 674 219 L 674 219 Z" fill="#ffffff"/><path d="M 674 179 L 674 179 L 766 225 L 766 225 L 766 265 L 766 265 L 674 219 L 674 219 Z" fill="rgba(27,39,51,0.07)"/><path d="M 766 225 L 766 225 L 780 218 L 780 218 L 780 258 L 780 258 L 766 265 L 766 265 Z" fill="rgba(27,39,51,0.15)"/><path d="M 674 205 L 766 251 L 780 244" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 674 191 L 766 237 L 780 230" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><line x1="704.67" y1="234.33" x2="704.67" y2="194.33" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><line x1="735.33" y1="249.67" x2="735.33" y2="209.67" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 674 179 L 674 179 L 766 225 L 766 225 L 780 218 L 780 218 M 766 225 L 766 265" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 674 179 L 674 179 L 688 172 L 688 172 L 780 218 L 780 218 L 780 258 L 780 258 L 766 265 L 766 265 L 674 219 L 674 219 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g>
+        <g data-box data-rect="262 68 354 82 0" data-z="6" data-h="40" data-kind="rack"><path data-role="silhouette" d="M 628 202 L 628 202 L 642 195 L 642 195 L 734 241 L 734 241 L 734 281 L 734 281 L 720 288 L 720 288 L 628 242 L 628 242 Z" fill="#ffffff"/><path d="M 628 202 L 628 202 L 720 248 L 720 248 L 720 288 L 720 288 L 628 242 L 628 242 Z" fill="rgba(27,39,51,0.07)"/><path d="M 720 248 L 720 248 L 734 241 L 734 241 L 734 281 L 734 281 L 720 288 L 720 288 Z" fill="rgba(27,39,51,0.15)"/><path d="M 628 228 L 720 274 L 734 267" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 628 214 L 720 260 L 734 253" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><line x1="658.67" y1="257.33" x2="658.67" y2="217.33" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><line x1="689.33" y1="272.67" x2="689.33" y2="232.67" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 628 202 L 628 202 L 720 248 L 720 248 L 734 241 L 734 241 M 720 248 L 720 288" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 628 202 L 628 202 L 642 195 L 642 195 L 734 241 L 734 241 L 734 281 L 734 281 L 720 288 L 720 288 L 628 242 L 628 242 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g>
+        <g data-box data-rect="238 104 244 130 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 556 232 L 556 232 L 582 219 L 582 219 L 588 222 L 588 222 L 588 244 L 588 244 L 562 257 L 562 257 L 556 254 L 556 254 Z" fill="#ffffff"/><path d="M 556 232 L 556 232 L 562 235 L 562 235 L 562 257 L 562 257 L 556 254 L 556 254 Z" fill="rgba(27,39,51,0.07)"/><path d="M 562 235 L 562 235 L 588 222 L 588 222 L 588 244 L 588 244 L 562 257 L 562 257 Z" fill="rgba(27,39,51,0.15)"/><path d="M 556 232 L 556 232 L 562 235 L 562 235 L 588 222 L 588 222 M 562 235 L 562 257" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 556 232 L 556 232 L 582 219 L 582 219 L 588 222 L 588 222 L 588 244 L 588 244 L 562 257 L 562 257 L 556 254 L 556 254 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-box data-rect="214 130 374 136 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 526 223 L 526 223 L 532 220 L 532 220 L 692 300 L 692 300 L 692 322 L 692 322 L 686 325 L 686 325 L 526 245 L 526 245 Z" fill="#ffffff"/><path d="M 526 223 L 526 223 L 686 303 L 686 303 L 686 325 L 686 325 L 526 245 L 526 245 Z" fill="rgba(27,39,51,0.07)"/><path d="M 686 303 L 686 303 L 692 300 L 692 300 L 692 322 L 692 322 L 686 325 L 686 325 Z" fill="rgba(27,39,51,0.15)"/><path d="M 526 223 L 526 223 L 686 303 L 686 303 L 692 300 L 692 300 M 686 303 L 686 325" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 526 223 L 526 223 L 532 220 L 532 220 L 692 300 L 692 300 L 692 322 L 692 322 L 686 325 L 686 325 L 526 245 L 526 245 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-motion-item data-step="2" data-appear aria-label="The shop: bread shelves and counter"><g data-box data-rect="14 148 28 236 0" data-z="6" data-h="30" data-kind="rack"><path data-role="silhouette" d="M 226 165 L 226 165 L 314 121 L 314 121 L 328 128 L 328 128 L 328 158 L 328 158 L 240 202 L 240 202 L 226 195 L 226 195 Z" fill="#ffffff"/><path d="M 226 165 L 226 165 L 240 172 L 240 172 L 240 202 L 240 202 L 226 195 L 226 195 Z" fill="rgba(27,39,51,0.07)"/><path d="M 240 172 L 240 172 L 328 128 L 328 128 L 328 158 L 328 158 L 240 202 L 240 202 Z" fill="rgba(27,39,51,0.15)"/><path d="M 226 181 L 240 188 L 328 144" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 226 167 L 240 174 L 328 130" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 226 165 L 226 165 L 240 172 L 240 172 L 328 128 L 328 128 M 240 172 L 240 202" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 226 165 L 226 165 L 314 121 L 314 121 L 328 128 L 328 128 L 328 158 L 328 158 L 240 202 L 240 202 L 226 195 L 226 195 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="62 168 214 188 0" data-z="6" data-h="20" data-kind="furniture"><path data-role="silhouette" d="M 322 175 L 322 175 L 342 165 L 342 165 L 494 241 L 494 241 L 494 261 L 494 261 L 474 271 L 474 271 L 322 195 L 322 195 Z" fill="#ffffff"/><path d="M 322 175 L 322 175 L 474 251 L 474 251 L 474 271 L 474 271 L 322 195 L 322 195 Z" fill="rgba(27,39,51,0.07)"/><path d="M 474 251 L 474 251 L 494 241 L 494 241 L 494 261 L 494 261 L 474 271 L 474 271 Z" fill="rgba(27,39,51,0.15)"/><path d="M 474 248 L 474 248 L 328 175 L 328 175 L 342 168 L 342 168 L 488 241 L 488 241 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 322 175 L 322 175 L 474 251 L 474 251 L 494 241 L 494 241 M 474 251 L 474 271" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 322 175 L 322 175 L 342 165 L 342 165 L 494 241 L 494 241 L 494 261 L 494 261 L 474 271 L 474 271 L 322 195 L 322 195 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="224 168 258 188 0" data-z="6" data-h="28" data-kind="furniture"><path data-role="silhouette" d="M 484 248 L 484 248 L 504 238 L 504 238 L 538 255 L 538 255 L 538 283 L 538 283 L 518 293 L 518 293 L 484 276 L 484 276 Z" fill="#ffffff"/><path d="M 484 248 L 484 248 L 518 265 L 518 265 L 518 293 L 518 293 L 484 276 L 484 276 Z" fill="rgba(27,39,51,0.07)"/><path d="M 518 265 L 518 265 L 538 255 L 538 255 L 538 283 L 538 283 L 518 293 L 518 293 Z" fill="rgba(27,39,51,0.15)"/><path d="M 518 262 L 518 262 L 490 248 L 490 248 L 504 241 L 504 241 L 532 255 L 532 255 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 484 248 L 484 248 L 518 265 L 518 265 L 538 255 L 538 255 M 518 265 L 518 293" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 484 248 L 484 248 L 504 238 L 504 238 L 538 255 L 538 255 L 538 283 L 538 283 L 518 293 L 518 293 L 484 276 L 484 276 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g></g>
+        <g data-box data-rect="6 274 60 280 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 174 191 L 174 191 L 180 188 L 180 188 L 234 215 L 234 215 L 234 237 L 234 237 L 228 240 L 228 240 L 174 213 L 174 213 Z" fill="#ffffff"/><path d="M 174 191 L 174 191 L 228 218 L 228 218 L 228 240 L 228 240 L 174 213 L 174 213 Z" fill="rgba(27,39,51,0.07)"/><path d="M 228 218 L 228 218 L 234 215 L 234 215 L 234 237 L 234 237 L 228 240 L 228 240 Z" fill="rgba(27,39,51,0.15)"/><path d="M 174 191 L 174 191 L 228 218 L 228 218 L 234 215 L 234 215 M 228 218 L 228 240" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 174 191 L 174 191 L 180 188 L 180 188 L 234 215 L 234 215 L 234 237 L 234 237 L 228 240 L 228 240 L 174 213 L 174 213 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-motion-item data-step="3" data-appear aria-label="The cafe: tables and the window bench"><g data-box data-rect="121 225 143 247 11" data-z="6" data-h="12" data-kind="furniture"><path data-role="silhouette" d="M 328.44 242 A 15.56 7.78 0 0 1 333 236.5 L 333 236.5 A 15.56 7.78 0 0 1 355 236.5 L 355 236.5 A 15.56 7.78 0 0 1 359.56 242 L 359.56 254 A 15.56 7.78 0 0 1 355 259.5 L 355 259.5 A 15.56 7.78 0 0 1 333 259.5 L 333 259.5 A 15.56 7.78 0 0 1 328.44 254 Z" fill="#ffffff"/><path d="M 328.44 242 A 15.56 7.78 0 0 0 333 247.5 L 333 247.5 A 15.56 7.78 0 0 0 344 249.78 L 344 261.78 A 15.56 7.78 0 0 1 333 259.5 L 333 259.5 A 15.56 7.78 0 0 1 328.44 254 Z" fill="rgba(27,39,51,0.07)"/><path d="M 344 249.78 A 15.56 7.78 0 0 0 355 247.5 L 355 247.5 A 15.56 7.78 0 0 0 359.56 242 L 359.56 254 A 15.56 7.78 0 0 1 355 259.5 L 355 259.5 A 15.56 7.78 0 0 1 344 261.78 Z" fill="rgba(27,39,51,0.15)"/><path d="M 352 246 A 11.31 5.66 0 0 1 336 246 L 336 246 A 11.31 5.66 0 0 1 336 238 L 336 238 A 11.31 5.66 0 0 1 352 238 L 352 238 A 11.31 5.66 0 0 1 352 246 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 328.44 242 A 15.56 7.78 0 0 0 333 247.5 L 333 247.5 A 15.56 7.78 0 0 0 355 247.5 L 355 247.5 A 15.56 7.78 0 0 0 359.56 242" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 328.44 242 A 15.56 7.78 0 0 1 333 236.5 L 333 236.5 A 15.56 7.78 0 0 1 355 236.5 L 355 236.5 A 15.56 7.78 0 0 1 359.56 242 L 359.56 254 A 15.56 7.78 0 0 1 355 259.5 L 355 259.5 A 15.56 7.78 0 0 1 333 259.5 L 333 259.5 A 15.56 7.78 0 0 1 328.44 254 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="189 225 211 247 11" data-z="6" data-h="12" data-kind="furniture"><path data-role="silhouette" d="M 396.44 276 A 15.56 7.78 0 0 1 401 270.5 L 401 270.5 A 15.56 7.78 0 0 1 423 270.5 L 423 270.5 A 15.56 7.78 0 0 1 427.56 276 L 427.56 288 A 15.56 7.78 0 0 1 423 293.5 L 423 293.5 A 15.56 7.78 0 0 1 401 293.5 L 401 293.5 A 15.56 7.78 0 0 1 396.44 288 Z" fill="#ffffff"/><path d="M 396.44 276 A 15.56 7.78 0 0 0 401 281.5 L 401 281.5 A 15.56 7.78 0 0 0 412 283.78 L 412 295.78 A 15.56 7.78 0 0 1 401 293.5 L 401 293.5 A 15.56 7.78 0 0 1 396.44 288 Z" fill="rgba(27,39,51,0.07)"/><path d="M 412 283.78 A 15.56 7.78 0 0 0 423 281.5 L 423 281.5 A 15.56 7.78 0 0 0 427.56 276 L 427.56 288 A 15.56 7.78 0 0 1 423 293.5 L 423 293.5 A 15.56 7.78 0 0 1 412 295.78 Z" fill="rgba(27,39,51,0.15)"/><path d="M 420 280 A 11.31 5.66 0 0 1 404 280 L 404 280 A 11.31 5.66 0 0 1 404 272 L 404 272 A 11.31 5.66 0 0 1 420 272 L 420 272 A 11.31 5.66 0 0 1 420 280 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 396.44 276 A 15.56 7.78 0 0 0 401 281.5 L 401 281.5 A 15.56 7.78 0 0 0 423 281.5 L 423 281.5 A 15.56 7.78 0 0 0 427.56 276" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 396.44 276 A 15.56 7.78 0 0 1 401 270.5 L 401 270.5 A 15.56 7.78 0 0 1 423 270.5 L 423 270.5 A 15.56 7.78 0 0 1 427.56 276 L 427.56 288 A 15.56 7.78 0 0 1 423 293.5 L 423 293.5 A 15.56 7.78 0 0 1 401 293.5 L 401 293.5 A 15.56 7.78 0 0 1 396.44 288 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="279 213 301 235 11" data-z="6" data-h="12" data-kind="furniture"><path data-role="silhouette" d="M 498.44 315 A 15.56 7.78 0 0 1 503 309.5 L 503 309.5 A 15.56 7.78 0 0 1 525 309.5 L 525 309.5 A 15.56 7.78 0 0 1 529.56 315 L 529.56 327 A 15.56 7.78 0 0 1 525 332.5 L 525 332.5 A 15.56 7.78 0 0 1 503 332.5 L 503 332.5 A 15.56 7.78 0 0 1 498.44 327 Z" fill="#ffffff"/><path d="M 498.44 315 A 15.56 7.78 0 0 0 503 320.5 L 503 320.5 A 15.56 7.78 0 0 0 514 322.78 L 514 334.78 A 15.56 7.78 0 0 1 503 332.5 L 503 332.5 A 15.56 7.78 0 0 1 498.44 327 Z" fill="rgba(27,39,51,0.07)"/><path d="M 514 322.78 A 15.56 7.78 0 0 0 525 320.5 L 525 320.5 A 15.56 7.78 0 0 0 529.56 315 L 529.56 327 A 15.56 7.78 0 0 1 525 332.5 L 525 332.5 A 15.56 7.78 0 0 1 514 334.78 Z" fill="rgba(27,39,51,0.15)"/><path d="M 522 319 A 11.31 5.66 0 0 1 506 319 L 506 319 A 11.31 5.66 0 0 1 506 311 L 506 311 A 11.31 5.66 0 0 1 522 311 L 522 311 A 11.31 5.66 0 0 1 522 319 Z" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.6"/><path d="M 498.44 315 A 15.56 7.78 0 0 0 503 320.5 L 503 320.5 A 15.56 7.78 0 0 0 525 320.5 L 525 320.5 A 15.56 7.78 0 0 0 529.56 315" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 498.44 315 A 15.56 7.78 0 0 1 503 309.5 L 503 309.5 A 15.56 7.78 0 0 1 525 309.5 L 525 309.5 A 15.56 7.78 0 0 1 529.56 315 L 529.56 327 A 15.56 7.78 0 0 1 525 332.5 L 525 332.5 A 15.56 7.78 0 0 1 503 332.5 L 503 332.5 A 15.56 7.78 0 0 1 498.44 327 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g><g data-box data-rect="354 152 368 252 0" data-z="6" data-h="8" data-kind="furniture"><path data-role="silhouette" d="M 550 365 L 550 365 L 650 315 L 650 315 L 664 322 L 664 322 L 664 330 L 664 330 L 564 380 L 564 380 L 550 373 L 550 373 Z" fill="#ffffff"/><path d="M 550 365 L 550 365 L 564 372 L 564 372 L 564 380 L 564 380 L 550 373 L 550 373 Z" fill="rgba(27,39,51,0.07)"/><path d="M 564 372 L 564 372 L 664 322 L 664 322 L 664 330 L 664 330 L 564 380 L 564 380 Z" fill="rgba(27,39,51,0.15)"/><path d="M 550 365 L 550 365 L 564 372 L 564 372 L 664 322 L 664 322 M 564 372 L 564 380" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 550 365 L 550 365 L 650 315 L 650 315 L 664 322 L 664 322 L 664 330 L 664 330 L 564 380 L 564 380 L 550 373 L 550 373 Z" fill="none" stroke="#1b2733" stroke-width="0.8" stroke-linejoin="round"/></g></g>
+        <g data-box data-rect="374 6 380 274 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 548 372 L 548 372 L 816 238 L 816 238 L 822 241 L 822 241 L 822 263 L 822 263 L 554 397 L 554 397 L 548 394 L 548 394 Z" fill="#ffffff"/><path d="M 548 372 L 548 372 L 554 375 L 554 375 L 554 397 L 554 397 L 548 394 L 548 394 Z" fill="rgba(27,39,51,0.07)"/><path d="M 554 375 L 554 375 L 822 241 L 822 241 L 822 263 L 822 263 L 554 397 L 554 397 Z" fill="rgba(27,39,51,0.15)"/><path d="M 548 372 L 548 372 L 554 375 L 554 375 L 822 241 L 822 241 M 554 375 L 554 397" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 548 372 L 548 372 L 816 238 L 816 238 L 822 241 L 822 241 L 822 263 L 822 263 L 554 397 L 554 397 L 548 394 L 548 394 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-box data-rect="108 274 374 280 0" data-z="6" data-h="22" data-kind="wall"><path data-role="silhouette" d="M 276 242 L 276 242 L 282 239 L 282 239 L 548 372 L 548 372 L 548 394 L 548 394 L 542 397 L 542 397 L 276 264 L 276 264 Z" fill="#ffffff"/><path d="M 276 242 L 276 242 L 542 375 L 542 375 L 542 397 L 542 397 L 276 264 L 276 264 Z" fill="rgba(27,39,51,0.07)"/><path d="M 542 375 L 542 375 L 548 372 L 548 372 L 548 394 L 548 394 L 542 397 L 542 397 Z" fill="rgba(27,39,51,0.15)"/><path d="M 276 242 L 276 242 L 542 375 L 542 375 L 548 372 L 548 372 M 542 375 L 542 397" fill="none" stroke="rgba(27,39,51,0.55)" stroke-width="0.8"/><path d="M 276 242 L 276 242 L 282 239 L 282 239 L 548 372 L 548 372 L 548 394 L 548 394 L 542 397 L 542 397 L 276 264 L 276 264 Z" fill="none" stroke="#1b2733" stroke-width="1.0" stroke-linejoin="round"/></g>
+        <g data-role="tag" data-name="Cold store" data-at="308 112 6"><rect x="600" y="264" width="88" height="32" rx="2" fill="#ffffff" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/><text data-role="name" x="644" y="280" text-anchor="middle" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Cold store</text><text x="644" y="291" text-anchor="middle" fill="#475a6b" font-size="8" font-family="'Paper Mono', monospace" letter-spacing="0.08em">dough, dairy</text></g>
+        <g data-motion-item data-step="1" data-appear aria-label="Bake room tagged"><g data-role="tag" data-name="Bake room" data-at="112 122 6"><rect x="396" y="171" width="84" height="32" rx="2" fill="#ffffff" stroke="#0d7a6a" stroke-width="0.8"/><text data-role="name" x="438" y="187" text-anchor="middle" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Bake room</text><text x="438" y="198" text-anchor="middle" fill="#0d7a6a" font-size="8" font-family="'Paper Mono', monospace" letter-spacing="0.08em">2 deck ovens</text></g></g>
+        <g data-motion-item data-step="2" data-appear aria-label="Counter tagged"><g data-role="tag" data-name="Counter" data-at="284 184 6"><rect x="508" y="288" width="80" height="32" rx="2" fill="#ffffff" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/><text data-role="name" x="548" y="304" text-anchor="middle" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Counter</text><text x="548" y="315" text-anchor="middle" fill="#475a6b" font-size="8" font-family="'Paper Mono', monospace" letter-spacing="0.08em">bread, till</text></g></g>
+        <g data-motion-item data-step="3" data-appear aria-label="Cafe tagged"><g data-role="tag" data-name="Cafe" data-at="68 256 6"><rect x="232" y="216" width="56" height="32" rx="2" fill="#ffffff" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/><text data-role="name" x="260" y="232" text-anchor="middle" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Cafe</text><text x="260" y="243" text-anchor="middle" fill="#475a6b" font-size="8" font-family="'Paper Mono', monospace" letter-spacing="0.08em">8 seats</text></g></g>
+        </g>
+        <text x="168" y="452" fill="#475a6b" font-size="8" font-family="'Paper Mono', monospace" letter-spacing="0.18em">IN FOCUS</text>
+        <text x="288" y="452" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">One doorway joins the bake room to the shop, so trays and staff share it.</text>
+      </svg>
+    </figure>
+    <div data-motion-controls role="group" aria-label="Playback">
+      <button type="button" data-motion-action="play" aria-pressed="false">Play</button>
+      <button type="button" data-motion-action="pause" aria-pressed="true">Pause</button>
+      <button type="button" data-motion-action="prev">Previous</button>
+      <button type="button" data-motion-action="next">Next</button>
+      <button type="button" data-motion-action="replay">Replay</button>
+      <span class="count" aria-hidden="true">Step <b data-motion-step-label>3</b> of 3</span>
+      <span class="keys">Arrow keys step, Space plays, R replays</span>
+    </div>
+    <p class="spoken" data-motion-status role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript><p class="keys">The complete site plan is shown above.</p></noscript>
+  </main>
+  <script data-diagram-controls>
+    (() => {
+      // One player per [data-motion-root]. The page is finished before this runs:
+      // the player only sets state, moves the step marker and speaks through the
+      // status line. It never measures, fetches or writes markup.
+      const page = document.documentElement;
+      const query = new URLSearchParams(location.search);
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      const still = query.get('motion') === 'static' || page.dataset.motion === 'static';
+      const LOCKED = {
+        reduced: 'Reduced motion · complete static frame',
+        static: 'Static frame · complete diagram',
+      };
+
+      function player(figure) {
+        const last = Number(figure.dataset.stepCount);
+        const mode = figure.dataset.motionMode;
+        const pace = parseFloat(getComputedStyle(figure).getPropertyValue('--motion-hold')) || 720;
+        const cast = Array.from(figure.querySelectorAll('[data-motion-item]'), (el) => ({ el, at: Number(el.dataset.step) }));
+        const panel = figure.querySelector('[data-motion-controls]');
+        const voice = figure.querySelector('[data-motion-status]');
+        const counter = figure.querySelector('[data-motion-step-label]');
+        const button = Object.fromEntries(Array.from(panel.querySelectorAll('[data-motion-action]'), (el) => [el.dataset.motionAction, el]));
+        const pinned = pinnedFrame(last);
+        let now = last;
+        let clock = null;
+        // Where a reader who turns reduced motion off again picks up.
+        let bookmark = { at: 0, running: mode === 'reveal' };
+
+        const say = (words) => { voice.textContent = words; };
+        const caption = () => now === 0 ? 'Ready' : cast
+          .filter(({ el, at }) => at === now && !('motionDecorative' in el.dataset))
+          .map(({ el }) => el.getAttribute('aria-label')).join('; ') || 'Complete';
+
+        function show(step, frame) {
+          now = Math.min(last, Math.max(0, step));
+          figure.dataset.stepCurrent = now;
+          figure.dataset.frame = frame || (now === last ? 'end' : now ? 'step' : 'start');
+          for (const { el, at } of cast) {
+            el.classList.toggle('is-visible', at <= now);
+            el.classList.toggle('is-current', at === now);
+          }
+          if (counter) counter.textContent = now;
+          button.prev.disabled = panel.hidden || now === 0;
+          button.next.disabled = panel.hidden || now === last;
+        }
+
+        function run(on) {
+          clearTimeout(clock);
+          clock = on ? setTimeout(advance, pace) : null;
+          figure.classList.toggle('is-playing', on);
+          button.play.setAttribute('aria-pressed', on);
+          button.pause.setAttribute('aria-pressed', !on);
+        }
+
+        function advance() {
+          show(now + 1);
+          run(now < last);
+          if (now === last) say(`Complete · step ${last} of ${last}`);
+        }
+
+        function unlock(open) {
+          panel.hidden = !open;
+          panel.setAttribute('aria-hidden', !open);
+          panel.dataset.playbackDisabled = !open;
+          for (const el of Object.values(button)) el.disabled = !open;
+        }
+
+        // What the reader asks for, by button or by key.
+        const goTo = (step) => { run(false); show(step); say(`Step ${now} of ${last}: ${caption()}`); };
+        const start = () => { if (now === last) goTo(0); run(true); };
+        const ask = {
+          play: start,
+          pause: () => { run(false); say(`Paused at step ${now} of ${last}`); },
+          replay: () => { goTo(0); run(true); },
+          prev: () => goTo(now - 1),
+          next: () => goTo(now + 1),
+          first: () => goTo(0),
+          final: () => goTo(last),
+        };
+        const KEYS = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'final', r: 'replay', R: 'replay' };
+
+        // Puts the figure in the one state its page, reader and mode allow.
+        function settle() {
+          run(false);
+          const lock = still ? 'static' : calm.matches ? 'reduced' : mode === 'none' ? 'static' : null;
+          unlock(!lock && pinned === null);
+          if (lock) {
+            show(last, 'static');
+            figure.dataset.motionState = lock;
+            say(`${LOCKED[lock]} · playback controls unavailable`);
+          } else if (pinned !== null) {
+            show(pinned, 'step');
+            figure.dataset.motionState = 'test';
+            say(`Test frame · step ${now} of ${last} · playback controls unavailable`);
+          } else {
+            delete figure.dataset.motionState;
+            show(bookmark.at);
+            if (bookmark.running) run(true);
+            else say(`Ready · step ${now} of ${last}`);
+          }
+        }
+
+        panel.addEventListener('click', ({ target }) => {
+          const pressed = target.closest('[data-motion-action]');
+          if (pressed) ask[pressed.dataset.motionAction]();
+        });
+        figure.addEventListener('keydown', (event) => {
+          if (panel.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+          if (event.target.closest('input, textarea, select, a[href]')) return;
+          const wish = event.key === ' '
+            ? !event.target.closest('button') && (clock ? 'pause' : 'play')
+            : KEYS[event.key];
+          if (!wish) return;
+          event.preventDefault();
+          ask[wish]();
+        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && clock) run(false); });
+        calm.addEventListener('change', () => {
+          if (calm.matches) bookmark = { at: now, running: mode === 'reveal' && clock !== null };
+          settle();
+        });
+
+        settle();
+        figure.classList.add('motion-ready');
+      }
+
+      // ?motion=step&step=N shows one frame for a visual test. Anything but a
+      // whole number from 0 to the step count is ignored.
+      function pinnedFrame(last) {
+        const text = query.get('motion') === 'step' ? query.get('step') || '' : '';
+        return /^\d{1,2}$/.test(text) && Number(text) <= last ? Number(text) : null;
+      }
+
+      if (still) page.dataset.motion = 'static';
+      else if (query.get('motion') === 'step') page.dataset.motion = 'step';
+      document.fonts.ready.then(() => { page.dataset.fontsReady = 'true'; });
+      document.querySelectorAll('[data-motion-root]').forEach(player);
+    })();
+  </script>
+</body>
+</html>

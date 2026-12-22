@@ -1,25 +1,13 @@
 #!/usr/bin/env python3
 """Export a diagram HTML file to a standalone, inline-safe SVG.
 
-Ships inside the skill so an installed agent can produce a portable SVG without
-re-deriving the transform:
+    python3 <skill-dir>/scripts/export_svg.py my-diagram.html [out.svg]
 
-    python3 <skill-dir>/scripts/export_svg.py my-diagram.html
-    python3 <skill-dir>/scripts/export_svg.py my-diagram.html out.svg
-
-Fixes the export gaps that make a fragment unsafe to open or inline:
-
-1. Class-styled diagrams keep their page ``<style>`` rules by embedding a
-   scoped copy inside the SVG (otherwise every shape falls back to black).
-2. Referenceable ``<defs>`` IDs (markers, patterns, gradients, …) are prefixed
-   with the file slug so several exported figures can share one host document
-   without ``url(#arrow)`` resolving to the wrong declaration.
-3. HTML-only attribute syntax (``<g data-motion-item>``, ``data-step=1``) is
-   rewritten as XML so the standalone file parses.
-
-The algorithm matches ``references/export.md``. No third-party deps.
+The first <svg> of the page becomes a file of its own: the page's diagram CSS
+travels inside it, scoped to the root; defs IDs get the file's name so several
+figures can share one document; HTML-only syntax is rewritten as XML. The
+procedure is written out in references/export.md.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -32,7 +20,6 @@ from pathlib import Path
 GOOGLE_FONTS_IMPORT = (
     "@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400"
     "&amp;family=IBM+Plex+Sans:wght@400;500;600"
-    "&amp;family=IBM+Plex+Mono:wght@400;500;600;700"
     "&amp;family=Noto+Serif:ital@0;1"
     "&amp;family=Noto+Sans+KR:wght@400;500;600"
     "&amp;family=Noto+Serif+KR:wght@400"
@@ -40,269 +27,172 @@ GOOGLE_FONTS_IMPORT = (
     "&amp;family=Noto+Serif+TC:wght@400"
     "&amp;display=swap');"
 )
+# Paper Mono is not on Google Fonts.
+PAPER_MONO_FACE = (
+    "@font-face { font-family: 'Paper Mono'; src: url(\"https://cdn.jsdelivr.net/gh/paper-design/"
+    "paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2\") format('woff2'); "
+    "font-weight: 100 800; font-display: swap; }"
+)
 
-# Page chrome that must not follow a diagram fragment out of its host document.
-# The bare `svg { width; min-width }` rule is page layout too (see
-# is_chrome_selector); `svg .zone` and `svg text` are diagram rules.
-CHROME_SELECTOR_RE = re.compile(
-    r"^(?:"
-    r"\*|html|body|main|header|footer|h1|h2|h3|p"
-    r"|\.frame|\.eyebrow|\.summary|\.cards?|\.card|\.footer|\.header"
-    r")(?:\s|:|,|$)",
+# Page layout that must not follow the figure out of its page. The older class
+# names stay: people still have pages that use them.
+CHROME_RE = re.compile(
+    r"(?:\*|html|body|main|header|footer|h1|h2|h3|p"
+    r"|\.(?:sheet|masthead|kicker|lede|plate|remarks|remark|cue|colophon|controls|count|keys|spoken"
+    r"|frame|eyebrow|summary|cards?|footer|header)"
+    r")(?!:has\()(?=[\s:,>]|$)|.*\[data-motion-controls\]",
     re.IGNORECASE,
 )
-# A selector that starts at the <svg> element: `svg .zone`, `svg text`, `svg>g`.
-SVG_TYPE_PREFIX_RE = re.compile(r"^svg(?![\w-])", re.IGNORECASE)
-# Inherited properties the page sets on `body` that SVG content relies on:
-# `stroke="currentColor"` reads `color`, and text without its own font rule
-# reads `font-family`.
-BODY_INHERITED_RE = re.compile(r"(?:^|;)\s*(color|font-family)\s*:\s*([^;]+)", re.IGNORECASE)
-# Strings and escapes are matched first, so comment-looking text inside them
-# (`content: "/* not a comment */"`) is kept.
-CSS_COMMENT_OR_LITERAL_RE = re.compile(
-    r'''"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|/\*.*?\*/''',
-    re.DOTALL,
-)
 
-# HTML-only attribute syntax that strict XML rejects: a valueless attribute
-# (`<g data-motion-item>`) or an unquoted value (`data-step=1`).
-XML_OPAQUE_OPEN_RE = re.compile(r"<!--|<!\[CDATA\[")
+# The inside of a tag: as in a browser, a quote opens a value only after `=`, and
+# that value may hold `>`.
+_REST = r"(?:[^>=]|=(?:\s*\"[^\"]*\"|\s*'[^']*'|(?!\s*[\"'])))*"
+# Comments, CDATA and script/style bodies are whole tokens, so markup written
+# inside them is never mistaken for the page's own.
+MARKUP_RE = re.compile(
+    r"(?P<comment><!--.*?-->)|(?P<cdata><!\[CDATA\[.*?\]\]>)"
+    rf"|(?P<raw>(?P<opening><(?P<name>script|style)\b{_REST}>).*?</(?P=name)\s*>)"
+    rf"|(?P<tag><[A-Za-z/!?]{_REST}>)",
+    re.IGNORECASE | re.DOTALL,
+)
 START_TAG_RE = re.compile(
     r"<([A-Za-z][\w:.-]*)"
     r"((?:\s+[^\s\"'<>/=]+(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s\"'=<>`]+))?)*)"
     r"(\s*/?)>"
 )
-TAG_ATTR_RE = re.compile(
-    r"(\s+)([^\s\"'<>/=]+)(?:(\s*=\s*)(\"[^\"]*\"|'[^']*'|[^\s\"'=<>`]+))?"
-)
-
-DEFS_ID_TAGS = (
-    "marker",
-    "pattern",
-    "linearGradient",
-    "radialGradient",
-    "filter",
-    "clipPath",
-    "mask",
-    "symbol",
-)
-
+TAG_ATTR_RE = re.compile(r"(\s+)([^\s\"'<>/=]+)(?:(\s*=\s*)(\"[^\"]*\"|'[^']*'|[^\s\"'=<>`]+))?")
 STYLE_BLOCK_RE = re.compile(r"<style\b[^>]*>(.*?)</style>", re.IGNORECASE | re.DOTALL)
-# Comments, CDATA, and <script>/<style> bodies are matched first so an `<svg`
-# inside them (a commented-out figure, an icon string in page JS) is skipped.
-SVG_TAG_RE = re.compile(
-    r"<!--.*?-->|<!\[CDATA\[.*?\]\]>"
-    r"|<script\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>.*?</script\s*>"
-    r"|<style\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>.*?</style\s*>"
-    r"|<(/)?svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?(/)?>",
-    re.IGNORECASE | re.DOTALL,
-)
 
 
-def start_tag_re(name: str) -> re.Pattern[str]:
-    """A start tag whose quoted attribute values may contain `>`."""
-    return re.compile(rf"<{name}\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", re.IGNORECASE)
+def tokens(markup: str):
+    """(kind, text, match) for every piece of markup, in order, losing nothing."""
+    end = 0
+    for match in MARKUP_RE.finditer(markup):
+        if match.start() > end:
+            yield "text", markup[end:match.start()], None
+        yield match.lastgroup, match.group(), match
+        end = match.end()
+    if end < len(markup):
+        yield "text", markup[end:], None
 
 
-DEFS_OPEN_RE = start_tag_re("defs")
-SVG_OPEN_RE = start_tag_re("svg")
-XML_COMMENT_RE = re.compile(r"<!--(.*?)-->", re.DOTALL)
-# Any at-rule with a block. `@media` and `@supports` are scoped and kept wrapped;
-# every other block at-rule (`@keyframes`, `@font-face`, `@layer`, `@container`,
-# `@page`) is left out of the carried CSS. Exports are static, and before this
-# splitter those blocks only ever reached the SVG as selectors that match nothing.
-CSS_GROUP_RULE_RE = re.compile(r"@[\w-]+\b[^{};]*\{", re.IGNORECASE)
-CSS_KEPT_GROUP_RE = re.compile(r"@(?:media|supports)\b", re.IGNORECASE)
-RULE_RE = re.compile(r"([^{}]+)\{([^{}]*)\}", re.DOTALL)
-RGBA_ATTR_RE = re.compile(
-    r'(fill|stroke)="rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d*\.?\d+)\s*\)"'
-)
-TRANSPARENT_ATTR_RE = re.compile(r'(fill|stroke)="transparent"')
-
+# ---- HTML to XML -----------------------------------------------------------
 
 def slug_for(path: Path) -> str:
-    """Stable ID prefix from the source basename (no extension)."""
+    """Stable ID prefix from the source basename."""
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", path.stem).strip("-")
     if not slug:
         raise ValueError(f"cannot derive an ID slug from {path.name!r}")
-    if slug[0].isdigit():
-        slug = f"d-{slug}"
-    return slug
+    return f"d-{slug}" if slug[0].isdigit() else slug
 
 
 def extract_first_svg(html: str) -> str:
-    """Return the first root <svg> element, matched by tag depth.
-
-    Nested <svg> elements (inline icons) close before the root does, so a
-    non-greedy match would stop at the first nested </svg>. Comments and CDATA
-    are skipped so a commented-out <svg> is never taken as the root.
-    """
-    depth = 0
-    start = -1
-    for match in SVG_TAG_RE.finditer(html):
-        token = match.group(0)
-        if token.startswith("<!") or token[:7].lower().startswith(("<script", "<style")):
+    """The first root <svg>, matched by depth so that inline icons stay inside it."""
+    depth, start, position = 0, -1, 0
+    for kind, piece, _ in tokens(html):
+        position += len(piece)
+        tag = re.match(r"<(/?)svg\b", piece, re.IGNORECASE) if kind == "tag" else None
+        if not tag:
             continue
-        closing, self_closing = match.group(1), match.group(2)
-        if closing:
-            if depth == 0:
-                continue
-            depth -= 1
-            if depth == 0:
-                return html[start:match.end()]
-        elif self_closing:
-            if depth == 0:
-                return token
+        if tag[1]:
+            if depth:
+                depth -= 1
+                if not depth:
+                    return html[start:position]
+        elif piece.endswith("/>"):
+            if not depth:
+                return piece
         else:
-            if depth == 0:
-                start = match.start()
+            if not depth:
+                start = position - len(piece)
             depth += 1
-    if start < 0:
-        raise ValueError("no <svg> block found in source")
-    raise ValueError("unterminated <svg> block in source")
+    raise ValueError("no <svg> block found in source" if start < 0 else "unterminated <svg> block in source")
 
 
 def sanitize_xml_comments(svg: str) -> str:
-    """Make HTML comments legal XML comments.
-
-    HTML tolerates `--` inside a comment and a comment ending in `-`; XML does
-    not, and the exported document is parsed as XML. Comment text is kept, with
-    each `--` split by a space.
-    """
+    """XML forbids `--` inside a comment and `-` before its end; HTML allows both."""
     def fix(match: re.Match[str]) -> str:
-        body = match.group(1)
-        # A browser ends these comments before the next `-->`, so the markup
-        # after them is live; rewriting would silently hide it.
+        body = match[1]
+        # A browser ends these early, so what follows is live markup that a
+        # rewrite would hide.
         if body.startswith((">", "->")) or "--!>" in body:
             raise ValueError(
                 "source has a comment a browser closes early (<!-->, <!--->, or --!>); fix it in the source"
             )
         while "--" in body:
             body = body.replace("--", "- -")
-        if body.endswith("-"):
-            body += " "
-        return f"<!--{body}-->"
+        return f"<!--{body} -->" if body.endswith("-") else f"<!--{body}-->"
 
-    return XML_COMMENT_RE.sub(fix, svg)
+    return re.sub(r"<!--(.*?)-->", fix, svg, flags=re.DOTALL)
 
 
 def _xml_start_tag(match: re.Match[str]) -> str:
-    def attr(m: re.Match[str]) -> str:
-        space, name, equals, value = m.groups()
+    def attribute(found: re.Match[str]) -> str:
+        space, name, equals, value = found.groups()
         if value is None:
             return f'{space}{name}=""'
-        if value[0] in "\"'":
-            return m.group(0)
-        return f'{space}{name}{equals}"{value}"'
+        return found[0] if value[0] in "\"'" else f'{space}{name}{equals}"{value}"'
 
-    name, attrs, end = match.groups()
-    return f"<{name}{TAG_ATTR_RE.sub(attr, attrs)}{end}>"
+    name, attributes, end = match.groups()
+    return f"<{name}{TAG_ATTR_RE.sub(attribute, attributes)}{end}>"
 
 
 def xmlify_attributes(svg: str) -> str:
-    """Rewrite valueless and unquoted HTML attributes as XML (`attr=""`).
-
-    Comments and CDATA sections are copied unchanged.
-    """
-    out: list[str] = []
-    pos = 0
-    while True:
-        opener = XML_OPAQUE_OPEN_RE.search(svg, pos)
-        text_end = opener.start() if opener else len(svg)
-        out.append(START_TAG_RE.sub(_xml_start_tag, svg[pos:text_end]))
-        if opener is None:
-            break
-        closer = "-->" if opener.group(0) == "<!--" else "]]>"
-        close_at = svg.find(closer, opener.end())
-        stop = len(svg) if close_at == -1 else close_at + len(closer)
-        out.append(svg[opener.start() : stop])
-        pos = stop
-        if close_at == -1:
-            break
+    """Give valueless and unquoted HTML attributes a quoted value."""
+    out = []
+    for kind, piece, match in tokens(svg):
+        if kind == "tag":
+            piece = START_TAG_RE.sub(_xml_start_tag, piece)
+        elif kind == "raw":
+            opening = match["opening"]
+            piece = START_TAG_RE.sub(_xml_start_tag, opening) + piece[len(opening):]
+        out.append(piece)
     return "".join(out)
 
 
-# HTML named references that browsers decode even without a trailing semicolon.
-LEGACY_ENTITY_NAMES = tuple(name for name in html_entities.entities.html5 if not name.endswith(";"))
+# HTML decodes some old names without their semicolon; longest first, so that
+# "&notin" is not read as "&not" followed by "in".
+_LEGACY = "|".join(sorted((name for name in html_entities.entities.html5 if not name.endswith(";")),
+                          key=len, reverse=True))
+NAMED_RE = re.compile(rf"&(?:[A-Za-z][A-Za-z0-9]+;|(?P<legacy>{_LEGACY}))")
+
+
+def _named_reference(match: re.Match[str], in_attribute: bool) -> str:
+    original = match[0]
+    if original in ("&amp;", "&lt;", "&gt;", "&apos;", "&quot;"):
+        return original
+    if match["legacy"] is not None:
+        following = match.string[match.end():match.end() + 1]
+        if in_attribute and (following == "=" or following.isalnum()):
+            return original  # HTML leaves these undecoded in attribute values
+    decoded = html_entities.entities.html5.get(match["legacy"] or original[1:])
+    if decoded is None:
+        return original
+    return (html_entities.escape(decoded, quote=True)
+            .replace("\t", "&#9;").replace("\n", "&#10;").replace("\r", "&#13;"))
 
 
 def normalize_html_entities(svg: str) -> str:
-    """Convert named HTML references to XML-safe text without decoding markup."""
-    opaque = re.compile(
-        r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|"
-        r"(?P<opening><(?P<tag>style|script)\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>)"
-        r".*?</(?P=tag)\s*>", re.DOTALL | re.IGNORECASE,
-    )
-    # Terminated names first; then HTML's legacy names, which also decode
-    # without a semicolon (longest first, so "&notin" is not read as "&not").
-    named = re.compile(
-        r"&(?:[A-Za-z][A-Za-z0-9]+;|(?P<legacy>"
-        + "|".join(sorted((re.escape(name) for name in LEGACY_ENTITY_NAMES), key=len, reverse=True))
-        + r"))"
-    )
-    tag = re.compile(r"<[A-Za-z/!?](?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+    """Turn named HTML references into XML-safe text without decoding markup."""
+    def decode(piece: str, in_attribute: bool) -> str:
+        return NAMED_RE.sub(lambda match: _named_reference(match, in_attribute), piece)
 
-    def replace_entity(match: re.Match[str], in_attribute: bool = False) -> str:
-        original = match.group(0)
-        if original in ("&amp;", "&lt;", "&gt;", "&apos;", "&quot;"):
-            return original
-        if match.group("legacy") is not None:
-            following = match.string[match.end() : match.end() + 1]
-            # HTML leaves these undecoded inside attribute values.
-            if in_attribute and (following == "=" or following.isalnum()):
-                return original
-            decoded = html_entities.entities.html5[match.group("legacy")]
-        else:
-            decoded = html_entities.entities.html5.get(original[1:])
-        if decoded is None:
-            return original
-        return (html_entities.escape(decoded, quote=True)
-                .replace("\t", "&#9;").replace("\n", "&#10;").replace("\r", "&#13;"))
-
-    def replace_in_attribute(match: re.Match[str]) -> str:
-        return replace_entity(match, in_attribute=True)
-
-    def normalize_region(region: str) -> str:
-        parts: list[str] = []
-        cursor = 0
-        for token in tag.finditer(region):
-            parts.append(named.sub(replace_entity, region[cursor : token.start()]))
-            parts.append(named.sub(replace_in_attribute, token.group(0)))
-            cursor = token.end()
-        parts.append(named.sub(replace_entity, region[cursor:]))
-        return "".join(parts)
-
-    out: list[str] = []
-    pos = 0
-    for match in opaque.finditer(svg):
-        out.append(normalize_region(svg[pos:match.start()]))
-        opening = match.group("opening")
-        if opening is not None:
-            out.append(named.sub(replace_in_attribute, opening) + match.group(0)[len(opening):])
-        else:
-            out.append(match.group(0))
-        pos = match.end()
-    out.append(normalize_region(svg[pos:]))
+    out = []
+    for kind, piece, match in tokens(svg):
+        if kind in ("text", "tag"):
+            piece = decode(piece, kind == "tag")
+        elif kind == "raw":
+            opening = match["opening"]
+            piece = decode(opening, True) + piece[len(opening):]
+        out.append(piece)
     return "".join(out)
 
 
-XML_REFERENCE_RE = re.compile(r"&(?:(amp|lt|gt|quot|apos);|#[0-9]+;?|#[xX][0-9A-Fa-f]+;?)")
-XML_NAMED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
-
-
 def decode_xml_references(value: str) -> str:
-    """Decode the references left after normalize_html_entities has run.
-
-    Numeric references follow HTML (so &#128; is the euro sign); legacy names
-    that HTML leaves literal in attributes stay literal.
-    """
-    def replace(match: re.Match[str]) -> str:
-        name = match.group(1)
-        if name:
-            return XML_NAMED[name]
-        return html_entities.unescape(match.group(0))
-
-    return XML_REFERENCE_RE.sub(replace, value)
+    """Decode what normalize_html_entities left: the XML five and numbers, the
+    latter as HTML reads them (&#128; is the euro sign)."""
+    return re.sub(r"&(?:(?:amp|lt|gt|quot|apos);|#[0-9]+;?|#[xX][0-9A-Fa-f]+;?)",
+                  lambda match: html_entities.unescape(match[0]), value)
 
 
 def ensure_xmlns(svg: str) -> str:
@@ -316,467 +206,289 @@ def ensure_viewbox(svg: str) -> None:
         raise ValueError("SVG is missing a viewBox; refuse to guess")
 
 
-def set_root_id(svg: str, root_id: str) -> str:
-    """Put the scoped ID on the actual root id attribute, preserving other data."""
+def set_root_id(svg: str, root_id: str) -> tuple[str, str]:
+    """Give the root element root_id; returns the new SVG and the ID it had."""
     opening = START_TAG_RE.match(svg)
-    assert opening is not None
-    name, attrs, end = opening.groups()
-    replaced = False
+    if opening is None:
+        raise ValueError("cannot read the root <svg> tag")
+    name, attributes, end = opening.groups()
+    previous = None
 
-    def replace_attr(attr: re.Match[str]) -> str:
-        nonlocal replaced
-        if attr.group(2) != "id":
-            return attr.group(0)
-        replaced = True
-        return f'{attr.group(1)}id="{root_id}"'
+    def replace(found: re.Match[str]) -> str:
+        nonlocal previous
+        if found[2] != "id":
+            return found[0]
+        previous = decode_xml_references((found[4] or '""')[1:-1])
+        return f'{found[1]}id="{root_id}"'
 
-    attrs = TAG_ATTR_RE.sub(replace_attr, attrs)
-    if not replaced:
-        attrs += f' id="{root_id}"'
-    return f"<{name}{attrs}{end}>" + svg[opening.end():]
-
-
-def is_chrome_selector(selector: str) -> bool:
-    parts = [part.strip() for part in selector.split(",") if part.strip()]
-    if not parts:
-        return True
-    return all(
-        part.lower() == "svg" or CHROME_SELECTOR_RE.match(part) is not None for part in parts
-    )
+    attributes = TAG_ATTR_RE.sub(replace, attributes)
+    if previous is None:
+        attributes += f' id="{root_id}"'
+    return f"<{name}{attributes}{end}>" + svg[opening.end():], previous or ""
 
 
-def css_escape(text: str, pos: int) -> tuple[str, int] | None:
-    """Read one CSS identifier escape, including its optional hex terminator."""
-    end = pos + 1
-    if end == len(text) or text[end] in "\n\r\f":
-        return None
-    start = end
-    while end < min(start + 6, len(text)) and text[end] in "0123456789abcdefABCDEF":
-        end += 1
-    if end == start:
-        return text[end], end + 1
-    code = int(text[start:end], 16)
-    value = chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
-    if end < len(text) and text[end] in " \t\n\r\f":
-        end += 2 if text[end:end + 2] == "\r\n" else 1
-    return value, end
+# ---- CSS -------------------------------------------------------------------
+
+_ESCAPE = r"\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\n\r\f])?|[^\n\r\f0-9a-fA-F])"
+_LETTER = rf"(?:[_a-zA-Z]|[^\x00-\x7f]|{_ESCAPE})"
+# As in CSS, a string left open ends with its line.
+_STRING = r'''"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?'''
+SELECTOR_RE = re.compile(
+    rf"(?P<id>#(?P<name>(?:--|-?{_LETTER})(?:[-0-9]|{_LETTER})*))|(?P<escape>{_ESCAPE})"
+    rf"|(?P<string>{_STRING})|(?P<open>[\[(])|(?P<close>[\])])|(?P<combinator>[\s>+~])|(?P<comma>,)|[\s\S]"
+)
+CSS_RE = re.compile(rf"(?P<string>{_STRING})|\\[\s\S]|[{{}};]|[^\"'\\{{}};]+|[\s\S]")
 
 
-def css_id_token(text: str, pos: int) -> tuple[str, int] | None:
-    """Read a whole valid CSS ID selector after '#', decoding identifier escapes."""
-    def starts_name(index: int) -> bool:
-        char = text[index:index + 1]
-        return bool(char) and (char in "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                               or ord(char) >= 128
-                               or (char == "\\" and css_escape(text, index) is not None))
+def decode_css_escapes(name: str) -> str:
+    def one(match: re.Match[str]) -> str:
+        body = match[0][1:]
+        if body[0] not in "0123456789abcdefABCDEF":
+            return body
+        code = int(body.strip(), 16)
+        return chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
 
-    if not starts_name(pos) and not (text[pos:pos + 1] == "-"
-            and (starts_name(pos + 1) or text[pos + 1:pos + 2] == "-")):
-        return None
-    out: list[str] = []
-    while pos < len(text):
-        char = text[pos]
-        if char == "\\":
-            escaped = css_escape(text, pos)
-            if escaped is None:
-                break
-            value, pos = escaped
-            out.append(value)
-        elif char in "_-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" or ord(char) >= 128:
-            out.append(char)
-            pos += 1
-        else:
-            break
-    return "".join(out), pos
+    return re.sub(_ESCAPE, one, name)
 
 
-def root_bound_compound(selector: str, root_id: str) -> bool:
-    """Whether the first compound names this root outside attributes/functions."""
-    pos = 0
-    depth = 0
-    quote = ""
-    while pos < len(selector):
-        char = selector[pos]
-        if char == "\\":
-            escaped = css_escape(selector, pos)
-            pos = escaped[1] if escaped else pos + 1
-            continue
-        if quote:
-            if char == quote:
-                quote = ""
-        elif char in "\"'":
-            quote = char
-        elif char in "[(":
+def strip_css_comments(css: str) -> str:
+    """Remove comments; comment-looking text in strings and escapes stays."""
+    return re.sub(rf"{_STRING}|\\[\s\S]|/\*.*?\*/",
+                  lambda token: "" if token[0].startswith("/*") else token[0], css, flags=re.DOTALL)
+
+
+def css_blocks(css: str) -> list[tuple[str, str]]:
+    """(prelude, body) of each top-level `prelude { body }`. Braces in strings
+    are text, statements such as `@import …;` are dropped, and the end of the
+    sheet closes what is still open, as it does in a browser."""
+    blocks: list[tuple[str, str]] = []
+    start = depth = body = 0
+    for match in CSS_RE.finditer(css):
+        token = match[0]
+        if token == "{":
+            if not depth:
+                body = match.end()
             depth += 1
-        elif char in "])":
-            depth -= 1
-        elif depth == 0 and (char.isspace() or char in ">+~"):
-            break
-        elif depth == 0 and char == "#":
-            token = css_id_token(selector, pos + 1)
-            if token:
-                value, pos = token
-                if value == root_id:
-                    return True
-                continue
-        pos += 1
+        elif token == "}":
+            if depth == 1:
+                blocks.append((css[start:body - 1], css[body:match.start()]))
+            depth = max(depth - 1, 0)
+            if not depth:
+                start = match.end()
+        elif token == ";" and not depth and css[start:match.start()].lstrip().startswith("@"):
+            start = match.end()
+    if depth:
+        blocks.append((css[start:body - 1], css[body:] + "}" * (depth - 1)))
+    return blocks
+
+
+def selector_list(selector: str) -> list[str]:
+    """Split at the commas that separate selectors, not those inside () [] or quotes."""
+    parts, depth, start = [], 0, 0
+    for match in SELECTOR_RE.finditer(selector):
+        depth += {"open": 1, "close": -1}.get(match.lastgroup, 0)
+        if match.lastgroup == "comma" and depth <= 0:
+            parts.append(selector[start:match.start()])
+            start = match.end()
+    parts.append(selector[start:])
+    return [part.strip() for part in parts if part.strip()]
+
+
+def retarget_root_selector(selector: str, original_id: str, root_id: str) -> str:
+    """Point `#<original root id>` at the new one; other text is untouched."""
+    def swap(match: re.Match[str]) -> str:
+        if match["name"] and decode_css_escapes(match["name"]) == original_id:
+            return f"#{root_id}"
+        return match[0]
+
+    return SELECTOR_RE.sub(swap, selector)
+
+
+def names_root(selector: str, root_id: str) -> bool:
+    """Whether the first compound of the selector is the root itself (`.a#root`)."""
+    depth = 0
+    for match in SELECTOR_RE.finditer(selector):
+        depth += {"open": 1, "close": -1}.get(match.lastgroup, 0)
+        if not depth and match["combinator"]:
+            return False
+        if not depth and match["name"] and decode_css_escapes(match["name"]) == root_id:
+            return True
     return False
 
 
+# `svg .zone` and `.plate:has(.bay:hover) .zone` start at the figure's own frame,
+# which the exported root replaces.
+FRAME_PREFIX_RE = re.compile(r"svg(?![\w-])|\.plate(?=:has\()", re.IGNORECASE)
+
+
 def scope_selector(selector: str, root_id: str) -> str:
-    scoped: list[str] = []
-    for part in selector.split(","):
-        part = part.strip()
-        if not part:
-            continue
-        if part == ":root" or part.startswith(":root"):
-            # `:root { … }` and rare `:root .x` → bind tokens to the SVG root.
-            remainder = part[len(":root") :].strip()
-            scoped.append(f"#{root_id}" + (f" {remainder}" if remainder else ""))
-        elif root_bound_compound(part, root_id):
-            # A compound such as `.diagram#root` already names the SVG itself.
+    """The same selector, matching only inside the exported root."""
+    scoped = []
+    for part in selector_list(selector):
+        if part.startswith(":root"):
+            scoped.append(f"#{root_id}{part[len(':root'):]}")
+        elif part.startswith("#") or names_root(part, root_id):
             scoped.append(part)
-        elif part.startswith("#"):
-            # Already an ID selector — leave alone (title/desc IDs stay global).
-            scoped.append(part)
-        elif SVG_TYPE_PREFIX_RE.match(part):
-            # The exported root is the <svg> itself, so `svg .zone` becomes
-            # `#root .zone` (`#root svg .zone` would match nothing). A bare
-            # `svg` in a mixed list is page layout and is dropped.
-            rest = part[len("svg") :]
-            if rest:
-                scoped.append(f"#{root_id}{rest}")
+        elif frame := FRAME_PREFIX_RE.match(part):
+            if part[frame.end():]:  # a bare `svg` in a list is page layout
+                scoped.append(f"#{root_id}{part[frame.end():]}")
         else:
             scoped.append(f"#{root_id} {part}")
     return ", ".join(scoped)
 
 
-def body_inherited_css(selector: str, body: str, root_id: str) -> str:
-    """Bind `color` / `font-family` from a dropped `body` rule to the SVG root."""
-    parts = [part.strip().lower() for part in selector.split(",")]
-    if "body" not in parts:
+def is_chrome_selector(selector: str) -> bool:
+    return all(part.lower() == "svg" or CHROME_RE.match(part) for part in selector_list(selector))
+
+
+def inherited_from_body(selector: str, body: str) -> str:
+    """`color` and `font-family` of a body rule: `currentColor` and unstyled
+    text in the figure read them."""
+    if "body" not in (part.lower() for part in selector_list(selector)):
         return ""
-    declarations = [
-        f"{name.lower()}: {value.strip()}" for name, value in BODY_INHERITED_RE.findall(body)
-    ]
-    if not declarations:
-        return ""
-    return f"#{root_id} {{ {'; '.join(declarations)}; }}"
+    found = re.findall(r"(?:^|;)\s*(color|font-family)\s*:\s*([^;]+)", body, re.IGNORECASE)
+    return "; ".join(f"{name.lower()}: {value.strip()}" for name, value in found)
 
 
 def escape_css_for_xml(css: str) -> str:
-    """Escape XML-sensitive characters in CSS embedded inside an SVG <style>."""
-    # Order matters: amp first so we do not re-escape entities we just wrote.
-    return css.replace("&", "&amp;").replace("<", "&lt;")
+    return css.replace("&", "&amp;").replace("<", "&lt;").replace("]]>", "]]&gt;")
 
 
-def retarget_root_selector(selector: str, original_id: str, root_id: str) -> str:
-    """Retarget whole decoded ID tokens, preserving unrelated escapes and literals."""
-    out: list[str] = []
-    quote = ""
-    pos = 0
-    while pos < len(selector):
-        char = selector[pos]
-        if char == "\\":
-            escaped = css_escape(selector, pos)
-            end = escaped[1] if escaped else pos + 1
-            out.append(selector[pos:end])
-            pos = end
-            continue
-        if quote:
-            out.append(char)
-            if char == quote:
-                quote = ""
-        elif char in "\"'":
-            quote = char
-            out.append(char)
-        elif char == "#":
-            token = css_id_token(selector, pos + 1)
-            if token:
-                value, end = token
-                out.append(f"#{root_id}" if value == original_id else selector[pos:end])
-                pos = end
-                continue
-            out.append(char)
-        else:
-            out.append(char)
-        pos += 1
-    return "".join(out)
-
-
-def split_group_rules(css: str) -> list[tuple[str, str]]:
-    """Split CSS into ordered segments: ("", flat text) or (prelude, inner text).
-
-    Block at-rules contain nested braces, which the flat rule tokenizer cannot
-    see. Each is returned with its prelude so the caller can scope and re-wrap
-    it, or leave it out. An unterminated block is left in the flat text.
-    """
-    segments: list[tuple[str, str]] = []
-    pos = 0
-    while True:
-        match = CSS_GROUP_RULE_RE.search(css, pos)
-        if match is None:
-            segments.append(("", css[pos:]))
-            return segments
-        depth, i = 1, match.end()
-        while i < len(css) and depth:
-            character = css[i]
-            if character in "\"'":
-                # Skip a quoted string (with backslash escapes); its braces are text.
-                i += 1
-                while i < len(css) and css[i] != character:
-                    i += 2 if css[i] == "\\" else 1
-            elif character == "{":
-                depth += 1
-            elif character == "}":
-                depth -= 1
-            i += 1
-        if depth:
-            segments.append(("", css[pos:]))
-            return segments
-        segments.append(("", css[pos:match.start()]))
-        segments.append((css[match.start():match.end() - 1], css[match.end():i - 1]))
-        pos = i
-
-
-def strip_css_comments(css: str) -> str:
-    """Remove CSS comments, keeping quoted strings and escapes intact."""
-    return CSS_COMMENT_OR_LITERAL_RE.sub(
-        lambda token: "" if token.group(0).startswith("/*") else token.group(0), css
-    )
-
-
-def diagram_css_from_html(html: str, root_id: str, original_root_id: str = "") -> str:
-    """Filter page <style> rules down to diagram rules, scoped under root_id.
-
-    Rules inside `@media` and `@supports` keep their wrapper, so an auto-theme
-    diagram exports with its dark palette still conditional on
-    `prefers-color-scheme` instead of applied unconditionally.
-    """
+def scoped_css_rules(css: str, root_id: str, original_id: str = "") -> list[str]:
+    """Every diagram rule of the sheet, scoped to the root, in source order.
+    Other at-rules (keyframes, font faces, page) have no place in a still figure."""
     kept: list[str] = []
-    for block in STYLE_BLOCK_RE.findall(html):
-        # A comment before a rule would otherwise become part of its selector
-        # (`/* Tokens */ :root` is not recognised as `:root`).
-        block = strip_css_comments(block)
-        kept.extend(scoped_css_rules(block, root_id, original_root_id))
-    return "\n      ".join(kept)
-
-
-def scoped_css_rules(css: str, root_id: str, original_root_id: str = "") -> list[str]:
-    """Scope every diagram rule in css under root_id, in source order."""
-    kept: list[str] = []
-    for prelude, text in split_group_rules(css):
-        if prelude and not CSS_KEPT_GROUP_RE.match(prelude):
+    for prelude, body in css_blocks(css):
+        selector = prelude.strip()
+        if selector.startswith("@"):
+            if re.match(r"@(?:media|supports)\b", selector, re.IGNORECASE):
+                inner = scoped_css_rules(body, root_id, original_id)
+                if inner:
+                    wrapper = escape_css_for_xml(" ".join(selector.split()))
+                    kept.append(f"{wrapper} {{ {' '.join(inner)} }}")
             continue
-        if prelude:
-            inner = scoped_css_rules(text, root_id, original_root_id)
-            if inner:
-                wrapper = escape_css_for_xml(" ".join(prelude.split()))
-                kept.append(f"{wrapper} {{ {' '.join(inner)} }}")
-            continue
-        kept.extend(_scoped_flat_rules(text, root_id, original_root_id))
-    return kept
-
-
-def css_rules(block: str) -> list[tuple[str, str]]:
-    """Split flat CSS into (selector, body) pairs; braces inside strings are text.
-
-    Equivalent to RULE_RE for ordinary CSS: the selector is everything since the
-    previous rule ended, so a stray statement like `@import ...;` stays in front
-    of the next selector exactly as before.
-    """
-    rules: list[tuple[str, str]] = []
-    start = i = 0
-    selector_end = -1
-    while i < len(block):
-        character = block[i]
-        if character in "\"'":
-            i += 1
-            while i < len(block) and block[i] != character:
-                i += 2 if block[i] == "\\" else 1
-        elif character == "{" and selector_end < 0:
-            selector_end = i
-        elif character == "}" and selector_end >= 0:
-            rules.append((block[start:selector_end], block[selector_end + 1 : i]))
-            start, selector_end = i + 1, -1
-        elif character == "}":
-            start = i + 1
-        i += 1
-    return rules
-
-
-def _scoped_flat_rules(block: str, root_id: str, original_root_id: str) -> list[str]:
-    kept: list[str] = []
-    for raw_selector, raw_body in css_rules(block):
-        selector = raw_selector.strip()
-        if original_root_id:
-            selector = retarget_root_selector(selector, original_root_id, root_id)
-        # Retarget before collapsing whitespace: a hex escape consumes one
-        # terminator, so a second space may be the descendant combinator.
-        selector = " ".join(selector.split())
-        body = raw_body.strip()
+        if original_id:
+            selector = retarget_root_selector(selector, original_id, root_id)
+        # Retarget first: a hex escape eats one space, so two may matter.
+        selector, body = " ".join(selector.split()), body.strip()
         if not selector or not body:
             continue
-        inherited = body_inherited_css(selector, body, root_id)
+        inherited = inherited_from_body(selector, body)
         if inherited:
-            kept.append(escape_css_for_xml(inherited))
-        if is_chrome_selector(selector):
-            continue
-        # Escape rule text before it lands in SVG XML (e.g. content:"R&D").
-        kept.append(
-            escape_css_for_xml(f"{scope_selector(selector, root_id)} {{ {body} }}")
-        )
+            kept.append(escape_css_for_xml(f"#{root_id} {{ {inherited}; }}"))
+        if not is_chrome_selector(selector):
+            kept.append(escape_css_for_xml(f"{scope_selector(selector, root_id)} {{ {body} }}"))
     return kept
 
 
-def leading_accessibility_end(svg: str, pos: int) -> int:
-    """Keep leading title/desc and comments ahead of a newly inserted defs."""
-    token = re.compile(r"<!--.*?-->|<title\b[^>]*>|<desc\b[^>]*>", re.DOTALL | re.IGNORECASE)
-    while True:
-        start = re.match(r"\s*", svg[pos:])
-        assert start is not None
-        next_pos = pos + start.end()
-        opening = token.match(svg, next_pos)
-        if opening is None:
-            return pos
-        if opening.group(0).startswith("<!--"):
-            pos = opening.end()
-            continue
-        name = "title" if opening.group(0).lower().startswith("<title") else "desc"
-        endings = re.compile(rf"<!--.*?-->|<!\[CDATA\[.*?\]\]>|</{name}\s*>", re.DOTALL | re.IGNORECASE)
-        close = next((match for match in endings.finditer(svg, opening.end()) if match.group(0).startswith("</")), None)
-        if close is None:
-            return pos
-        pos = close.end()
+def diagram_css_from_html(html: str, root_id: str, original_id: str = "") -> str:
+    rules: list[str] = []
+    for sheet in STYLE_BLOCK_RE.findall(html):
+        rules += scoped_css_rules(strip_css_comments(sheet), root_id, original_id)
+    return "\n      ".join(rules)
 
 
-def merge_style_into_defs(svg: str, style_css: str, system_fonts: bool = False) -> str:
-    """Ensure one <defs> and place a <style> with fonts + diagram CSS first.
+# ---- assembling the file ---------------------------------------------------
 
-    With system_fonts the Google Fonts @import is left out, so the SVG makes no
-    network request and its font stacks fall through to installed faces.
-    """
-    parts = [] if system_fonts else [GOOGLE_FONTS_IMPORT]
-    if style_css.strip():
-        parts.append(style_css.strip())
+def leading_accessibility_end(svg: str, position: int) -> int:
+    """Where a new <defs> may go: after a leading <title>/<desc> and comments."""
+    end, open_name, offset = position, "", position
+    for kind, piece, _ in tokens(svg[position:]):
+        offset += len(piece)
+        if open_name:
+            if kind == "tag" and re.match(rf"</{open_name}\s*>", piece, re.IGNORECASE):
+                end, open_name = offset, ""
+        elif kind == "comment":
+            end = offset
+        elif kind == "tag" and (tag := re.match(r"<(title|desc)\b", piece, re.IGNORECASE)):
+            if piece.endswith("/>"):
+                end = offset
+            else:
+                open_name = tag[1]
+        elif kind != "text" or piece.strip():
+            break
+    return end
+
+
+def merge_style_into_defs(svg: str, css: str, system_fonts: bool = False) -> str:
+    """Put one <style> first in <defs>: the web fonts, unless system_fonts asks
+    for no network request, then the diagram rules."""
+    parts = [] if system_fonts else [GOOGLE_FONTS_IMPORT, PAPER_MONO_FACE]
+    if css.strip():
+        parts.append(css.strip())
     if not parts:
         return svg
-    style_tag = "<style>" + "\n      ".join(parts) + "</style>"
-
-    defs_match = DEFS_OPEN_RE.search(svg)
-    if defs_match:
-        insert_at = defs_match.end()
-        return svg[:insert_at] + "\n      " + style_tag + svg[insert_at:]
-
-    # Keep the authored first-child title/desc ahead of a newly created defs.
-    open_match = SVG_OPEN_RE.match(svg)
-    assert open_match is not None
-    insert_at = leading_accessibility_end(svg, open_match.end())
-    return (
-        svg[:insert_at]
-        + f"\n  <defs>\n      {style_tag}\n  </defs>"
-        + svg[insert_at:]
-    )
+    style = "<style>" + "\n      ".join(parts) + "</style>"
+    defs = re.search(rf"<defs\b{_REST}>", svg, re.IGNORECASE)
+    if defs:
+        return f"{svg[:defs.end()]}\n      {style}{svg[defs.end():]}"
+    at = leading_accessibility_end(svg, START_TAG_RE.match(svg).end())
+    return f"{svg[:at]}\n  <defs>\n      {style}\n  </defs>{svg[at:]}"
 
 
 def find_defs_ids(svg: str) -> list[str]:
-    """IDs on referenceable elements living under <defs>."""
-    defs_blocks = re.findall(r"<defs\b[^>]*>(.*?)</defs>", svg, re.IGNORECASE | re.DOTALL)
-    if not defs_blocks:
-        return []
-    tag_alt = "|".join(DEFS_ID_TAGS)
-    pattern = re.compile(
-        rf"<(?:{tag_alt})\b[^>]*\bid\s*=\s*[\"']([^\"']+)[\"']",
-        re.IGNORECASE,
-    )
-    found: list[str] = []
-    seen: set[str] = set()
-    for block in defs_blocks:
-        for match in pattern.finditer(block):
-            ident = match.group(1)
-            if ident not in seen:
-                seen.add(ident)
-                found.append(ident)
-    return found
-
-
-# Markup that can carry defs references: <style> blocks, tags (attribute
-# values), and comments, which may hold an optional commented-out block.
-# CDATA and <script> are matched so they are skipped, not rewritten.
-REFERENCE_REGION_RE = re.compile(
-    r"(?P<skip><!\[CDATA\[.*?\]\]>|<script\b.*?</script\s*>)"
-    r"|<!--.*?-->|<style\b[^>]*>.*?</style\s*>"
-    r"|<[A-Za-z/?!](?:[^>\"']|\"[^\"]*\"|'[^']*')*>",
-    re.IGNORECASE | re.DOTALL,
-)
+    """IDs of the referenceable elements under <defs>."""
+    referenceable = (r"<(?:marker|pattern|linearGradient|radialGradient|filter|clipPath|mask|symbol)\b"
+                     r"[^>]*(?<![\w-])id\s*=\s*[\"']([^\"']+)[\"']")
+    found: dict[str, None] = {}
+    for block in re.findall(r"<defs\b[^>]*>(.*?)</defs>", svg, re.IGNORECASE | re.DOTALL):
+        found.update(dict.fromkeys(re.findall(referenceable, block, re.IGNORECASE)))
+    return list(found)
 
 
 def namespace_defs_ids(svg: str, prefix: str) -> str:
-    """Prefix defs IDs and rewrite url(#…)/href="#…" references, longest first.
-
-    Only tags and <style> blocks are rewritten; visible text keeps its wording.
-    """
+    """Prefix defs IDs and every url(#…) and href="#…" that points at them.
+    Visible text, CDATA and scripts keep their wording."""
     ids = find_defs_ids(svg)
     if not ids:
         return svg
+    name = "|".join(map(re.escape, sorted(ids, key=len, reverse=True)))
+    reference = re.compile(
+        rf"(?P<id>(?<![\w-])id\s*=\s*['\"])(?P<a>{name})(?=['\"])"
+        rf"|(?i:url)\(\s*(?P<q>[\"']|&quot;|&apos;|)\s*#\s*(?P<b>{name})\s*(?P=q)\s*\)"
+        rf"|(?P<href>(?i:(?:xlink:)?href)\s*=\s*['\"])#(?P<c>{name})(?=['\"])"
+    )
 
-    def rewrite(region: str) -> str:
-        for old in sorted(ids, key=len, reverse=True):
-            new = f"{prefix}-{old}"
-            region = re.sub(
-                rf'(\bid\s*=\s*[\'"]){re.escape(old)}([\'"])',
-                rf"\1{new}\2",
-                region,
-            )
-            region = re.sub(
-                rf"(?i:url)\(\s*(?P<quote>[\"']|&quot;|&apos;|)\s*#\s*"
-                rf"{re.escape(old)}\s*(?P=quote)\s*\)",
-                lambda match: f"url({match.group('quote')}#{new}{match.group('quote')})",
-                region,
-            )
-            region = re.sub(
-                rf"""((?i:(?:xlink:)?href)\s*=\s*['"])#{re.escape(old)}(['"])""",
-                rf"\1#{new}\2",
-                region,
-            )
-        return region
+    def rewrite(match: re.Match[str]) -> str:
+        if match["a"] is not None:
+            return f"{match['id']}{prefix}-{match['a']}"
+        if match["b"] is not None:
+            return f"url({match['q']}#{prefix}-{match['b']}{match['q']})"
+        return f"{match['href']}#{prefix}-{match['c']}"
 
-    return REFERENCE_REGION_RE.sub(
-        lambda match: match.group(0) if match.group("skip") else rewrite(match.group(0)),
-        svg,
+    return "".join(
+        piece if kind in ("text", "cdata") or (kind == "raw" and match["name"].lower() == "script")
+        else reference.sub(rewrite, piece)
+        for kind, piece, match in tokens(svg)
     )
 
 
 def normalize_rgba_presentation_attrs(svg: str) -> str:
-    """Split rgba()/transparent presentation attrs for strict SVG 1.1 importers."""
+    """Split rgba() and `transparent` paints: strict SVG 1.1 importers paint them black."""
+    def split(match: re.Match[str]) -> str:
+        paint, red, green, blue, alpha = match.groups()
+        return f'{paint}="#{int(red):02x}{int(green):02x}{int(blue):02x}" {paint}-opacity="{alpha}"'
 
-    def repl(match: re.Match[str]) -> str:
-        prop, r, g, b, a = match.groups()
-        return '{0}="#{1:02x}{2:02x}{3:02x}" {0}-opacity="{4}"'.format(
-            prop, int(r), int(g), int(b), a
-        )
+    def fix(piece: str) -> str:
+        piece = re.sub(r'(fill|stroke)="rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d*\.?\d+)\s*\)"',
+                       split, piece)
+        return re.sub(r'(fill|stroke)="transparent"', r'\1="none"', piece)
 
-    svg = RGBA_ATTR_RE.sub(repl, svg)
-    svg = TRANSPARENT_ATTR_RE.sub(r'\1="none"', svg)
-    return svg
+    return "".join(fix(piece) if kind in ("tag", "comment") else piece for kind, piece, _ in tokens(svg))
 
 
 def has_diagram_stylesheet(svg: str) -> bool:
-    """True when a <style> block contains CSS rules beyond the fonts @import."""
-    for block in STYLE_BLOCK_RE.findall(svg):
-        stripped = re.sub(r"@import\b[^;]*;", "", block, flags=re.IGNORECASE)
-        stripped = re.sub(r"/\*.*?\*/", "", stripped, flags=re.DOTALL)
-        if RULE_RE.search(stripped):
-            return True
-    return False
+    """A <style> with rules of its own; the web font lines do not count."""
+    fonts = r"@import\s+(?:url\([^)]*\)|\"[^\"]*\"|'[^']*')[^;]*;|@font-face\s*\{[^}]*\}"
+    return any(
+        re.search(r"[^{}]+\{[^{}]*\}", re.sub(r"/\*.*?\*/", "", re.sub(fonts, "", block, flags=re.IGNORECASE),
+                                              flags=re.DOTALL))
+        for block in STYLE_BLOCK_RE.findall(svg)
+    )
 
 
 def assert_export_gate(svg: str) -> None:
-    """Refuse a class-styled fragment that shipped without diagram CSS.
-
-    A fonts-only <style> (Google Fonts @import with no rules) does not count —
-    class-based fills would still render as black boxes.
-    """
+    """Refuse classed shapes without their CSS: they would fill black."""
     if re.search(r"\bclass\s*=", svg) and not has_diagram_stylesheet(svg):
         raise ValueError(
             "exported SVG uses class= but has no diagram CSS rules; class-based "
@@ -785,28 +497,16 @@ def assert_export_gate(svg: str) -> None:
 
 
 def export_svg_document(html: str, source_path: Path, system_fonts: bool = False) -> str:
-    """Transform source HTML into a standalone SVG document string."""
+    """The standalone SVG document for one diagram page."""
     slug = slug_for(source_path)
-    root_id = f"{slug}-root"
     svg = normalize_html_entities(xmlify_attributes(sanitize_xml_comments(extract_first_svg(html))))
     ensure_viewbox(svg)
-    svg = ensure_xmlns(svg)
-    opening = START_TAG_RE.match(svg)
-    assert opening is not None
-    # Compare the decoded ID: CSS escapes resolve to characters, not to markup.
-    original_root_id = next(
-        (decode_xml_references(attr.group(4)[1:-1]) for attr in TAG_ATTR_RE.finditer(opening.group(2))
-         if attr.group(2) == "id" and attr.group(4) is not None),
-        "",
-    )
-    svg = set_root_id(svg, root_id)
-    diagram_css = diagram_css_from_html(html, root_id, original_root_id)
-    svg = merge_style_into_defs(svg, diagram_css, system_fonts)
-    svg = namespace_defs_ids(svg, slug)
+    svg, original_id = set_root_id(ensure_xmlns(svg), f"{slug}-root")
+    css = diagram_css_from_html(html, f"{slug}-root", original_id)
+    svg = namespace_defs_ids(merge_style_into_defs(svg, css, system_fonts), slug)
     svg = normalize_rgba_presentation_attrs(svg)
     assert_export_gate(svg)
-    document = '<?xml version="1.0" encoding="UTF-8"?>\n' + svg + "\n"
-    # Catch any remaining XML-breaking characters in carried content.
+    document = f'<?xml version="1.0" encoding="UTF-8"?>\n{svg}\n'
     try:
         ET.fromstring(document)
     except ET.ParseError as exc:
@@ -815,21 +515,12 @@ def export_svg_document(html: str, source_path: Path, system_fonts: bool = False
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Export a inkline HTML file to a standalone SVG."
-    )
+    parser = argparse.ArgumentParser(description="Export a inkline HTML file to a standalone SVG.")
     parser.add_argument("source", type=Path, help="Source .html diagram file")
-    parser.add_argument(
-        "output",
-        type=Path,
-        nargs="?",
-        help="Output .svg path (default: <source-stem>.svg next to the source)",
-    )
-    parser.add_argument(
-        "--system-fonts",
-        action="store_true",
-        help="omit the Google Fonts @import so the SVG makes no network request",
-    )
+    parser.add_argument("output", type=Path, nargs="?",
+                        help="Output .svg path (default: <source-stem>.svg next to the source)")
+    parser.add_argument("--system-fonts", action="store_true",
+                        help="omit the Google Fonts @import so the SVG makes no network request")
     args = parser.parse_args(argv)
 
     source: Path = args.source
@@ -837,20 +528,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: source not found: {source}", file=sys.stderr)
         return 2
     if source.name == "index.html" and source.parent.name == "assets":
-        print(
-            "error: refuse to export the gallery (assets/index.html); "
-            "pick a specific diagram file",
-            file=sys.stderr,
-        )
+        print("error: refuse to export the gallery (assets/index.html); pick a specific diagram file",
+              file=sys.stderr)
         return 2
-
     try:
-        html = source.read_text(encoding="utf-8")
-        document = export_svg_document(html, source, system_fonts=args.system_fonts)
+        document = export_svg_document(source.read_text(encoding="utf-8"), source,
+                                       system_fonts=args.system_fonts)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-
     output = args.output if args.output is not None else source.with_suffix(".svg")
     output.write_text(document, encoding="utf-8")
     print(output)

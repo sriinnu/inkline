@@ -1,148 +1,93 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CI minutes by pipeline and runner · Marimekko</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>The labs are already in the Old Mill</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:  #f7f5f0;
-      --color-ink:    #1b2733;
-      --color-muted:  #475a6b;
-      --color-accent: #0d7a6a;
-      --font-sans:    'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:   'Fraunces', serif;
-      --font-mono:    'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
-    .frame { max-width: 1200px; width: 100%; }
-    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
-    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-    svg { width: 100%; min-width: 760px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Marimekko · Inkline</p>
-    <h1>One pipeline on one runner is a fifth of all CI time</h1>
-
-    <div class="diagram-container">
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="marimekko-title marimekko-desc">
-      <title id="marimekko-title">One pipeline on one runner is a fifth of all CI time</title>
-      <desc id="marimekko-desc">Marimekko chart of 10,000 CI minutes over 30 days, split five pipelines wide and up to three runner operating systems tall; column width is each pipeline's share of all minutes, segment height is each runner's share within its pipeline, and the mobile pipeline's macOS runners alone account for about 20 percent of the total.</desc>
-      <defs>
-        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-        </pattern>
-      </defs>
-
-      <rect width="100%" height="100%" fill="#f7f5f0"/>
-      <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-      <!-- ─── COLUMNS ─── Five pipelines across 900px of column width (x 40 → 956
-           less four 4px gutters), each width the pipeline's share of all 10,000
-           minutes. Every column is the full 380px plot height (y 40 → 420) and its
-           segments tile it top to bottom in ONE fixed order - Linux, macOS, Windows -
-           each height the runner's share of that pipeline. Area is therefore the
-           joint share, and scripts/verify-marimekko.py recomputes width, height and
-           area from the data-amount every segment declares. Column edges sit on the
-           4px grid; segment boundaries are data and land on whole pixels. Non-focal
-           fills run one ink ramp per series, strongest on the largest series; the
-           focal segment is marked by its accent stroke, not by tone. ─── -->
-
-      <!-- web · 3,140 min · 31.4% · x 40 w 280 -->
-      <rect x="40" y="40" width="280" height="259" rx="2" fill="#f7f5f0"/>
-      <rect x="40" y="40" width="280" height="259" rx="2" data-column="web" data-segment="Linux" data-amount="2140" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="web" data-segment="Linux" data-role="label" x="56" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Linux</text>
-      <text data-column="web" data-segment="Linux" data-role="label" x="56" y="86" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">2,140 min · 68%</text>
-
-      <rect x="40" y="299" width="280" height="46" rx="2" fill="#f7f5f0"/>
-      <rect x="40" y="299" width="280" height="46" rx="2" data-column="web" data-segment="macOS" data-amount="380" fill="rgba(27,39,51,0.10)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="web" data-segment="macOS" data-role="label" x="56" y="316" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif">macOS</text>
-      <text data-column="web" data-segment="macOS" data-role="label" x="56" y="331" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">380 min · 12%</text>
-
-      <rect x="40" y="345" width="280" height="75" rx="2" fill="#f7f5f0"/>
-      <rect x="40" y="345" width="280" height="75" rx="2" data-column="web" data-segment="Windows" data-amount="620" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="web" data-segment="Windows" data-role="label" x="56" y="373" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Windows</text>
-      <text data-column="web" data-segment="Windows" data-role="label" x="56" y="391" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">620 min · 20%</text>
-
-      <!-- api · 2,800 min · 28.0% · x 324 w 252 · no macOS runners, so no macOS
-           segment: a series absent from a column is omitted, never drawn at zero -->
-      <rect x="324" y="40" width="252" height="334" rx="2" fill="#f7f5f0"/>
-      <rect x="324" y="40" width="252" height="334" rx="2" data-column="api" data-segment="Linux" data-amount="2460" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="api" data-segment="Linux" data-role="label" x="340" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Linux</text>
-      <text data-column="api" data-segment="Linux" data-role="label" x="340" y="86" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">2,460 min · 88%</text>
-
-      <rect x="324" y="374" width="252" height="46" rx="2" fill="#f7f5f0"/>
-      <rect x="324" y="374" width="252" height="46" rx="2" data-column="api" data-segment="Windows" data-amount="340" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="api" data-segment="Windows" data-role="label" x="340" y="391" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Windows</text>
-      <text data-column="api" data-segment="Windows" data-role="label" x="340" y="406" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">340 min · 12%</text>
-
-      <!-- mobile · 2,400 min · 24.0% · x 580 w 216 -->
-      <rect x="580" y="40" width="216" height="66" rx="2" fill="#f7f5f0"/>
-      <rect x="580" y="40" width="216" height="66" rx="2" data-column="mobile" data-segment="Linux" data-amount="420" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="mobile" data-segment="Linux" data-role="label" x="596" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Linux</text>
-      <text data-column="mobile" data-segment="Linux" data-role="label" x="596" y="86" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">420 min · 18%</text>
-
-      <!-- mobile × macOS FOCAL: the one segment the figure is about -->
-      <rect x="580" y="106" width="216" height="314" rx="2" fill="#f7f5f0"/>
-      <rect x="580" y="106" width="216" height="314" rx="2" data-column="mobile" data-segment="macOS" data-amount="1980" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="1.5"/>
-      <text data-column="mobile" data-segment="macOS" data-role="label" x="596" y="134" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif">macOS</text>
-      <text data-column="mobile" data-segment="macOS" data-role="label" x="596" y="152" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">1,980 min · 83% of mobile</text>
-
-      <!-- infra · 1,400 min · 14.0% · x 800 w 128 -->
-      <rect x="800" y="40" width="128" height="304" rx="2" fill="#f7f5f0"/>
-      <rect x="800" y="40" width="128" height="304" rx="2" data-column="infra" data-segment="Linux" data-amount="1120" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="infra" data-segment="Linux" data-role="label" x="816" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Linux</text>
-      <text data-column="infra" data-segment="Linux" data-role="label" x="816" y="86" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">1,120 min · 80%</text>
-
-      <rect x="800" y="344" width="128" height="76" rx="2" fill="#f7f5f0"/>
-      <rect x="800" y="344" width="128" height="76" rx="2" data-column="infra" data-segment="Windows" data-amount="280" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-column="infra" data-segment="Windows" data-role="label" x="816" y="372" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Windows</text>
-      <text data-column="infra" data-segment="Windows" data-role="label" x="816" y="390" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">280 min · 20%</text>
-
-      <!-- docs · 260 min · 2.6% · x 932 w 24. Too narrow for a label, so it carries
-           the info mark rather than sideways text and is named in the legend. The
-           column keeps its honest width: a marimekko shows a whole, and a dropped
-           pipeline makes every other share a lie. -->
-      <rect x="932" y="40" width="24" height="380" rx="2" fill="#f7f5f0"/>
-      <rect x="932" y="40" width="24" height="380" rx="2" data-column="docs" data-segment="Linux" data-amount="260" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <circle cx="944" cy="64" r="5" fill="#1b2733"/>
-      <text x="944" y="67" fill="#f7f5f0" font-size="7" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">i</text>
-
-      <!-- Column captions, centred under each column, each printing the column's
-           share of the whole so the width can be read as a number -->
-      <text data-column="web" data-role="caption" x="180" y="438" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="middle">web · 31%</text>
-      <text data-column="api" data-role="caption" x="450" y="438" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="middle">api · 28%</text>
-      <text data-column="mobile" data-role="caption" x="688" y="438" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="middle">mobile · 24%</text>
-      <text data-column="infra" data-role="caption" x="864" y="438" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="middle">infra · 14%</text>
-      <text data-column="docs" data-role="caption" x="944" y="438" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="middle">docs · 3%</text>
-
-      <!-- Legend -->
-      <line x1="40" y1="462" x2="960" y2="462" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="40" y="478" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-      <text x="960" y="478" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="end">WIDTH = PIPELINE SHARE · HEIGHT = RUNNER SHARE WITHIN PIPELINE · AREA = SHARE OF ALL CI MINUTES · 30 DAYS · 10,000 MIN · ILLUSTRATIVE FIGURES</text>
-
-      <rect x="40" y="488" width="16" height="10" rx="2" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="1"/>
-      <text x="64" y="497" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">mobile × macOS · the focal segment</text>
-
-      <rect x="248" y="488" width="16" height="10" rx="2" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-segment="Linux" data-role="key" x="272" y="497" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Linux</text>
-
-      <rect x="320" y="488" width="16" height="10" rx="2" fill="rgba(27,39,51,0.10)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-segment="macOS" data-role="key" x="344" y="497" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">macOS</text>
-
-      <rect x="396" y="488" width="16" height="10" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-      <text data-segment="Windows" data-role="key" x="420" y="497" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Windows</text>
-
-      <circle cx="500" cy="493" r="5" fill="#1b2733"/>
-      <text x="500" y="496" fill="#f7f5f0" font-size="7" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">i</text>
-      <text x="516" y="497" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">docs · 260 min on Linux, 2.6% — too narrow to label</text>
-    </svg>
-    </div>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>The labs are already in the Old Mill</h1>
+      <p class="kicker">Marimekko</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="marimekko-title marimekko-desc">
+        <title id="marimekko-title">The labs are already in the Old Mill</title>
+        <desc id="marimekko-desc">Marimekko of 10,000 square metres in three buildings by use. Labs fill 64% of the Old Mill and 1,984 square metres in all.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <rect x="40" y="40" width="472" height="228" fill="#f7f5f0"/>
+        <rect x="40" y="40" width="472" height="228" rx="2" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Riverside" data-segment="Offices" data-amount="3120"/>
+        <text x="56" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Offices</text>
+        <text x="56" y="86" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Riverside" data-segment="Offices" data-role="label">3,120 m² · 60%</text>
+        <rect x="40" y="268" width="472" height="95" fill="#f7f5f0"/>
+        <rect x="40" y="268" width="472" height="95" rx="2" fill="rgba(27,39,51,0.1)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Riverside" data-segment="Labs" data-amount="1300"/>
+        <text x="56" y="296" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Labs</text>
+        <text x="56" y="314" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Riverside" data-segment="Labs" data-role="label">1,300 m² · 25%</text>
+        <rect x="40" y="363" width="472" height="57" fill="#f7f5f0"/>
+        <rect x="40" y="363" width="472" height="57" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Riverside" data-segment="Storage" data-amount="780"/>
+        <text x="56" y="391" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Storage</text>
+        <text x="56" y="409" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Riverside" data-segment="Storage" data-role="label">780 m² · 15%</text>
+        <text x="276" y="438" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-column="Riverside" data-role="caption">Riverside · 52%</text>
+        <rect x="516" y="40" width="281" height="76" fill="#f7f5f0"/>
+        <rect x="516" y="40" width="281" height="76" rx="2" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Old Mill" data-segment="Offices" data-amount="620"/>
+        <text x="532" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Offices</text>
+        <text x="532" y="86" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Old Mill" data-segment="Offices" data-role="label">620 m² · 20%</text>
+        <rect x="516" y="116" width="281" height="243" fill="#f7f5f0"/>
+        <rect x="516" y="116" width="281" height="243" rx="2" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="1.5" data-column="Old Mill" data-segment="Labs" data-amount="1984"/>
+        <text x="532" y="144" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Labs</text>
+        <text x="532" y="162" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Old Mill" data-segment="Labs" data-role="label">1,984 m² · 64%</text>
+        <rect x="516" y="359" width="281" height="61" fill="#f7f5f0"/>
+        <rect x="516" y="359" width="281" height="61" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Old Mill" data-segment="Storage" data-amount="496"/>
+        <text x="532" y="387" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Storage</text>
+        <text x="532" y="405" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Old Mill" data-segment="Storage" data-role="label">496 m² · 16%</text>
+        <text x="656.5" y="438" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-column="Old Mill" data-role="caption">Old Mill · 31%</text>
+        <rect x="801" y="40" width="154" height="228" fill="#f7f5f0"/>
+        <rect x="801" y="40" width="154" height="228" rx="2" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Station" data-segment="Offices" data-amount="1020"/>
+        <text x="817" y="68" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Offices</text>
+        <text x="817" y="86" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Station" data-segment="Offices" data-role="label">1,020 m² · 60%</text>
+        <rect x="801" y="268" width="154" height="38" fill="#f7f5f0"/>
+        <rect x="801" y="268" width="154" height="38" rx="2" fill="rgba(27,39,51,0.1)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Station" data-segment="Labs" data-amount="170"/>
+        <text x="817" y="285" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Labs</text>
+        <text x="817" y="297" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Station" data-segment="Labs" data-role="label">170 m² · 10%</text>
+        <rect x="801" y="306" width="154" height="114" fill="#f7f5f0"/>
+        <rect x="801" y="306" width="154" height="114" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-column="Station" data-segment="Storage" data-amount="510"/>
+        <text x="817" y="334" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Storage</text>
+        <text x="817" y="352" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-column="Station" data-segment="Storage" data-role="label">510 m² · 30%</text>
+        <text x="878" y="438" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-column="Station" data-role="caption">Station · 17%</text>
+        <line x1="40" y1="462" x2="956" y2="462" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="486" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="478" width="16" height="8" fill="rgba(27,39,51,0.16)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="144" y="486" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-segment="Offices" data-role="key">Offices</text>
+        <rect x="224" y="478" width="16" height="8" fill="rgba(27,39,51,0.1)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="248" y="486" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-segment="Labs" data-role="key">Labs</text>
+        <rect x="312" y="478" width="16" height="8" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="336" y="486" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-segment="Storage" data-role="key">Storage</text>
+        <rect x="412" y="478" width="16" height="8" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="436" y="486" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Where the labs already are</text>
+        <text x="960" y="508" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">10,000 M² OF FLOOR. WIDTH IS A BUILDING'S SHARE, HEIGHT IS A USE'S SHARE INSIDE IT. SAMPLE DATA</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

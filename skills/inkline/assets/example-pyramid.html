@@ -1,119 +1,78 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Content pyramid · what compounds</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>From seed to jar: 400 beans, 124 left</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Pyramid · Inkline</p>
-    <h1>Content pyramid · what compounds</h1>
-
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pyramid-title pyramid-desc">
-      <title id="pyramid-title">Content pyramid · what compounds</title>
-      <desc id="pyramid-desc">Content pyramid showing short posts, essays, long-form guides, and a flagship book ordered by shipping cadence and leverage.</desc>
-        <defs>
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-          </pattern>
-        </defs>
-
+  <main class="sheet">
+    <header class="masthead">
+      <h1>From seed to jar: 400 beans, 124 left</h1>
+      <p class="kicker">Funnel</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 468" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pyramid-title pyramid-desc">
+        <title id="pyramid-title">From seed to jar: 400 beans, 124 left</title>
+        <desc id="pyramid-desc">Funnel of 400 seeds sown, 332 sprouted, 280 planted out, 148 survived the slugs and 124 harvested.</desc>
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- Left axis: direction of rarity -->
-        <line x1="100" y1="40" x2="100" y2="320" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-        <polygon points="96,40 104,40 100,28" fill="rgba(27,39,51,0.45)"/>
-        <text x="80" y="216" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em" text-anchor="middle" transform="rotate(-90 80 216)">RARER · FEWER · COMPOUNDS ↑</text>
-
-        <!-- Base layer: Short posts -->
-        <polygon points="244,280 756,280 820,344 180,344" fill="#ece9e1" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <text x="500" y="308" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Short posts</text>
-        <text x="500" y="324" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">daily · ~200 words</text>
-        <text x="836" y="316" fill="#56687a" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.08em">~240/yr</text>
-
-        <!-- L3: Essays -->
-        <polygon points="308,216 692,216 756,280 244,280" fill="#ece9e1" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <text x="500" y="244" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Essays</text>
-        <text x="500" y="260" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">weekly · 800–1,500 words</text>
-        <text x="776" y="252" fill="#56687a" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.08em">~48/yr</text>
-
-        <!-- L2: Long-form guides -->
-        <polygon points="372,152 628,152 692,216 308,216" fill="#ece9e1" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <text x="500" y="180" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Long-form guides</text>
-        <text x="500" y="196" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">quarterly · 4,000+ words</text>
-        <text x="716" y="188" fill="#56687a" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.08em">~4/yr</text>
-
-        <!-- Apex: Flagship book — CORAL FOCAL (true pyramid peak — single triangle, consistent slope with layers below) -->
-        <polygon points="500,24 628,152 372,152" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"/>
-        <text x="500" y="120" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Flagship book</text>
-        <text x="500" y="136" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">every 3–5 years</text>
-        <text x="656" y="112" fill="#0d7a6a" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.08em">the apex</text>
-
-        <!-- Footnote under pyramid -->
-        <text x="500" y="384" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" font-style="italic">The base funds the apex. The apex defines the base.</text>
-
-        <!-- Legend -->
-        <line x1="40" y1="436" x2="960" y2="436" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <text x="40" y="452" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-        <rect x="40" y="464" width="16" height="12" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"/>
-        <text x="64" y="474" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Apex — rarest, highest leverage</text>
-
-        <rect x="280" y="464" width="16" height="12" fill="#ece9e1" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-        <text x="304" y="474" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Supporting layer — the volume work</text>
-
-        <text x="560" y="474" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">Layer width is honest: narrower = rarer shipping cadence.</text>
+        <polygon points="200,40 800,40 749,108 251,108" fill="rgba(27,39,51,0.09)" stroke="rgba(27,39,51,0.25)" stroke-width="1" stroke-linejoin="round"/>
+        <text x="500" y="72" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Sown</text>
+        <text x="500" y="88" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">in trays, March</text>
+        <text x="888" y="80" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end">400</text>
+        <line x1="812" y1="40.5" x2="960" y2="40.5" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <polygon points="251,112 749,112 710,180 290,180" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.25)" stroke-width="1" stroke-linejoin="round"/>
+        <text x="500" y="144" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Sprouted</text>
+        <text x="500" y="160" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">by the kitchen window</text>
+        <text x="888" y="152" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end">332</text>
+        <text x="904" y="150" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">−17%</text>
+        <line x1="761" y1="112.5" x2="960" y2="112.5" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <polygon points="290,184 710,184 611,252 389,252" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.25)" stroke-width="1" stroke-linejoin="round"/>
+        <text x="500" y="216" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Planted out</text>
+        <text x="500" y="232" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">after the last frost</text>
+        <text x="888" y="224" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end">280</text>
+        <text x="904" y="222" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">−16%</text>
+        <line x1="722" y1="184.5" x2="960" y2="184.5" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <polygon points="389,256 611,256 593,324 407,324" fill="rgba(13,122,106,0.12)" stroke="#0d7a6a" stroke-width="1" stroke-linejoin="round"/>
+        <text x="500" y="288" fill="#0d7a6a" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Survived the slugs</text>
+        <text x="500" y="304" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">one wet week in May</text>
+        <text x="888" y="296" fill="#0d7a6a" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end">148</text>
+        <text x="904" y="294" fill="#0d7a6a" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">−47%</text>
+        <line x1="623" y1="256.5" x2="960" y2="256.5" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <polygon points="407,328 593,328 593,396 407,396" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.25)" stroke-width="1" stroke-linejoin="round"/>
+        <text x="500" y="360" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Harvested</text>
+        <text x="500" y="376" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">jars of beans</text>
+        <text x="888" y="368" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="end">124</text>
+        <text x="904" y="366" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">−16%</text>
+        <line x1="605" y1="328.5" x2="960" y2="328.5" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <line x1="40" y1="424" x2="960" y2="424" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="448" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="439" width="24" height="12" rx="2" fill="rgba(13,122,106,0.12)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="152" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Where most beans were lost</text>
+        <rect x="316.4" y="439" width="24" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
+        <text x="348.4" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Top edge is as wide as the count, at 1.5 px a seed</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

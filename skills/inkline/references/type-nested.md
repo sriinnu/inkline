@@ -1,22 +1,31 @@
-# Nested Containment
+# Nested containment
 
-**Best for:** hierarchy through containment — scope boundaries, trust zones, folder nesting, blast radius. Outer = broader, inner = more specific.
+**Best for:** scope inside scope: trust zones, configuration or folder inheritance, blast radius. The outer box is the broadest and each inner one is narrower. Suits scope, containment and boundaries inside boundaries.
+
+**Not this type:**
+
+- Parents with several separate children → **Tree** (`type-tree.md`).
+- Levels stacked in order, none containing another → **Layer stack** (`type-layers.md`).
+- Sets that only partly overlap → **Venn** (`type-venn.md`).
 
 ## Layout conventions
-- 3–5 rounded rectangles (`rx=8`), nested with consistent inset padding (24–32px horizontal, 32–36px vertical recommended).
-- Each level labeled at the top-left in the `eyebrow` role (7–8px, letter-spacing 0.14em). Labels sit on a paper-colored mask rect over the ring's top border.
-- Stroke hierarchy: outer rings faint (`rgba(..,0.30–0.45)`), progressing to muted, to ink, to accent at the innermost focal.
-- Fills step up in opacity from outer to inner: `rgba(..,0.015)` → `rgba(..,0.025)` → accent-tint on the innermost.
-- Optional file-icon glyph (folded-corner rect) inside each level hints at scope content.
-- Italic `callout`-role asides (see `references/primitive-annotation.md`) — 1–2 max.
+
+- Three to five rounded rectangles (`rx=8`), six at most. Each sits inside the last.
+- Keep the inset the same at every level. The example uses 32px at the sides and 36px top and bottom.
+- Name each level at its top left in the `eyebrow` role, on a paper-colored mask that breaks the border.
+- Strokes strengthen inwards: faint `ink`, then `muted`, then the accent on the innermost level.
+- Fills step up very slightly inwards, from `ink @ 0.015` to an accent tint.
+- The innermost box carries a short name and one line that says why it matters.
+- Optional: a folded-corner file glyph in each level, and one or two italic callouts ([primitive-annotation.md](primitive-annotation.md)).
 
 ## Anti-patterns
-- More than 6 levels (information disappears inward).
-- Irregular padding between levels — unaligned nesting looks accidental.
-- Content inside rings that isn't part of the hierarchy — use a sibling diagram.
-- Accent on multiple levels — hierarchy collapses.
+
+- Uneven insets. The nesting then looks like an accident.
+- Something inside a ring that is not part of the hierarchy. Put it in another figure.
+- The accent on more than one level.
 
 ## Examples
-- `assets/example-nested.html` — minimal light
-- `assets/example-nested-dark.html` — minimal dark
-- `assets/example-nested-full.html` — full editorial
+
+- `assets/example-nested.html`: minimal light
+- `assets/example-nested-dark.html`: minimal dark
+- `assets/example-nested-full.html`: full editorial

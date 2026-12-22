@@ -1,12 +1,12 @@
-# Layout grid, per-type budgets, page layout, and summary cards
+# Layout grid, type budgets, page layout and remarks
 
-Routed from SKILL.md §7 and §8. SKILL.md keeps the grid rule in one line, the universal complexity limits, and the split rule. This file holds the full grid table, every per-type budget row, the page layout, and the summary card pattern.
+SKILL.md §7 and §8 send you here. SKILL.md states the limits that apply to every figure; this file has the numbers that differ by type, and how the page around the figure is built.
 
 ## Layout & Spacing
 
 ### 4px grid
 
-**Structural geometry, divisible by 4:** node origins, widths, heights, gaps, padding. Off-grid by design: type sizes (role ramp in `references/output-spec.md`), radii, data-derived positions, text baselines, arrow markers, `.5` offsets that keep 1px strokes crisp, stroke widths, opacity, and the 22×22 dot-pattern.
+Node origins, widths, heights, gaps and padding are divisible by 4. These are free to fall off the grid: type sizes (they follow the ramp in `references/output-spec.md`), corner radii, positions computed from data, text baselines, arrow markers, the half pixel that keeps a 1px line sharp, stroke widths, opacity and the 22×22 dot pattern.
 
 | Category | Allowed values |
 |---|---|
@@ -17,7 +17,7 @@ Routed from SKILL.md §7 and §8. SKILL.md keeps the grid rule in one line, the 
 
 ### Complexity budget (per diagram)
 
-These are the per-type limits. The universal rows in SKILL.md §7 (9 nodes, 12 arrows or transitions, 2 accent elements, 2 annotation callouts, and the motion limits) apply to every type on top of these, and a semantic pattern's own budget in [semantic-patterns.md](semantic-patterns.md) can only tighten them.
+Find your type's row before you draw. The universal limits in SKILL.md §7 (9 nodes, 12 arrows or transitions, 2 accent elements, 2 annotation callouts, and the motion limits) apply as well. A semantic pattern's budget in [semantic-patterns.md](semantic-patterns.md) may tighten a limit and never loosens one.
 
 | Limit | Rule |
 |---|---|
@@ -76,34 +76,37 @@ These are the per-type limits. The universal rows in SKILL.md §7 (9 nodes, 12 a
 | Max bands (fan chart) | 3 bands, 1 limit, 24 time steps |
 | Max qubits / columns / gates (quantum circuit) | 6 / 10 / 16 |
 
-If you exceed, split into two diagrams (overview + detail).
+Over a limit, draw two figures: an overview and a detail.
 
 ### Page layout
 
-1. **Header** — `eyebrow` role, `title` role, optional subtitle (`node-name` family, `muted`).
-2. **Diagram container** — default: **clean, borderless**, no background — the SVG sits directly on the page paper. Optional *framed* variant (for card-heavy layouts or hero placements): `paper-2` bg + 1px `rule` border + 8px radius + `1.5rem` padding + `overflow-x: auto`.
-3. **Summary cards** — 2–3 col grid with *varied* widths (e.g., `1.1fr 1fr 0.9fr`).
-4. **Footer** — colophon in the `sublabel` role, `muted`, hairline top border.
+From top to bottom:
 
-## Summary Card Pattern
+1. The masthead: `title` on the left, a one-line kicker in mono on the right, an optional lede in `muted` sans below. A hairline closes it, with a short thick bar at its left end.
+2. The figure, straight on the page paper with no frame. It sits in `.plate`, which scrolls sideways, so the SVG keeps its `min-width` and the type is never scaled down.
+3. Remarks, if the figure needs commentary.
+4. A colophon: one line in the `sublabel` role, `muted`, for the source or the assumption behind the numbers.
 
-Don't use 3 identical generic cards. Vary the treatment:
+`assets/template-full.html` has all four.
+
+## Remarks
+
+A remark carries what the figure cannot: a reason, a risk, a next step. Write two or three. The first is the one to read, so it gets the wide column and a serif heading; the others follow in equal columns.
 
 ```html
-<div class="card">
-  <p class="eyebrow">SECTION LABEL</p>
-  <div class="card-header">
-    <span class="card-dot coral"></span>
-    <h3>Card Title</h3>
-  </div>
-  <ul><li>Item</li></ul>
-</div>
+<section class="remarks" aria-label="Remarks">
+  <article class="remark" style="--tone: var(--color-accent)">
+    <h2>{The claim this remark makes}</h2>
+    <p>{One fact from the figure}</p>
+  </article>
+</section>
 ```
 
-Rules:
+| Property | Value |
+|---|---|
+| Box | None: no background, border, radius or shadow |
+| Rule | 2px above the heading, in `rule`; `--tone` changes its colour |
+| Tones | `ink`, `muted`, `accent`, `link`, or a series colour used in the figure |
+| Heading | 20px serif in the first remark, 14px sans in the others |
 
-- `background: #ffffff` (not paper — slight lift without shadow)
-- `border: 1px solid` the `rule` color
-- `border-radius: 6px`, `padding: 1.25rem`
-- **No `box-shadow`**
-- Card dots: 7px, `border-radius: 50%` — ink / muted / coral / link / soft variants
+Set a tone only when the figure uses the same colour for the thing the remark is about. A small `<p class="cue">` above the heading may name that thing.

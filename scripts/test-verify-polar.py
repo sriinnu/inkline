@@ -1,638 +1,223 @@
 #!/usr/bin/env python3
+"""Cases for verify-polar.py: one honest chart, spoiled one way at a time."""
 from __future__ import annotations
 
-import importlib.util
-import io
+import re
+import subprocess
 import sys
 import tempfile
-from contextlib import redirect_stdout
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-VERIFIER = ROOT / "scripts/verify-polar.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from casekit import HERE, Cases
+from pageshell import PAPER_MONO
+
+# Four categories clockwise from twelve o'clock on R=100: value -> ray end.
+ENDS = [(0, None), (25, (125, 100)), (50, (100, 150)), (100, (0, 100))]
+SPOKES = [(100, 0), (200, 100), (100, 200), (0, 100)]
 
 
-def load_verifier():
-    spec = importlib.util.spec_from_file_location("verify_polar", VERIFIER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+def category(i, value, end) -> str:
+    marks = "" if end is None else (
+        f'<line data-polar-ray="" x1="100" y1="100" x2="{end[0]}" y2="{end[1]}" stroke-width="2"/>'
+        f'<circle data-polar-marker="" cx="{end[0]}" cy="{end[1]}" r="4" stroke-width="1.2"/>')
+    return (f'<g data-polar-category="c{i}" data-polar-index="{i}" data-polar-value="{value}">'
+            f'{marks}<text data-polar-value-label="">{value}</text></g>')
 
 
-def category(index: int, value: int, endpoint: tuple[float, float] | None) -> str:
-    body = '<text data-polar-value-label="">{}</text>'.format(value)
-    if endpoint is not None:
-        x, y = endpoint
-        body = (
-            f'<line data-polar-ray="" x1="100" y1="100" x2="{x}" y2="{y}" '
-            'stroke-width="2"/>'
-            f'<circle data-polar-marker="" cx="{x}" cy="{y}" r="4" '
-            'stroke-width="1.2"/>' + body
-        )
-    return (
-        f'<g data-polar-category="c{index}" data-polar-index="{index}" '
-        f'data-polar-value="{value}">{body}</g>'
-    )
+def ring(r, extra='fill="none" stroke-width="0.8"') -> str:
+    return f'<circle data-polar-ring="" cx="100" cy="100" r="{r}" {extra}/>'
 
 
-def document(categories: str, extra_svg: str = "") -> str:
-    return (
-        '<!DOCTYPE html><html><body>'
-        '<svg data-polar-chart="" data-polar-cx="100" data-polar-cy="100" '
-        'data-polar-radius="100" data-polar-min="0" data-polar-max="100" '
-        'data-polar-start-angle="-90" data-polar-clockwise="true" '
-        'data-polar-radius-encoding="linear" data-polar-inner-radius="0">'
-        '<rect data-polar-background="" width="100%" height="100%" fill="white"/>'
-        '<circle data-polar-ring="" cx="100" cy="100" r="20" fill="none" '
-        'stroke-width="0.8"/>'
-        '<circle data-polar-ring="" cx="100" cy="100" r="40" fill="none" '
-        'stroke-width="0.8"/>'
-        '<circle data-polar-ring="" cx="100" cy="100" r="60" fill="none" '
-        'stroke-width="0.8"/>'
-        '<circle data-polar-ring="" cx="100" cy="100" r="80" fill="none" '
-        'stroke-width="0.8"/>'
-        '<circle data-polar-ring="" cx="100" cy="100" r="100" fill="none" '
-        'stroke-width="0.8"/>'
-        '<line data-polar-spoke="" data-polar-index="0" x1="100" y1="100" '
-        'x2="100" y2="0" stroke-width="0.8"/>'
-        '<line data-polar-spoke="" data-polar-index="1" x1="100" y1="100" '
-        'x2="200" y2="100" stroke-width="0.8"/>'
-        '<line data-polar-spoke="" data-polar-index="2" x1="100" y1="100" '
-        'x2="100" y2="200" stroke-width="0.8"/>'
-        '<line data-polar-spoke="" data-polar-index="3" x1="100" y1="100" '
-        'x2="0" y2="100" stroke-width="0.8"/>'
-        f'{extra_svg}{categories}</svg></body></html>'
-    )
+def spoke(i, x, y) -> str:
+    return f'<line data-polar-spoke="" data-polar-index="{i}" x1="100" y1="100" x2="{x}" y2="{y}" stroke-width="0.8"/>'
 
 
-VALID = document(
-    category(0, 0, None)
-    + category(1, 25, (125, 100))
-    + category(2, 50, (100, 150))
-    + category(3, 100, (0, 100))
+RULE = '<line data-polar-rule="" x1="0" y1="210" x2="200" y2="210" stroke-width="0.8"/>'
+CHART = (
+    '<!DOCTYPE html><html><body>'
+    '<svg data-polar-chart="" data-polar-cx="100" data-polar-cy="100" data-polar-radius="100" '
+    'data-polar-min="0" data-polar-max="100" data-polar-start-angle="-90" data-polar-clockwise="true" '
+    'data-polar-radius-encoding="linear" data-polar-inner-radius="0">'
+    '<rect data-polar-background="" width="100%" height="100%" fill="white"/>'
+    + "".join(ring(r) for r in (20, 40, 60, 80, 100))
+    + "".join(spoke(i, *p) for i, p in enumerate(SPOKES))
+    + "".join(category(i, *v) for i, v in enumerate(ENDS))
+    + '</svg></body></html>'
 )
+LABEL = '<text data-polar-value-label="">25</text>'
+ONE = 'data-polar-category="c1"'
 
 
-def main() -> int:
-    module = load_verifier()
-    cases = [
-        (
-            "25 percent hub",
-            VALID.replace('data-polar-inner-radius="0"', 'data-polar-inner-radius="25"'),
-            "inner radius",
-        ),
-        (
-            "sqrt radius",
-            VALID.replace('x2="125"', 'x2="150"').replace('cx="125"', 'cx="150"'),
-            "linear endpoint",
-        ),
-        (
-            "visible zero ray",
-            VALID.replace(
-                '<text data-polar-value-label="">0</text>',
-                '<line data-polar-ray="" x1="100" y1="100" x2="100" y2="100"/>'
-                '<text data-polar-value-label="">0</text>',
-            ),
-            "zero category",
-        ),
-        (
-            "out of range",
-            VALID.replace('data-polar-value="100"', 'data-polar-value="101"'),
-            "outside 0..100",
-        ),
-        (
-            "duplicate index",
-            VALID.replace('data-polar-index="3"', 'data-polar-index="2"'),
-            "indices",
-        ),
-        (
-            "quantitative wedge",
-            VALID.replace('</svg>', '<path data-polar-wedge="" d="M0 0"/></svg>'),
-            "wedge",
-        ),
-        (
-            "unmarked quantitative wedge",
-            VALID.replace(
-                '</svg>',
-                '<path d="M100 100 L100 20 A80 80 0 0 1 180 100 Z"/></svg>',
-            ),
-            "wedge",
-        ),
-        (
-            "polygon area encoding",
-            VALID.replace(
-                '</svg>',
-                '<polygon points="100,100 100,20 180,100" fill="red"/></svg>',
-            ),
-            "unsupported SVG element <polygon>",
-        ),
-        (
-            "external referenced shape",
-            VALID.replace('</svg>', '<use href="#polar-wedge"/></svg>'),
-            "unsupported SVG element <use>",
-        ),
-        (
-            "URL-valued ray marker",
-            VALID.replace(
-                'data-polar-ray=""',
-                'data-polar-ray="" marker-end="url(https://example.com/marker.svg#tip)"',
-                1,
-            ),
-            "URL-valued SVG attribute marker-end is forbidden",
-        ),
-        (
-            "external chart stylesheet",
-            VALID.replace(
-                '<body>',
-                '<head><link rel="stylesheet" href="https://example.com/chart.css"></head><body>',
-            ),
-            "external stylesheets are forbidden in polar documents",
-        ),
-        (
-            "CSS geometry override",
-            VALID.replace(
-                '<body>',
-                '<head><style>[data-polar-ray]{stroke-width:40!important}</style></head><body>',
-            ),
-            "CSS geometry properties are forbidden in polar documents",
-        ),
-        (
-            "CSS imported stylesheet",
-            VALID.replace(
-                '<body>',
-                '<head><style>@import url(https://attacker.invalid/polar.css);</style></head><body>',
-            ),
-            "CSS stylesheet loading is forbidden in polar documents",
-        ),
-        (
-            "CSS marker radius override",
-            VALID.replace(
-                '<body>',
-                '<head><style>circle[data-polar-marker]{r:40px}</style></head><body>',
-            ),
-            "CSS geometry properties are forbidden in polar documents",
-        ),
-        (
-            "CSS marker position override",
-            VALID.replace(
-                '<body>',
-                '<head><style>circle[data-polar-marker]{cx:1000px;cy:1000px}</style></head><body>',
-            ),
-            "CSS geometry properties are forbidden in polar documents",
-        ),
-        (
-            "CSS all shorthand override",
-            VALID.replace(
-                '<body>',
-                '<head><style>[data-polar-ray]{all:initial!important}</style></head><body>',
-            ),
-            "CSS selectors must not target data-polar-chart",
-        ),
-        (
-            "CSS individual scale override",
-            VALID.replace(
-                '<body>',
-                '<head><style>[data-polar-ray]{scale:10}</style></head><body>',
-            ),
-            "CSS selectors must not target data-polar-chart",
-        ),
-        (
-            "inline CSS marker radius override",
-            VALID.replace(
-                'data-polar-marker="" cx="125"',
-                'data-polar-marker="" style="r:40px" cx="125"',
-                1,
-            ),
-            "inline CSS geometry properties are forbidden inside data-polar-chart",
-        ),
-        (
-            "inline CSS marker position override",
-            VALID.replace(
-                'data-polar-marker="" cx="125"',
-                'data-polar-marker="" style="cx:1000px;cy:1000px" cx="125"',
-                1,
-            ),
-            "inline CSS geometry properties are forbidden inside data-polar-chart",
-        ),
-        (
-            "inline CSS ray translation",
-            VALID.replace(
-                'data-polar-ray=""',
-                'data-polar-ray="" style="translate:100px 0"',
-                1,
-            ),
-            "inline styles are forbidden inside data-polar-chart",
-        ),
-        (
-            "inline CSS marker offset path",
-            VALID.replace(
-                'data-polar-marker=""',
-                'data-polar-marker="" style="offset-path:path(&quot;M0 0L100 0&quot;);offset-distance:100%"',
-                1,
-            ),
-            "inline styles are forbidden inside data-polar-chart",
-        ),
-        (
-            "classed chart primitive",
-            VALID.replace('data-polar-marker=""', 'data-polar-marker="" class="marker"', 1),
-            "class attributes are forbidden inside data-polar-chart",
-        ),
-        (
-            "duplicate ray stroke-width",
-            VALID.replace(
-                'stroke-width="2"', 'stroke-width="40" stroke-width="2"', 1
-            ),
-            "duplicate attribute stroke-width on <line>",
-        ),
-        (
-            "duplicate marker radius",
-            VALID.replace('r="4" stroke-width="1.2"',
-                          'r="40" r="4" stroke-width="1.2"', 1),
-            "duplicate attribute r on <circle>",
-        ),
-        (
-            "duplicate ring fill",
-            VALID.replace('r="20" fill="none"',
-                          'r="20" fill="red" fill="none"', 1),
-            "duplicate attribute fill on <circle>",
-        ),
-        (
-            "mismatched chart end tag",
-            VALID.replace(
-                '</svg>',
-                '</bogus><polygon points="100,100 100,20 180,100"/></svg>',
-            ),
-            "mismatched closing tag </bogus>",
-        ),
-        (
-            "nested SVG",
-            VALID.replace('</svg>', '<svg></svg></svg>'),
-            "unsupported SVG element <svg>",
-        ),
-        (
-            "unmarked filled circle",
-            VALID.replace(
-                '</svg>', '<circle cx="100" cy="100" r="80" fill="red"/></svg>'
-            ),
-            "circle must be a ring or category marker",
-        ),
-        (
-            "unmarked rectangle",
-            VALID.replace(
-                '</svg>', '<rect width="50%" height="50%" fill="red"/></svg>'
-            ),
-            "rect must be the chart background",
-        ),
-        (
-            "partial chart background",
-            VALID.replace('data-polar-background="" width="100%"',
-                          'data-polar-background="" width="50%"'),
-            "background must cover the full chart",
-        ),
-        (
-            "filled grid ring",
-            VALID.replace(
-                '</svg>',
-                '<circle data-polar-ring="" cx="100" cy="100" r="80" fill="red"/></svg>',
-            ),
-            "ring must use fill none",
-        ),
-        (
-            "off-grid ring",
-            VALID.replace(
-                '</svg>',
-                '<circle data-polar-ring="" cx="100" cy="100" r="70" fill="none" stroke-width="0.8"/></svg>',
-            ),
-            "ring radius 70 is not a 20% scale interval",
-        ),
-        (
-            "thick grid ring",
-            VALID.replace(
-                '</svg>',
-                '<circle data-polar-ring="" cx="100" cy="100" r="80" fill="none" stroke-width="40"/></svg>',
-            ),
-            "ring stroke-width 40 does not match expected 0.8",
-        ),
-        (
-            "inline-style thick grid ring",
-            VALID.replace(
-                'r="80" fill="none" stroke-width="0.8"',
-                'r="80" fill="none" stroke-width="0.8" style="stroke-width: 40"',
-            ),
-            "ring stroke-width 40 does not match expected 0.8",
-        ),
-        (
-            "missing grid ring",
-            VALID.replace(
-                '<circle data-polar-ring="" cx="100" cy="100" r="20" fill="none" '
-                'stroke-width="0.8"/>',
-                '',
-            ),
-            "grid-ring count is 4, expected five",
-        ),
-        (
-            "duplicate grid radius",
-            VALID.replace('r="20" fill="none"', 'r="40" fill="none"'),
-            "ring radii must cover 20% through 100% intervals",
-        ),
-        (
-            "small-radius duplicate grid rings",
-            VALID.replace('data-polar-radius="100"', 'data-polar-radius="1"')
-            .replace('r="20" fill="none"', 'r="0.5" fill="none"')
-            .replace('r="40" fill="none"', 'r="0.5" fill="none"')
-            .replace('r="60" fill="none"', 'r="0.5" fill="none"')
-            .replace('r="80" fill="none"', 'r="0.5" fill="none"')
-            .replace('r="100" fill="none"', 'r="0.5" fill="none"'),
-            "ring radii must cover 20% through 100% intervals",
-        ),
-        (
-            "oversized endpoint marker",
-            VALID.replace('data-polar-marker="" cx="125" cy="100" r="4"',
-                          'data-polar-marker="" cx="125" cy="100" r="40"'),
-            "marker radius 40 does not match expected 4",
-        ),
-        (
-            "thick endpoint marker",
-            VALID.replace('cx="125" cy="100" r="4" stroke-width="1.2"',
-                          'cx="125" cy="100" r="4" stroke-width="40"'),
-            "marker stroke-width 40 does not match expected 1.2",
-        ),
-        (
-            "unmarked thick line",
-            VALID.replace(
-                '</svg>',
-                '<line x1="100" y1="100" x2="200" y2="100" stroke-width="80"/></svg>',
-            ),
-            "line must be a spoke, category ray, or rule",
-        ),
-        (
-            "thick category ray",
-            VALID.replace('data-polar-ray="" x1="100" y1="100" x2="125" y2="100" '
-                          'stroke-width="2"',
-                          'data-polar-ray="" x1="100" y1="100" x2="125" y2="100" '
-                          'stroke-width="40"'),
-            "ray stroke-width 40 does not match expected 2",
-        ),
-        (
-            "missing category spoke",
-            VALID.replace(
-                '<line data-polar-spoke="" data-polar-index="3" x1="100" y1="100" '
-                'x2="0" y2="100" stroke-width="0.8"/>',
-                '',
-            ),
-            "spoke indices must be contiguous 0..3",
-        ),
-        (
-            "thick chart rule",
-            VALID.replace(
-                '</svg>',
-                '<line data-polar-rule="" x1="0" y1="210" x2="200" y2="210" '
-                'stroke-width="40"/></svg>',
-            ),
-            "rule stroke-width 40 does not match expected 0.8",
-        ),
-        (
-            "duplicate chart rules",
-            VALID.replace(
-                '</svg>',
-                '<line data-polar-rule="" x1="0" y1="210" x2="200" y2="210" '
-                'stroke-width="0.8"/>'
-                '<line data-polar-rule="" x1="0" y1="220" x2="200" y2="220" '
-                'stroke-width="0.8"/></svg>',
-            ),
-            "chart rule count is 2, expected at most one",
-        ),
-        (
-            "transformed chart geometry",
-            VALID.replace('<g data-polar-category="c1"',
-                          '<g transform="scale(10)" data-polar-category="c1"'),
-            "transforms are forbidden inside data-polar-chart",
-        ),
-        (
-            "non-SVG chart root",
-            VALID.replace('<svg data-polar-chart=""', '<div data-polar-chart=""')
-            .replace('</svg>', '</div>'),
-            "data-polar-chart must be an SVG element",
-        ),
-        (
-            "blank value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="">   </text>',
-            ),
-            "finite numeric",
-        ),
-        (
-            "mismatched value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="">26</text>',
-            ),
-            "does not match",
-        ),
-        (
-            "hidden value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" hidden>25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "aria-hidden value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" aria-hidden="true">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "display-none value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" style="display: none">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "visibility-hidden value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" style="visibility: hidden">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "opacity-zero value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" style="opacity: 0">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "direct display-none value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" display=" NONE ">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "direct visibility-hidden value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" visibility=" HiDdEn ">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-        (
-            "direct opacity-zero value label",
-            VALID.replace(
-                '<text data-polar-value-label="">25</text>',
-                '<text data-polar-value-label="" opacity=" 0.0 ">25</text>',
-            ),
-            "explicitly hidden",
-        ),
-    ]
+def swap(old, new, source=CHART) -> str:
+    assert old in source, old
+    return source.replace(old, new, 1)
 
-    # Presentation attributes follow the actual SVG ancestor paint semantics.
-    for attribute in ('visibility="hidden"', 'display="none"', 'opacity="0"'):
-        cases.append((
-            f"ancestor {attribute}",
-            VALID.replace('data-polar-category="c1"', f'data-polar-category="c1" {attribute}'),
-            "explicitly hidden",
-        ))
-    for attribute in ('display="none"', 'opacity="0"'):
-        cases.append((
-            f"ancestor {attribute} cannot be restored",
-            VALID.replace('data-polar-category="c1"', f'data-polar-category="c1" {attribute}')
-            .replace('<text data-polar-value-label="">25</text>',
-                     '<text data-polar-value-label="" display="inline" opacity="1" visibility="visible">25</text>'),
-            "explicitly hidden",
-        ))
-    cases.append((
-        "hidden chart ancestor",
-        VALID.replace('<body>', '<body><div style="display:none">').replace('</body>', '</div></body>'),
-        "explicitly hidden",
-    ))
-    for style in ("display:none!important; display:block",
-                  "display: none ! important ; display:block",
-                  "visibility:hidden !important; visibility:visible"):
-        cases.append((
-            f"inline important ancestor {style}",
-            VALID.replace('<body>', f'<body><div style="{style}">').replace('</body>', '</div></body>'),
-            "explicitly hidden",
-        ))
-    cases.append((
-        "child explicit inherit retains hidden visibility",
-        VALID.replace('data-polar-category="c1"', 'data-polar-category="c1" visibility="hidden"')
-        .replace('<text data-polar-value-label="">25</text>',
-                 '<text data-polar-value-label="" visibility="inherit">25</text>'),
-        "explicitly hidden",
-    ))
-    for css in ("body { display:none; }", "body { visibility:hidden; }",
-                ":root { opacity:0%; }", ".wrapper { opacity:-1; }",
-                "body { display:none!important; display:block; }"):
-        cases.append((
-            f"stylesheet ancestor hiding {css}",
-            VALID.replace('<body>', f'<head><style>{css}</style></head><body class="wrapper">'),
-            "CSS visibility rules can hide chart ancestors",
-        ))
-    for value in ("0%", "-1", "-10%"):
-        cases.append((
-            f"ancestor opacity {value}",
-            VALID.replace('data-polar-category="c1"', f'data-polar-category="c1" opacity="{value}"'),
-            "explicitly hidden",
-        ))
-    positive_visibility = [
-        ("visible child overrides hidden parent", VALID.replace(
-            'data-polar-category="c1"', 'data-polar-category="c1" visibility="hidden"'
-        ).replace('<text data-polar-value-label="">25</text>',
-                  '<text data-polar-value-label="" visibility="visible">25</text>')),
-        ("initial visibility restores child", VALID.replace(
-            'data-polar-category="c1"', 'data-polar-category="c1" visibility="hidden"'
-        ).replace('<text data-polar-value-label="">25</text>',
-                  '<text data-polar-value-label="" visibility="initial">25</text>')),
-        ("hidden sibling does not affect categories", VALID.replace(
-            '<svg ', '<div hidden><br/></div><svg ', 1)),
-        ("ordinary stylesheet layout", VALID.replace('<body>',
-             '<head><style>body { display:flex; opacity:50%; visibility:visible; }</style></head><body>')),
-        ("important visible declaration wins", VALID.replace('<body>',
-             '<body><div style="display:block!important; display:none">').replace('</body>', '</div></body>')),
-        ("percentage opacity remains visible", VALID.replace(
-            'data-polar-category="c1"', 'data-polar-category="c1" opacity="50%"')),
-        ("invalid opacity is ignored", VALID.replace(
-            'data-polar-category="c1"', 'data-polar-category="c1" opacity="invalid"')),
-        ("ordinary visible category", VALID.replace(
-            'data-polar-category="c1"', 'data-polar-category="c1" visibility="visible" opacity="0.5"')),
-    ]
 
-    failures: list[str] = []
-    with tempfile.TemporaryDirectory() as scratch:
-        root = Path(scratch)
-        valid_path = root / "valid.html"
-        valid_path.write_text(VALID, encoding="utf-8")
-        findings = module.check(valid_path)
-        if findings != []:
-            failures.append(f"valid fixture: expected no findings, got {findings}")
+def add(markup) -> str:
+    return swap("</svg>", markup + "</svg>")
 
-        # Index-based names: labels contain characters Windows forbids in paths.
-        for index, (label, source) in enumerate(positive_visibility):
-            path = root / f"positive-{index}.html"
+
+def sheet(css, body="<body>") -> str:
+    return swap("<body>", f"<head><style>{css}</style></head>{body}")
+
+
+def labelled(attrs, group="") -> str:
+    """The 25 label with attributes, optionally under attributes on its category."""
+    source = swap(LABEL, f'<text data-polar-value-label="" {attrs}>25</text>')
+    return swap(ONE, f"{ONE} {group}", source)
+
+
+def inside_div(style) -> str:
+    return swap("</body>", "</div></body>", swap("<body>", f'<body><div style="{style}">'))
+
+
+t = Cases("verify-polar")
+t.shipped()
+t.passes("an honest chart", CHART)
+t.passes("the one rule", add(RULE))
+
+SPOILED = [
+    # values and geometry
+    ("a donut hub", swap('inner-radius="0"', 'inner-radius="25"'), "inner-radius is 25"),
+    ("sqrt radius", CHART.replace('x2="125"', 'x2="150"').replace('cx="125"', 'cx="150"'), "'c1'", "linear radius"),
+    ("a dot off its ray", swap('cx="125"', 'cx="135"'), "dot of category 'c1'"),
+    ("a ray from off centre", swap('data-polar-ray="" x1="100"', 'data-polar-ray="" x1="90"'), "not at the centre"),
+    ("a NaN ray end", swap('x2="125"', 'x2="NaN"'), "'c1'", "NaN"),
+    ("a ray on zero", swap('<text data-polar-value-label="">0</text>',
+                           '<line data-polar-ray="" x1="100" y1="100" x2="100" y2="100"/>'
+                           '<text data-polar-value-label="">0</text>'), "'c0'", "zero"),
+    ("a positive value with no ray", swap('<line data-polar-ray="" x1="100" y1="100" x2="125" y2="100" stroke-width="2"/>', ""),
+     "'c1'", "one of each"),
+    ("out of range", swap('data-polar-value="100"', 'data-polar-value="101"'), "101", "outside the scale 0..100"),
+    ("a value that is not a number", swap('data-polar-value="25"', 'data-polar-value="x"'), "'c1'", "finite number"),
+    ("duplicate index", swap('data-polar-index="3" data-polar-value', 'data-polar-index="2" data-polar-value'), "indices"),
+    ("duplicate name", swap('data-polar-category="c2"', 'data-polar-category=" c1 "'), "share a name"),
+    ("two focal", CHART.replace('data-polar-index="2" data-polar-value', 'data-polar-focal="true" data-polar-index="2" data-polar-value')
+     .replace(ONE, f'{ONE} data-polar-focal="true"'), "focal; at most one"),
+    ("three categories", swap(category(3, *ENDS[3]), ""), "3 categories"),
+    ("missing metadata", swap('data-polar-max="100" ', ""), "missing data-polar-max"),
+    ("metadata that is no number", swap('data-polar-cx="100"', 'data-polar-cx="inf"'), "data-polar-cx", "finite"),
+    ("bad direction", swap('clockwise="true"', 'clockwise="yes"'), "not true or false"),
+    ("sqrt encoding", swap('encoding="linear"', 'encoding="sqrt"'), "only linear"),
+    ("nonzero minimum", swap('min="0"', 'min="5"'), "data-polar-min is 5"),
+    ("zero maximum", swap('max="100"', 'max="0"'), "must be positive"),
+    ("negative radius", swap('radius="100"', 'radius="-1"'), "data-polar-radius is -1"),
+    # frame: rings, spokes, rule, background
+    ("a filled ring", add(ring(80, 'fill="red" stroke-width="0.8"')), "filled with red"),
+    ("a ring off the grid", add(ring(70)), "radius 70", "20% step"),
+    ("a ring off centre", swap('cx="100" cy="100" r="20"', 'cx="90" cy="100" r="20"'), "not on the chart centre"),
+    ("a thick ring", add(ring(80, 'fill="none" stroke-width="40"')), "stroke-width 40"),
+    ("a ring thickened by style", swap(ring(80), ring(80, 'fill="none" stroke-width="0.8" style="stroke-width: 40"')), "stroke-width 40"),
+    ("a missing ring", swap(ring(20), ""), "4 grid rings"),
+    ("two rings at one radius", swap('r="20"', 'r="40"'), "do not cover"),
+    ("tiny duplicate rings", re.sub(r'r="(20|40|60|80|100)"', 'r="0.5"', swap('radius="100"', 'radius="1"')),
+     "do not cover"),
+    ("a missing spoke", swap(spoke(3, 0, 100), ""), "spokes are indexed [0, 1, 2]"),
+    ("a turned spoke", swap(spoke(1, 200, 100), spoke(1, 190, 130)), "spoke 1 ends at (190, 130)"),
+    ("a thick spoke", swap('x2="200" y2="100" stroke-width="0.8"', 'x2="200" y2="100" stroke-width="9"'), "spoke 1", "stroke-width 9"),
+    ("a thick rule", add(swap('"0.8"', '"40"', RULE)), "the rule has stroke-width 40"),
+    ("two rules", add(RULE + RULE), "2 rule elements"),
+    ("a partial background", swap('width="100%"', 'width="50%"'), "cover the full chart"),
+    ("an oversized dot", swap('cy="100" r="4"', 'cy="100" r="40"'), "radius 40", "must be 4"),
+    ("a thick dot", swap('r="4" stroke-width="1.2"', 'r="4" stroke-width="40"'), "dot of category 'c1'", "stroke-width 40"),
+    ("a thick ray", swap('stroke-width="2"', 'stroke-width="40"'), "ray of category 'c1'", "stroke-width 40"),
+    # things that may not be drawn
+    ("a wedge", add('<path data-polar-wedge="" d="M0 0"/>'), "<path>", "wedge"),
+    ("a polygon", add('<polygon points="100,100 100,20 180,100" fill="red"/>'), "<polygon>", "wedge"),
+    ("a use reference", add('<use href="#w"/>'), "<use>", "may be drawn"),
+    ("a nested svg", add("<svg></svg>"), "<svg>", "may be drawn"),
+    ("a filled circle", add('<circle cx="100" cy="100" r="80" fill="red"/>'), "not a ring or a category dot"),
+    ("a second rect", add('<rect width="50%" height="50%"/>'), "not the background"),
+    ("a bare line", add('<line x1="100" y1="100" x2="200" y2="100" stroke-width="80"/>'), "not a spoke"),
+    ("a ray outside a category", add('<line data-polar-ray="" x1="0" y1="0" x2="1" y2="1"/>'), "not a spoke, a category ray"),
+    ("a marker url", swap('data-polar-ray=""', 'data-polar-ray="" marker-end="url(#tip)"'), "through marker-end"),
+    ("a paint url", swap('fill="white"', 'fill="url(#g)"'), "through fill"),
+    ("a chart on a div", swap("</svg>", "</div>", swap('<svg data-polar-chart=""', '<div data-polar-chart=""')), "must be on the <svg>"),
+    ("no chart", "<svg></svg>", "missing data-polar-chart"),
+    ("two charts", swap("</body>", '<svg data-polar-chart=""></svg></body>'), "2 data-polar-chart"),
+    ("a stray end tag", add('</bogus><polygon points="0,0"/>'), "mismatched closing tag </bogus>"),
+    ("an unclosed chart", CHART.split("</svg>")[0], "never closed"),
+    ("repeated ray width", swap('stroke-width="2"', 'stroke-width="40" stroke-width="2"'), "<line> repeats", "stroke-width"),
+    ("repeated dot radius", swap('r="4"', 'r="40" r="4"'), "<circle> repeats the attribute r"),
+    ("repeated ring fill", swap('fill="none"', 'fill="red" fill="none"'), "repeats the attribute fill"),
+    # restyling the marks
+    ("a transform", swap('<g data-polar-category="c1"', '<g transform="scale(10)" data-polar-category="c1"'), "enclosing <g>"),
+    ("a class", swap('data-polar-marker=""', 'data-polar-marker="" class="m"'), "class attribute"),
+    *((f"inline style {s}", swap('data-polar-marker=""', f'data-polar-marker="" style="{s}"'), "style attribute")
+      for s in ("r:40px", "cx:1000px;cy:1000px", "translate:100px 0", "offset-distance:100%")),
+    ("an external stylesheet", swap("<body>", '<head><link rel="stylesheet" href="https://example.com/c.css"></head><body>'),
+     "only Google Fonts"),
+    ("the mono file as a picture", sheet(PAPER_MONO.replace("@font-face", "svg").replace("src:", "background:")), "loads another file"),
+    ("another font file", sheet(PAPER_MONO.replace("v1.000", "main")), "loads another file"),
+    ("a wider universal rule", sheet("* { box-sizing: border-box; margin: 0; }"), "can reach into the chart"),
+    ("an import", sheet("@import url(https://attacker.invalid/p.css);"), "loads another file"),
+    ("css stroke width", sheet("[data-polar-ray]{stroke-width:40!important}"), "paint or geometry"),
+    ("css dot radius", sheet("circle[data-polar-marker]{r:40px}"), "paint or geometry"),
+    ("css dot position", sheet("circle[data-polar-marker]{cx:1000px;cy:1000px}"), "paint or geometry"),
+    ("css all shorthand", sheet("[data-polar-ray]{all:initial!important}"), "selector", "reach into the chart"),
+    ("css scale", sheet("[data-polar-ray]{scale:10}"), "selector", "reach into the chart"),
+    ("css on svg beyond layout", sheet("svg{width:10%}"), "selector `svg`"),
+    # values a reader cannot see
+    ("a blank label", swap(LABEL, '<text data-polar-value-label="">  </text>'), "finite number"),
+    ("a wrong label", swap(LABEL, '<text data-polar-value-label="">26</text>'), "declares 25 and prints 26"),
+    ("no label", swap(LABEL, ""), "0 value labels"),
+    *((f"label with {a}", labelled(a), "is hidden") for a in (
+        "hidden", 'aria-hidden="true"', 'style="display: none"', 'style="visibility: hidden"', 'style="opacity: 0"',
+        'display=" NONE "', 'visibility=" HiDdEn "', 'opacity=" 0.0 "')),
+    *((f"category with {a}", swap(ONE, f"{ONE} {a}"), "is hidden") for a in (
+        'visibility="hidden"', 'display="none"', 'opacity="0"', 'opacity="0%"', 'opacity="-1"', 'opacity="-10%"')),
+    ("display none cannot be undone", labelled('display="inline" visibility="visible"', 'display="none"'), "is hidden"),
+    ("opacity zero cannot be undone", labelled('opacity="1"', 'opacity="0"'), "is hidden"),
+    ("inherit keeps hidden", labelled('visibility="inherit"', 'visibility="hidden"'), "is hidden"),
+    ("a hidden wrapper", inside_div("display:none"), "is hidden"),
+    *((f"wrapper {s}", inside_div(s), "is hidden") for s in (
+        "display:none!important; display:block", "display: none ! important ; display:block",
+        "visibility:hidden !important; visibility:visible")),
+    *((f"stylesheet {css}", sheet(css, '<body class="wrapper">'), "can hide the chart") for css in (
+        "body { display:none; }", "body { visibility:hidden; }", ":root { opacity:0%; }",
+        ".wrapper { opacity:-1; }", "body { display:none!important; display:block; }")),
+]
+for case, source, *phrases in SPOILED:
+    t.fails(case, source, *phrases)
+
+for case, source in [
+    ("a visible child of a hidden category", labelled('visibility="visible"', 'visibility="hidden"')),
+    ("initial restores visibility", labelled('visibility="initial"', 'visibility="hidden"')),
+    ("a hidden sibling of the chart", swap("<svg ", "<div hidden><br/></div><svg ")),
+    ("the page's own mono face", sheet(PAPER_MONO)),
+    ("border-box on everything", sheet("* { box-sizing: border-box; }")),
+    ("ordinary stylesheet layout", sheet("body { display:flex; opacity:50%; visibility:visible; }")),
+    ("the layout rule on svg", sheet("svg { width: 100%; min-width: 900px; display: block; }")),
+    ("google fonts", swap("<body>", '<head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=A"></head><body>')),
+    ("an important visible wins", inside_div("display:block!important; display:none")),
+    ("percent opacity", swap(ONE, f'{ONE} opacity="50%"')),
+    ("invalid opacity is ignored", swap(ONE, f'{ONE} opacity="invalid"')),
+    ("a visible, faded category", swap(ONE, f'{ONE} visibility="visible" opacity="0.5"')),
+]:
+    t.passes(case, source)
+
+
+def command(*sources: str) -> tuple[int, str]:
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [Path(folder) / f"v{i}.html" for i in range(len(sources))]
+        for path, source in zip(paths, sources):
             path.write_text(source, encoding="utf-8")
-            findings = module.check(path)
-            if findings:
-                failures.append(f"{label}: expected no findings, got {findings}")
-
-        for index, (label, source, expected) in enumerate(cases):
-            path = root / f"case-{index}.html"
-            path.write_text(source, encoding="utf-8")
-            findings = module.check(path)
-            if not findings:
-                failures.append(f"{label}: expected findings, got none")
-            elif not any(expected in finding for finding in findings):
-                failures.append(
-                    f"{label}: expected a finding containing {expected!r}, got {findings}"
-                )
-
-        light = root / "light.html"
-        dark = root / "dark.html"
-        full = root / "full.html"
-        light.write_text(VALID, encoding="utf-8")
-        dark.write_text(VALID.replace('data-polar-value="25"', 'data-polar-value="26"'), encoding="utf-8")
-        full.write_text(VALID, encoding="utf-8")
-        findings = module.check_variants((light, dark, full))
-        if not any("variant data drift" in finding for finding in findings):
-            failures.append(f"variant data drift: expected finding, got {findings}")
-
-        first = root / "first.html"
-        second = root / "second.html"
-        first.write_text(VALID, encoding="utf-8")
-        second.write_text(
-            VALID.replace('data-polar-inner-radius="0"', 'data-polar-inner-radius="25"'),
-            encoding="utf-8",
-        )
-        output = io.StringIO()
-        with redirect_stdout(output):
-            exit_code = module.main([str(first), str(second)])
-        rendered = output.getvalue()
-        expected = f"FAIL {second}: inner radius must be zero"
-        if exit_code != 1 or expected not in rendered:
-            failures.append(
-                f"CLI path attribution: expected {expected!r}, got exit={exit_code}, output={rendered!r}"
-            )
-
-    if failures:
-        print("FAILURES:")
-        for failure in failures:
-            print(f"- {failure}")
-        return 1
-    print("All polar verifier tests passed.")
-    return 0
+        run = subprocess.run([sys.executable, "-I", str(HERE / "verify-polar.py"), *map(str, paths)],
+                             capture_output=True, text=True)
+        return run.returncode, run.stdout + run.stderr
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+code, out = command(CHART, CHART)
+t.holds("matching variants exit 0", code == 0, out)
+code, out = command(CHART, CHART.replace('data-polar-value="25"', 'data-polar-value="26"'), CHART)
+t.holds("variant drift is reported on the file that differs", code == 1 and "v1.html: variant data drift" in out, out)
+code, out = command(CHART, swap('inner-radius="0"', 'inner-radius="25"'))
+t.holds("a finding names its file", code == 1 and "v1.html:1: data-polar-inner-radius" in out, out)
+t.holds("no arguments checks the shipped examples", command()[0] == 0)
+with tempfile.TemporaryDirectory() as folder:
+    absent = str(Path(folder) / "absent.html")
+    t.holds("a missing file exits 2", subprocess.run(
+        [sys.executable, "-I", str(HERE / "verify-polar.py"), absent], capture_output=True).returncode == 2)
+
+sys.exit(t.done())

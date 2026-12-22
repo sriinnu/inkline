@@ -1,143 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Analytics pipeline · Data flow · Dark</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>How a jar of honey gets its label</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --paper: #1b2733; --paper-2: #263646; --ink: #f7f5f0; --muted: #c3c8cc;
-      --soft: #93a3b1; --rule: rgba(247,245,240,0.12); --accent: #4cc4ad;
-      --accent-tint: rgba(76,196,173,0.10); --link: #8b9cf0;
-      --sans: 'IBM Plex Sans', system-ui, sans-serif; --serif: 'Fraunces', serif;
-      --mono: 'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; background: var(--paper); color: var(--ink); font-family: var(--sans); }
-    .frame { width: 100%; max-width: 1200px; }
-    .eyebrow { margin-bottom: 0.5rem; color: var(--muted); font: 500 0.66rem var(--mono); letter-spacing: 0.18em; text-transform: uppercase; }
-    h1 { margin-bottom: 1.5rem; color: var(--ink); font: 400 clamp(1.5rem, 2.4vw + 0.75rem, 2rem)/1.15 var(--serif); letter-spacing: -0.02em; }
-    svg { display: block; width: 100%; min-width: 728px; }
-    .step-number, .step-label, .lane-label, .role-text, .chip-text, .legend-label { font-family: var(--mono); text-anchor: middle; }
-    .step-number { fill: var(--ink); font-size: 7px; font-weight: 600; }
-    .step-label { fill: var(--muted); font-size: 7px; font-weight: 500; letter-spacing: 0.12em; }
-    .lane-label { fill: var(--muted); font-size: 8px; font-weight: 500; letter-spacing: 0.14em; }
-    .role-text { fill: var(--ink); font-size: 6px; font-weight: 600; }
-    .node-title { fill: var(--ink); font: 600 9px var(--sans); text-anchor: middle; }
-    .node-sub { fill: var(--muted); font: 400 6.5px var(--mono); text-anchor: middle; }
-    .node-tool { fill: var(--soft); font: 400 6.5px var(--mono); text-anchor: middle; }
-    .chip-text { fill: #fff; font-size: 5px; font-weight: 700; }
-    .focal-text { fill: var(--accent); }
-    .legend-label { fill: var(--muted); font-size: 7px; font-weight: 500; letter-spacing: 0.12em; text-anchor: end; }
-    .legend-text { fill: var(--muted); font: 400 7px var(--sans); }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <main class="frame">
-    <p class="eyebrow">Data flow · Inkline</p>
-    <h1>Role-scoped analytics pipeline</h1>
-
-    <svg viewBox="0 0 728 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="data-flow-dark-title data-flow-dark-desc">
-      <title id="data-flow-dark-title">Role-scoped analytics data flow</title>
-      <desc id="data-flow-dark-desc">A Data Engineer ingests and stores commerce data, a Data Scientist transforms and analyzes it, and an Analyst publishes a dashboard.</desc>
-      <defs>
-        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="0.8" fill="rgba(247,245,240,0.10)"/></pattern>
-        <marker id="arr-muted" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#c3c8cc"/></marker>
-        <marker id="arr-accent" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#4cc4ad"/></marker>
-        <marker id="arr-link" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#8b9cf0"/></marker>
-      </defs>
-      <rect width="728" height="356" fill="#1b2733"/>
-      <rect width="728" height="356" fill="url(#dots)"/>
-      <rect x="0" y="36" width="728" height="80" fill="rgba(247,245,240,0.025)"/>
-      <rect x="0" y="196" width="728" height="80" fill="rgba(247,245,240,0.025)"/>
-
-      <!-- Header and lane structure -->
-      <line x1="0" y1="36" x2="728" y2="36" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-      <line x1="0" y1="116" x2="728" y2="116" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-      <line x1="0" y1="196" x2="728" y2="196" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-      <line x1="0" y1="276" x2="728" y2="276" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-      <line x1="140" y1="36" x2="140" y2="276" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-
-      <g aria-label="Pipeline steps">
-        <rect x="180" y="6" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/><text x="196" y="14" class="step-number">01</text><text x="196" y="29" class="step-label">INGEST</text>
-        <rect x="292" y="6" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/><text x="308" y="14" class="step-number">02</text><text x="308" y="29" class="step-label">STORE</text>
-        <rect x="404" y="6" width="32" height="16" rx="8" fill="rgba(76,196,173,0.22)"/><text x="420" y="14" class="step-number focal-text">03</text><text x="420" y="29" class="step-label focal-text">TRANSFORM</text>
-        <rect x="516" y="6" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/><text x="532" y="14" class="step-number">04</text><text x="532" y="29" class="step-label">ANALYZE</text>
-        <rect x="628" y="6" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/><text x="644" y="14" class="step-number">05</text><text x="644" y="29" class="step-label">PUBLISH</text>
-      </g>
-
-      <g aria-label="Role lanes">
-        <text x="70" y="72" class="lane-label">DATA</text><text x="70" y="84" class="lane-label">ENGINEER</text>
-        <text x="70" y="152" class="lane-label">DATA</text><text x="70" y="164" class="lane-label">SCIENTIST</text>
-        <text x="70" y="232" class="lane-label">ANALYTICS</text><text x="70" y="244" class="lane-label">ANALYST</text>
-      </g>
-
-      <!-- Connectors first. Cross-lane paths use r=8 orthogonal elbows. -->
-      <path d="M246 76 H258" fill="none" stroke="#c3c8cc" marker-end="url(#arr-muted)"/>
-      <path d="M358 76 H412 Q420 76 420 84 V124" fill="none" stroke="#4cc4ad" stroke-width="1.2" marker-end="url(#arr-accent)"/>
-      <path d="M470 156 H482" fill="none" stroke="#c3c8cc" marker-end="url(#arr-muted)"/>
-      <path d="M582 156 H636 Q644 156 644 164 V204" fill="none" stroke="#8b9cf0" marker-end="url(#arr-link)"/>
-      <rect x="368" y="56" width="48" height="12" rx="2" fill="#1b2733"/>
-      <text x="392" y="65" fill="#4cc4ad" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RAW TABLE</text>
-
-      <!-- Data Engineer: Capture Events -->
-      <rect x="146" y="44" width="100" height="64" rx="6" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)"/>
-      <rect x="150" y="48" width="18" height="10" rx="3" fill="rgba(247,245,240,0.12)"/><text x="159" y="53" class="role-text">ENG</text>
-      <text x="196" y="67" class="node-title">Capture Events</text><text x="196" y="79" class="node-sub">shop events → batch</text><text x="196" y="91" class="node-tool">NiFi ingest</text>
-      <rect x="150" y="98" width="16" height="8" rx="3" fill="#8a8f5a"/><text x="158" y="104" class="chip-text">LS</text>
-      <rect x="226" y="98" width="16" height="8" rx="3" fill="#9a5f7a"/><text x="234" y="104" class="chip-text">DB</text>
-
-      <!-- Data Engineer: Land Records -->
-      <rect x="258" y="44" width="100" height="64" rx="6" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)"/>
-      <rect x="262" y="48" width="18" height="10" rx="3" fill="rgba(247,245,240,0.12)"/><text x="271" y="53" class="role-text">ENG</text>
-      <text x="308" y="67" class="node-title">Land Records</text><text x="308" y="79" class="node-sub">events · orders</text><text x="308" y="91" class="node-tool">Object storage</text>
-      <rect x="262" y="98" width="16" height="8" rx="3" fill="#9a5f7a"/><text x="270" y="104" class="chip-text">DB</text>
-      <rect x="338" y="98" width="16" height="8" rx="3" fill="#9a5f7a"/><text x="346" y="104" class="chip-text">DB</text>
-
-      <!-- Data Scientist: Clean and Model (focal) -->
-      <rect x="370" y="124" width="100" height="64" rx="6" fill="rgba(76,196,173,0.12)" stroke="#4cc4ad" stroke-width="1.2"/>
-      <rect x="374" y="128" width="18" height="10" rx="3" fill="rgba(76,196,173,0.22)"/><text x="383" y="133" class="role-text focal-text">SCI</text>
-      <text x="420" y="147" class="node-title">Clean &amp; Model</text><text x="420" y="159" class="node-sub">raw → trusted table</text><text x="420" y="171" class="node-tool">Trino · notebooks</text>
-      <rect x="374" y="178" width="16" height="8" rx="3" fill="#9a5f7a"/><text x="382" y="184" class="chip-text">DB</text>
-      <rect x="450" y="178" width="16" height="8" rx="3" fill="#b8915a"/><text x="458" y="184" class="chip-text">TB</text>
-
-      <!-- Data Scientist: Curate Metrics -->
-      <rect x="482" y="124" width="100" height="64" rx="6" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)"/>
-      <rect x="486" y="128" width="18" height="10" rx="3" fill="rgba(247,245,240,0.12)"/><text x="495" y="133" class="role-text">SCI</text>
-      <text x="532" y="147" class="node-title">Curate Metrics</text><text x="532" y="159" class="node-sub">conversion · revenue</text><text x="532" y="171" class="node-tool">Trino SQL</text>
-      <rect x="486" y="178" width="16" height="8" rx="3" fill="#b8915a"/><text x="494" y="184" class="chip-text">TB</text>
-      <rect x="562" y="178" width="16" height="8" rx="3" fill="#b8915a"/><text x="570" y="184" class="chip-text">TB</text>
-
-      <!-- Analyst: Publish Dashboard -->
-      <rect x="594" y="204" width="100" height="64" rx="6" fill="rgba(247,245,240,0.04)" stroke="rgba(247,245,240,0.20)"/>
-      <rect x="598" y="208" width="18" height="10" rx="3" fill="rgba(247,245,240,0.12)"/><text x="607" y="213" class="role-text">ANL</text>
-      <text x="644" y="227" class="node-title">Publish Dashboard</text><text x="644" y="239" class="node-sub">metrics → decisions</text><text x="644" y="251" class="node-tool">BI workspace</text>
-      <rect x="598" y="258" width="16" height="8" rx="3" fill="#b8915a"/><text x="606" y="264" class="chip-text">TB</text>
-      <rect x="674" y="258" width="16" height="8" rx="3" fill="#9c6b50"/><text x="682" y="264" class="chip-text">FL</text>
-
-      <!-- Legend: steps -->
-      <text x="164" y="293" class="legend-label">STEPS</text>
-      <rect x="180" y="284" width="24" height="12" rx="6" fill="rgba(247,245,240,0.12)"/><text x="192" y="292" class="step-number">01</text><text x="212" y="293" class="legend-text">Ingest</text>
-      <rect x="272" y="284" width="24" height="12" rx="6" fill="rgba(247,245,240,0.12)"/><text x="284" y="292" class="step-number">02</text><text x="304" y="293" class="legend-text">Store</text>
-      <rect x="360" y="284" width="24" height="12" rx="6" fill="rgba(76,196,173,0.22)"/><text x="372" y="292" class="step-number focal-text">03</text><text x="392" y="293" class="legend-text">Transform</text>
-      <rect x="468" y="284" width="24" height="12" rx="6" fill="rgba(247,245,240,0.12)"/><text x="480" y="292" class="step-number">04</text><text x="500" y="293" class="legend-text">Analyze</text>
-      <rect x="568" y="284" width="24" height="12" rx="6" fill="rgba(247,245,240,0.12)"/><text x="580" y="292" class="step-number">05</text><text x="600" y="293" class="legend-text">Publish</text>
-
-      <!-- Legend: data types -->
-      <text x="164" y="314" class="legend-label">DATA TYPE</text>
-      <rect x="180" y="306" width="16" height="8" rx="3" fill="#8a8f5a"/><text x="188" y="312" class="chip-text">LS</text><text x="202" y="314" class="legend-text">Stream</text>
-      <rect x="252" y="306" width="16" height="8" rx="3" fill="#9a5f7a"/><text x="260" y="312" class="chip-text">DB</text><text x="274" y="314" class="legend-text">Dataset</text>
-      <rect x="332" y="306" width="16" height="8" rx="3" fill="#b8915a"/><text x="340" y="312" class="chip-text">TB</text><text x="354" y="314" class="legend-text">Table</text>
-      <rect x="404" y="306" width="16" height="8" rx="3" fill="#9c6b50"/><text x="412" y="312" class="chip-text">FL</text><text x="426" y="314" class="legend-text">Dashboard</text>
-      <text x="500" y="314" class="legend-text">left chip = input · right chip = output</text>
-
-      <!-- Legend: flow -->
-      <text x="164" y="336" class="legend-label">FLOW</text>
-      <line x1="180" y1="333" x2="204" y2="333" stroke="#c3c8cc" marker-end="url(#arr-muted)"/><text x="212" y="336" class="legend-text">Standard handoff</text>
-      <line x1="324" y1="333" x2="348" y2="333" stroke="#4cc4ad" stroke-width="1.2" marker-end="url(#arr-accent)"/><text x="356" y="336" class="legend-text">Focal handoff</text>
-      <line x1="460" y1="333" x2="484" y2="333" stroke="#8b9cf0" marker-end="url(#arr-link)"/><text x="492" y="336" class="legend-text">Published output</text>
-    </svg>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>How a jar of honey gets its label</h1>
+      <p class="kicker">Data flow</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 728 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="data-flow-dark-title data-flow-dark-desc">
+        <title id="data-flow-dark-title">How a jar of honey gets its label</title>
+        <desc id="data-flow-dark-desc">A beekeeper sends a sample to the lab, the lab counts pollen, the co-op grades the batch and prints labels, and the beekeeper sells the jars.</desc>
+        <defs>
+          <marker id="data-flow-dark-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c3c8cc"/></marker>
+          <marker id="data-flow-dark-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4cc4ad"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#1b2733"/>
+        <pattern id="data-flow-dark-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.8" fill="rgba(247,245,240,0.10)"/></pattern>
+        <rect width="728" height="276" fill="url(#data-flow-dark-dots)"/>
+        <rect x="140" y="36" width="588" height="80" fill="rgba(247,245,240,0.02)"/>
+        <line x1="0" y1="36" x2="728" y2="36" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="70" y="80" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">BEEKEEPER</text>
+        <line x1="0" y1="116" x2="728" y2="116" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="70" y="160" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LAB</text>
+        <rect x="140" y="196" width="588" height="80" fill="rgba(247,245,240,0.02)"/>
+        <line x1="0" y1="196" x2="728" y2="196" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="70" y="240" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CO-OP</text>
+        <line x1="140" y1="36" x2="140" y2="276" stroke="rgba(247,245,240,0.20)" stroke-width="1"/>
+        <rect x="180" y="4" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/>
+        <text x="196" y="15" fill="#c3c8cc" font-size="8" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">01</text>
+        <text x="196" y="30" fill="#c3c8cc" font-size="6" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.12em">SAMPLE</text>
+        <rect x="292" y="4" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/>
+        <text x="308" y="15" fill="#c3c8cc" font-size="8" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">02</text>
+        <text x="308" y="30" fill="#c3c8cc" font-size="6" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.12em">COUNT</text>
+        <rect x="404" y="4" width="32" height="16" rx="8" fill="rgba(76,196,173,0.20)"/>
+        <text x="420" y="15" fill="#4cc4ad" font-size="8" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">03</text>
+        <text x="420" y="30" fill="#4cc4ad" font-size="6" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.12em">GRADE</text>
+        <rect x="516" y="4" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/>
+        <text x="532" y="15" fill="#c3c8cc" font-size="8" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">04</text>
+        <text x="532" y="30" fill="#c3c8cc" font-size="6" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.12em">PRINT</text>
+        <rect x="628" y="4" width="32" height="16" rx="8" fill="rgba(247,245,240,0.12)"/>
+        <text x="644" y="15" fill="#c3c8cc" font-size="8" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">05</text>
+        <text x="644" y="30" fill="#c3c8cc" font-size="6" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.12em">SELL</text>
+        <path d="M 246 76 L 300 76 Q 308 76 308 84 L 308 124" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#data-flow-dark-m-muted)"/>
+        <path d="M 358 156 L 412 156 Q 420 156 420 164 L 420 204" fill="none" stroke="#4cc4ad" stroke-width="1.2" marker-end="url(#data-flow-dark-m-accent)"/>
+        <path d="M 470 236 L 482 236" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#data-flow-dark-m-muted)"/>
+        <path d="M 582 236 L 636 236 Q 644 236 644 228 L 644 108" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#data-flow-dark-m-muted)"/>
+        <rect x="428" y="175" width="75.2" height="12" fill="#1b2733"/>
+        <text x="432" y="184" fill="#4cc4ad" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">POLLEN COUNT</text>
+        <rect x="146" y="44" width="100" height="64" rx="6" fill="#1b2733"/>
+        <rect x="146" y="44" width="100" height="64" rx="6" fill="#263646" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <rect x="150" y="48" width="20" height="10" rx="2" fill="rgba(247,245,240,0.12)"/>
+        <text x="160" y="55.5" fill="#c3c8cc" font-size="6" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">BEE</text>
+        <text x="196" y="70" fill="#f7f5f0" font-size="9" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Fill a sample jar</text>
+        <text x="196" y="82" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">hive → 50 g</text>
+        <text x="196" y="93" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">paper tag</text>
+        <rect x="226" y="98" width="16" height="8" rx="2" fill="#b88670"/>
+        <text x="234" y="104" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">FL</text>
+        <rect x="258" y="124" width="100" height="64" rx="6" fill="#1b2733"/>
+        <rect x="258" y="124" width="100" height="64" rx="6" fill="#263646" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <rect x="262" y="128" width="20" height="10" rx="2" fill="rgba(247,245,240,0.12)"/>
+        <text x="272" y="135.5" fill="#c3c8cc" font-size="6" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">LAB</text>
+        <text x="308" y="150" fill="#f7f5f0" font-size="9" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Count the pollen</text>
+        <text x="308" y="162" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">slide → 300 grains</text>
+        <text x="308" y="173" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">microscope</text>
+        <rect x="262" y="178" width="16" height="8" rx="2" fill="#b88670"/>
+        <text x="270" y="184" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">FL</text>
+        <rect x="338" y="178" width="16" height="8" rx="2" fill="#c38aa4"/>
+        <text x="346" y="184" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">DB</text>
+        <rect x="370" y="204" width="100" height="64" rx="6" fill="#1b2733"/>
+        <rect x="370" y="204" width="100" height="64" rx="6" fill="rgba(76,196,173,0.10)" stroke="#4cc4ad" stroke-width="1.2"/>
+        <rect x="374" y="208" width="20" height="10" rx="2" fill="rgba(76,196,173,0.20)"/>
+        <text x="384" y="215.5" fill="#4cc4ad" font-size="6" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">COP</text>
+        <text x="420" y="230" fill="#f7f5f0" font-size="9" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Grade the batch</text>
+        <text x="420" y="242" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">counts → grade</text>
+        <text x="420" y="253" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">house rules 2025</text>
+        <rect x="374" y="258" width="16" height="8" rx="2" fill="#c38aa4"/>
+        <text x="382" y="264" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">DB</text>
+        <rect x="450" y="258" width="16" height="8" rx="2" fill="#d3ad7a"/>
+        <text x="458" y="264" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">TB</text>
+        <rect x="482" y="204" width="100" height="64" rx="6" fill="#1b2733"/>
+        <rect x="482" y="204" width="100" height="64" rx="6" fill="#263646" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <rect x="486" y="208" width="20" height="10" rx="2" fill="rgba(247,245,240,0.12)"/>
+        <text x="496" y="215.5" fill="#c3c8cc" font-size="6" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">COP</text>
+        <text x="532" y="230" fill="#f7f5f0" font-size="9" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Print the labels</text>
+        <text x="532" y="242" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">grade → origin</text>
+        <text x="532" y="253" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">label printer</text>
+        <rect x="486" y="258" width="16" height="8" rx="2" fill="#d3ad7a"/>
+        <text x="494" y="264" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">TB</text>
+        <rect x="562" y="258" width="16" height="8" rx="2" fill="#b88670"/>
+        <text x="570" y="264" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">FL</text>
+        <rect x="594" y="44" width="100" height="64" rx="6" fill="#1b2733"/>
+        <rect x="594" y="44" width="100" height="64" rx="6" fill="#263646" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <rect x="598" y="48" width="20" height="10" rx="2" fill="rgba(247,245,240,0.12)"/>
+        <text x="608" y="55.5" fill="#c3c8cc" font-size="6" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">BEE</text>
+        <text x="644" y="70" fill="#f7f5f0" font-size="9" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Sell at the market</text>
+        <text x="644" y="82" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">jar with its origin</text>
+        <text x="644" y="93" fill="#c3c8cc" font-size="6.5" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">stall 14</text>
+        <rect x="598" y="98" width="16" height="8" rx="2" fill="#b88670"/>
+        <text x="606" y="104" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">FL</text>
+        <line x1="0" y1="276" x2="728" y2="276" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="148" y="300" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">DATA</text>
+        <rect x="196" y="293" width="16" height="8" rx="2" fill="#b88670"/>
+        <text x="204" y="299" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">FL</text>
+        <text x="218" y="300" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">file or paper</text>
+        <rect x="304" y="293" width="16" height="8" rx="2" fill="#c38aa4"/>
+        <text x="312" y="299" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">DB</text>
+        <text x="326" y="300" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">raw records</text>
+        <rect x="412" y="293" width="16" height="8" rx="2" fill="#d3ad7a"/>
+        <text x="420" y="299" fill="#1b2733" font-size="5" font-weight="700" font-family="'Paper Mono', monospace" text-anchor="middle">TB</text>
+        <text x="434" y="300" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">clean table</text>
+        <text x="528" y="300" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">left goes in, right comes out</text>
+        <text x="148" y="324" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">FLOW</text>
+        <line x1="196" y1="321" x2="216" y2="321" stroke="#4cc4ad" stroke-width="1.2"/>
+        <text x="222" y="324" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">decides the grade</text>
+        <line x1="328" y1="321" x2="348" y2="321" stroke="#c3c8cc" stroke-width="1.2"/>
+        <text x="354" y="324" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">ordinary hand-over</text>
+      </svg>
+    </figure>
   </main>
 </body>
 </html>

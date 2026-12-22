@@ -1,79 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>What each agent may do without asking</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Pattern: Agent tool and permission map · Inkline</p>
-    <h1>What each agent may do without asking</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>What each agent may do without asking</h1>
+      <p class="kicker">Pattern: Agent tool and permission map</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-agent-permissions-title pattern-agent-permissions-desc">
         <title id="pattern-agent-permissions-title">What each agent may do without asking</title>
         <desc id="pattern-agent-permissions-desc">Five tools against four agents: most calls run alone or are not offered, and only the lead agent can deploy, after a person approves.</desc>
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-        <text x="328" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LEAD AGENT</text>
-        <text x="504" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CODE AGENT</text>
-        <text x="680" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">REVIEWER</text>
-        <text x="856" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SUPPORT AGENT</text>
+        <text x="328" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LEAD AGENT</text>
+        <text x="504" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CODE AGENT</text>
+        <text x="680" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">REVIEWER</text>
+        <text x="856" y="68" fill="#1b2733" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SUPPORT AGENT</text>
         <text x="56" y="106" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Read files</text>
-        <text x="56" y="120" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">fs.read · reads</text>
+        <text x="56" y="120" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">fs.read · reads</text>
         <rect x="242" y="82" width="172" height="48" rx="2" fill="rgba(71,90,107,0.28)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="328" y="110" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">alone</text>
         <rect x="418" y="82" width="172" height="48" rx="2" fill="rgba(71,90,107,0.28)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
@@ -83,7 +51,7 @@
         <rect x="770" y="82" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="856" y="110" fill="#56687a" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">never</text>
         <text x="56" y="158" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Edit files</text>
-        <text x="56" y="172" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">fs.write · writes</text>
+        <text x="56" y="172" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">fs.write · writes</text>
         <rect x="242" y="134" width="172" height="48" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="328" y="162" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">asks first</text>
         <rect x="418" y="134" width="172" height="48" rx="2" fill="rgba(71,90,107,0.28)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
@@ -93,7 +61,7 @@
         <rect x="770" y="134" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="856" y="162" fill="#56687a" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">never</text>
         <text x="56" y="210" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Run tests</text>
-        <text x="56" y="224" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">shell · runs code</text>
+        <text x="56" y="224" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">shell · runs code</text>
         <rect x="242" y="186" width="172" height="48" rx="2" fill="rgba(71,90,107,0.28)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="328" y="214" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">alone</text>
         <rect x="418" y="186" width="172" height="48" rx="2" fill="rgba(71,90,107,0.28)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
@@ -103,7 +71,7 @@
         <rect x="770" y="186" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="856" y="214" fill="#56687a" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">never</text>
         <text x="56" y="262" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Read customer record</text>
-        <text x="56" y="276" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">crm.read · reads</text>
+        <text x="56" y="276" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">crm.read · reads</text>
         <rect x="242" y="238" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="328" y="266" fill="#56687a" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">never</text>
         <rect x="418" y="238" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
@@ -113,7 +81,7 @@
         <rect x="770" y="238" width="172" height="48" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="856" y="266" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">asks first</text>
         <text x="56" y="314" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Deploy</text>
-        <text x="56" y="328" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">ci.deploy · writes</text>
+        <text x="56" y="328" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">ci.deploy · writes</text>
         <rect x="242" y="290" width="172" height="48" rx="2" fill="rgba(13,122,106,0.12)" stroke="#0d7a6a" stroke-width="1.2"/>
         <text x="328" y="318" fill="#0d7a6a" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">asks first</text>
         <rect x="418" y="290" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
@@ -123,7 +91,7 @@
         <rect x="770" y="290" width="172" height="48" rx="2" fill="none" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
         <text x="856" y="318" fill="#56687a" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">never</text>
         <line x1="40" y1="364" x2="960" y2="364" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
-        <text x="40" y="388" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="388" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <rect x="120" y="379" width="24" height="12" rx="2" fill="rgba(71,90,107,0.28)"/>
         <text x="152" y="388" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Alone: runs without a person</text>
         <rect x="327.2" y="379" width="24" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
@@ -133,7 +101,7 @@
         <rect x="790.2" y="379" width="24" height="12" rx="2" fill="rgba(13,122,106,0.12)" stroke="#0d7a6a" stroke-width="1"/>
         <text x="822.2" y="388" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Only way to production</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

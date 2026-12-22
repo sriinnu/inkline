@@ -1,528 +1,331 @@
 #!/usr/bin/env python3
-"""Verify the optional diagram-motion contract with no third-party deps."""
+"""Check that a moving figure is complete when still and safe when it moves.
 
+The rules are skills/inkline/references/animation.md. The controller is whatever
+assets/template-motion.html carries: every other figure must hold the same script.
+
+Usage: python3 scripts/verify-motion.py (--shipped | FILE...)
+Exit: 0 clean, 1 findings, 2 usage.
+"""
 from __future__ import annotations
 
 import argparse
 import re
 import sys
 from collections import Counter
-from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSET_DIR = ROOT / "skills/inkline/assets"
-MOTION_TEMPLATE = ASSET_DIR / "template-motion.html"
-MODES = {"none", "reveal", "step", "loop"}
-ACTIONS = {"play", "pause", "replay", "prev", "next"}
-ASCII_DECIMAL_RE = re.compile(r"^[0-9]+$")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chartcheck as cc
+
+MOTION_TEMPLATE = cc.EXAMPLES / "template-motion.html"
+
+# What the controller must visibly do, as text found in it outside comments.
+# A new controller needs only these two names changed.
+CONTROLLER_MARKERS = (
+    ("query.get('motion') === 'step'", "one frame on request for visual tests"),
+    ("document.fonts", "a signal that the fonts are ready"),
+    ("visibilitychange", "a pause when the tab is hidden"),
+    ("ArrowRight", "stepping forward by keyboard"),
+    ("ArrowLeft", "stepping back by keyboard"),
+    ("event.key === ' '", "Space to play and pause"),
+    ("Home: 'first'", "Home for the first step"),
+    ("r: 'replay'", "R to replay"),
+    ("setTimeout(advance", "a clock that can be stopped"),
+    ("event.ctrlKey || event.metaKey || event.altKey", "leaving browser shortcuts alone"),
+    ("motion-ready", "the class that switches enhancement on"),
+    ("Number(text) <= last", "a bound on the requested test frame"),
+    ("playback controls unavailable", "saying so when playback is off"),
+)
+# The first render must succeed before anything may be hidden: (render, enhance).
+READY_ORDER = ("settle();", "figure.classList.add('motion-ready')")
+
+MODES = ("loop", "none", "reveal", "step")
+ACTIONS = ("next", "pause", "play", "prev", "replay")
+MOST_STEPS, MOST_ITEMS, MOST_PER_STEP = 8, 12, 2
+
+_DIGITS = re.compile(r"[0-9]+")
+_NOTES = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|(/\*.*?\*/|//[^\n]*)""", re.S)
+_GONE = re.compile(r"display\s*:\s*none\s*!important", re.I)
+_HIDES = re.compile(r"(?:opacity\s*:\s*(?:0+(?:\.0*)?|\.0+)\b|visibility\s*:\s*hidden\b|display\s*:\s*none\b)", re.I)
+_ENDLESS = re.compile(r"(?:animation\s*:[^;}]*\binfinite\b|animation-iteration-count\s*:\s*infinite\b)", re.I)
 
 
-class MotionParser(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.roots: list[dict[str, str]] = []
-        self.items: list[dict[str, str]] = []
-        self.actions: set[str] = set()
-        self.controls = 0
-        self.statuses: list[dict[str, str]] = []
-        self.statuses_in_controls = 0
-        self.scripts: list[dict[str, object]] = []
-        self.styles: list[dict[str, object]] = []
-        self.svgs: list[dict[str, object]] = []
-        self._svg_depth = 0
-        self._current_svg: dict[str, object] | None = None
-        self._capture: str | None = None
-        self._current_script: dict[str, object] | None = None
-        self._current_style: dict[str, object] | None = None
-        self._element_stack: list[str] = []
-        self._motion_root_depth: int | None = None
-        self._controls_depth: int | None = None
+class Document(cc.Page):
+    """A page that also keeps each script's attributes as written and whether it was closed."""
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        tag = tag.casefold()
-        normalized_attrs = [(key.casefold(), value or "") for key, value in attrs]
-        data = {key: value for key, value in normalized_attrs}
-        if "data-motion-root" in data:
-            self.roots.append(data)
-            if self._motion_root_depth is None:
-                self._motion_root_depth = len(self._element_stack)
-        in_motion_root = self._motion_root_depth is not None
-        if in_motion_root:
-            if "data-motion-item" in data:
-                self.items.append(data)
-            if "data-motion-action" in data:
-                self.actions.add(data["data-motion-action"])
-            if "data-motion-controls" in data:
-                self.controls += 1
-                if self._controls_depth is None:
-                    self._controls_depth = len(self._element_stack)
-            if "data-motion-status" in data:
-                self.statuses.append(data)
-                if self._controls_depth is not None:
-                    self.statuses_in_controls += 1
-        if tag == "script":
-            self._current_script = {
-                "attrs": data,
-                "attr_names": [name for name, _value in normalized_attrs],
-                "body": [],
-                "closed": False,
-            }
-            self.scripts.append(self._current_script)
-        if tag == "style":
-            self._current_style = {"body": [], "closed": False}
-            self.styles.append(self._current_style)
-        self._element_stack.append(tag)
-        # Match self_check.py: a nested <svg> (such as an icon) belongs to the
-        # root diagram, and only the root's direct <title>/<desc> name it.
-        if tag == "svg" and self._svg_depth == 0:
-            self._svg_depth = 1
-            self._current_svg = {"attrs": data, "first": None, "title": {}, "desc": {}}
-            self.svgs.append(self._current_svg)
-            return
-        if self._svg_depth:
-            self._svg_depth += 1
-            assert self._current_svg is not None
-            if self._svg_depth == 2 and self._current_svg["first"] is None:
-                self._current_svg["first"] = tag
-            if self._svg_depth == 2 and tag in {"title", "desc"}:
-                self._current_svg[tag] = {"attrs": data, "text": ""}
-                self._capture = tag
+    def __init__(self, path: Path, source: str):
+        self.written: dict[cc.Tag, list] = {}
+        self.closed: set[cc.Tag] = set()
+        super().__init__(path, source)
 
-    def handle_endtag(self, tag: str) -> None:
-        tag = tag.casefold()
-        if tag == "script" and self._current_script is not None:
-            self._current_script["closed"] = True
-            self._current_script = None
-        if tag == "style" and self._current_style is not None:
-            self._current_style["closed"] = True
-            self._current_style = None
-        if self._svg_depth:
-            if tag in {"title", "desc"}:
-                self._capture = None
-            self._svg_depth -= 1
-            if self._svg_depth == 0:
-                self._current_svg = None
-        for index in range(len(self._element_stack) - 1, -1, -1):
-            if self._element_stack[index] == tag:
-                del self._element_stack[index:]
-                break
-        if (
-            self._motion_root_depth is not None
-            and len(self._element_stack) <= self._motion_root_depth
-        ):
-            self._motion_root_depth = None
-        if (
-            self._controls_depth is not None
-            and len(self._element_stack) <= self._controls_depth
-        ):
-            self._controls_depth = None
+    def handle_starttag(self, name, pairs):
+        super().handle_starttag(name, pairs)
+        if name == "script":
+            self.written[self.tags[-1]] = pairs
 
-    def handle_data(self, data: str) -> None:
-        if self._current_script is not None:
-            body = self._current_script["body"]
-            assert isinstance(body, list)
-            body.append(data)
-        if self._current_style is not None:
-            body = self._current_style["body"]
-            assert isinstance(body, list)
-            body.append(data)
-        if self._capture and self._current_svg:
-            node = self._current_svg[self._capture]
-            assert isinstance(node, dict)
-            node["text"] = str(node.get("text", "")) + data
+    def handle_endtag(self, name):
+        if name == "script" and self._open and self._open[-1].name == "script":
+            self.closed.add(self._open[-1])
+        super().handle_endtag(name)
 
 
-def normalized_controller(body: str) -> str:
-    return body.replace("\r\n", "\n").replace("\r", "\n").strip()
+def read(path: Path) -> Document:
+    return Document(path, path.read_text(encoding="utf-8"))
 
 
-def parsed_document(source: str) -> MotionParser:
-    parser = MotionParser()
-    parser.feed(source)
-    parser.close()
-    return parser
+def without_comments(code: str) -> str:
+    """CSS or JavaScript minus its comments; strings keep what looks like one."""
+    return _NOTES.sub(lambda m: "" if m[1] else m[0], code)
 
 
-def without_comments(source: str) -> str:
-    """Remove JS/CSS comments while preserving quoted strings and regex literals."""
-    output: list[str] = []
-    quote: str | None = None
-    index = 0
-    while index < len(source):
-        character = source[index]
-        following = source[index + 1] if index + 1 < len(source) else ""
-        if quote is not None:
-            output.append(character)
-            if character == "\\" and index + 1 < len(source):
-                index += 1
-                output.append(source[index])
-            elif character == quote:
-                quote = None
-        elif character in {"'", '"', "`"}:
-            quote = character
-            output.append(character)
-        elif character == "/" and following == "*":
-            index += 2
-            while index < len(source) - 1 and source[index : index + 2] != "*/":
-                if source[index] in "\r\n":
-                    output.append(source[index])
-                index += 1
-            index += 1
-        elif character == "/" and following == "/":
-            index += 2
-            while index < len(source) and source[index] not in "\r\n":
-                index += 1
-            if index < len(source):
-                output.append(source[index])
-        else:
-            output.append(character)
-        index += 1
-    return "".join(output)
+def _script_body(tag: cc.Tag) -> str:
+    return tag.text.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
-def parsed_bodies(blocks: list[dict[str, object]]) -> str:
-    bodies = []
-    for block in blocks:
-        body = block["body"]
-        assert isinstance(body, list)
-        bodies.append("".join(body))
-    return without_comments("\n".join(bodies))
+def controller() -> str:
+    page = read(MOTION_TEMPLATE)
+    scripts = page.all("script")
+    if len(scripts) != 1 or scripts[0] not in page.closed:
+        raise RuntimeError("template-motion.html must hold exactly one closed script")
+    return _script_body(scripts[0])
 
 
-def css_at_rule_blocks(source: str, header_pattern: str) -> list[str]:
-    """Return balanced bodies for CSS at-rules whose headers match a pattern."""
-    blocks: list[str] = []
-    for match in re.finditer(header_pattern + r"\s*\{", source, re.IGNORECASE):
-        depth = 1
-        index = match.end()
-        start = index
-        while index < len(source) and depth:
-            if source[index] == "{":
-                depth += 1
-            elif source[index] == "}":
-                depth -= 1
-            index += 1
-        if depth == 0:
-            blocks.append(source[start : index - 1])
-    return blocks
-
-
-def hidden_unscoped_motion_selectors(source: str) -> list[str]:
-    """Find selectors that hide motion items before progressive enhancement."""
-    hidden_declaration = re.compile(
-        r"(?:opacity\s*:\s*(?:0+(?:\.0*)?|\.0+)\b|"
-        r"visibility\s*:\s*hidden\b|display\s*:\s*none\b)",
-        re.IGNORECASE,
-    )
-    findings: list[str] = []
-    for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", source, re.DOTALL):
-        if not hidden_declaration.search(rule.group(2)):
-            continue
-        for selector in rule.group(1).split(","):
-            item = re.search(r"\[\s*data-motion-item\s*\]", selector, re.IGNORECASE)
-            if item is None:
+def style_rules(css: str, inside: tuple = ()):
+    """(enclosing at-rules, selectors, declarations) for each rule."""
+    depth, start, header = 0, 0, ""
+    for brace in re.finditer(r"[{}]", css):
+        if brace[0] == "{":
+            if not depth:
+                header, start = css[start:brace.start()].rsplit(";", 1)[-1].strip(), brace.end()
+            depth += 1
+        elif depth:
+            depth -= 1
+            if depth:
                 continue
-            if ".motion-ready" not in selector[: item.start()]:
-                findings.append(" ".join(selector.split()))
-    return findings
+            body, start = css[start:brace.start()], brace.end()
+            if "{" in body:
+                yield from style_rules(body, (*inside, header))
+            else:
+                yield inside, [" ".join(s.split()) for s in header.split(",")], body
 
 
-def infinite_unscoped_selectors(source: str) -> list[str]:
-    """Find infinite animation rules that are not limited to loop mode."""
-    infinite_declaration = re.compile(
-        r"(?:animation\s*:[^;}]*\binfinite\b|"
-        r"animation-iteration-count\s*:\s*infinite\b)",
-        re.IGNORECASE,
-    )
-    loop_scope = re.compile(
-        r"\[\s*data-motion-mode\s*=\s*['\"]loop['\"]\s*\]",
-        re.IGNORECASE,
-    )
-    findings: list[str] = []
-    for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", source, re.DOTALL):
-        if not infinite_declaration.search(rule.group(2)):
+def accessible_svgs(page: cc.Page) -> list[tuple]:
+    """(svg, its title, its desc) for each outer <svg> not hidden from readers.
+
+    A nested <svg> is an icon: only the outer one's own children name the figure.
+    """
+    found = []
+    for svg in page.all("svg"):
+        if svg.get("aria-hidden", "").casefold() == "true" or any(a.name == "svg" for a in svg.above()):
             continue
-        for selector in rule.group(1).split(","):
-            if loop_scope.search(selector) is None:
-                findings.append(" ".join(selector.split()))
-    return findings
+        named = {kid.name: kid for kid in svg.kids}
+        found.append((svg, named.get("title"), named.get("desc")))
+    return found
 
 
-def canonical_controller() -> str:
-    parser = parsed_document(MOTION_TEMPLATE.read_text(encoding="utf-8"))
-    if len(parser.scripts) != 1 or not parser.scripts[0]["closed"]:
-        raise RuntimeError("template-motion.html must contain one closed controller")
-    body = parser.scripts[0]["body"]
-    assert isinstance(body, list)
-    return normalized_controller("".join(body))
+def _within(tag: cc.Tag, attribute: str) -> bool:
+    return attribute in tag or any(attribute in a for a in tag.above())
 
 
-def shipped_motion_files() -> list[Path]:
-    """Enumerate named and parsed motion HTML assets deterministically."""
-    named = set(ASSET_DIR.glob("template-motion*.html"))
-    named.update(ASSET_DIR.glob("example-*-animated*.html"))
-    parsed = set()
-    for path in ASSET_DIR.glob("*.html"):
-        try:
-            document = parsed_document(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError):
+def _items(items: list[cc.Tag], count: int, errors: list[str]) -> None:
+    if len(items) > MOST_ITEMS:
+        errors.append(f"{len(items)} elements carry data-motion-item; the limit is {MOST_ITEMS}")
+    steps, meaningful = [], []
+    for n, item in enumerate(items, 1):
+        who = f"moving item {n} (<{item.name}> on line {item.line})"
+        step = item.get("data-step", "")
+        if not _DIGITS.fullmatch(step):
+            errors.append(f"{who} needs data-step as plain digits, not {step!r}")
             continue
-        has_motion_controller = any(
-            isinstance(script["attrs"], dict)
-            and "data-diagram-controls" in script["attrs"]
-            for script in document.scripts
-        )
-        if document.roots or has_motion_controller:
-            parsed.add(path)
-    return sorted(named | parsed, key=lambda path: path.as_posix())
+        steps.append(int(step))
+        if "data-motion-decorative" not in item:
+            meaningful.append(int(step))
+            if not item.get("aria-label", "").strip():
+                errors.append(f"{who} has no aria-label, so only its look says what it is")
+        elif item.get("aria-hidden") != "true" or item.get("focusable") != "false":
+            errors.append(f'{who} is decoration: give it aria-hidden="true" and focusable="false"')
+        inline = item.get("style", "").replace(" ", "").lower()
+        if any(hidden in inline for hidden in ("display:none", "visibility:hidden", "opacity:0")):
+            errors.append(f"{who} is hidden by its own style, so the still figure loses it")
+    if sorted(set(meaningful)) != list(range(1, count + 1)):
+        errors.append(f"steps of meaningful items must run 1 to {count} without gaps; "
+                      f"they are {sorted(set(meaningful))}")
+    if crowded := {s: n for s, n in Counter(meaningful).items() if n > MOST_PER_STEP}:
+        errors.append(f"at most {MOST_PER_STEP} meaningful items may share a step; step: items = {crowded}")
+    if steps and (min(steps) < 1 or 0 < count < max(steps)):
+        errors.append(f"an item's data-step lies outside the {count} declared steps")
+
+
+def _playback(mode: str, inside: list[cc.Tag], items: list, scripts: list, errors: list[str]) -> None:
+    """Which controls, status line and script a mode must or must not have."""
+    panels = [t for t in inside if "data-motion-controls" in t]
+    actions = {t.get("data-motion-action") for t in inside if "data-motion-action" in t}
+    status = [t for t in inside if "data-motion-status" in t]
+    if mode == "step" or (mode == "reveal" and scripts):
+        if len(panels) != 1:
+            errors.append(f"a controlled figure needs one data-motion-controls group inside the root; "
+                          f"found {len(panels)}")
+        if missing := [a for a in ACTIONS if a not in actions]:
+            errors.append(f"no control for: {', '.join(missing)}")
+        if not status:
+            errors.append("no data-motion-status line to announce what happened")
+        else:
+            wanted = {"role": "status", "aria-live": "polite", "aria-atomic": "true"}
+            if any(status[0].get(k) != v for k, v in wanted.items()):
+                errors.append("the status line needs " + ", ".join(f'{k}="{v}"' for k, v in wanted.items()))
+            if any(_within(t, "data-motion-controls") for t in status):
+                errors.append("the status line sits inside the controls, so hiding them silences it")
+        if not scripts:
+            errors.append("a controlled figure needs the controller script")
+    if mode in ("none", "loop"):
+        if scripts:
+            errors.append(f"mode {mode} must have no script")
+        if panels or actions or status:
+            errors.append(f"mode {mode} must have no playback controls or status line")
+    if mode == "loop":
+        decoration = sum("data-motion-decorative" in item for item in items)
+        if decoration > 1 or len(items) - decoration > 1:
+            errors.append("mode loop takes at most one meaningful item and one decorative token")
+
+
+def _scripts(page: Document, scripts: list, errors: list[str]) -> None:
+    if len(scripts) > 1:
+        errors.append(f"{len(scripts)} scripts; a figure may carry only the controller")
+    expected = controller() if scripts else None
+    for script in scripts:
+        who = f"the script on line {script.line}"
+        if script not in page.closed:
+            errors.append(f"{who} is never closed")
+        if page.written.get(script) not in ([("data-diagram-controls", None)], [("data-diagram-controls", "")]):
+            errors.append(f"{who} may carry data-diagram-controls and no other attribute")
+        if _script_body(script) != expected:
+            errors.append(f"{who} differs from the controller in template-motion.html")
+    if scripts:
+        code = without_comments("\n".join(s.text for s in scripts))
+        errors += [f"the controller lacks {what}: `{marker}`" for marker, what in CONTROLLER_MARKERS
+                   if marker not in code]
+        render, enhance = code.rfind(READY_ORDER[0]), code.find(READY_ORDER[1])
+        if enhance >= 0 and not 0 <= render < enhance:
+            errors.append(f"`{READY_ORDER[1]}` runs before `{READY_ORDER[0]}`: a failed first render "
+                          "would leave parts hidden")
+
+
+def _styles(css: str, scripted: bool, errors: list[str]) -> None:
+    rules = list(style_rules(css))
+    reduced = [r for r in rules if any(re.search(r"prefers-reduced-motion\s*:\s*reduce", a) for a in r[0])]
+    if not reduced:
+        errors.append("no @media (prefers-reduced-motion: reduce) rules")
+    if not any(re.match(r"@media\s+print\b", a, re.I) for inside, _, _ in rules for a in inside):
+        errors.append("no @media print rules")
+
+    def removed(where, selector: str) -> bool:
+        return any(re.fullmatch(selector, s) and _GONE.search(body) for _, listed, body in where for s in listed)
+
+    if scripted:
+        panel = r"\[data-motion-controls\]"
+        for where, selector, complaint in (
+            (reduced, panel, "reduced motion does not hide the controls: list [data-motion-controls] with "
+                             "display: none !important"),
+            (rules, panel + r"\[hidden\]", "no [data-motion-controls][hidden] rule with display: none !important"),
+            (rules, r"""html\[data-motion(?:=["']static["'])?\] """ + panel,
+             "a captured frame keeps the controls: hide html[data-motion] [data-motion-controls]"),
+        ):
+            if not removed(where, selector):
+                errors.append(complaint)
+        if not re.search(r"""html\[data-motion\s*=\s*['"]static['"]\]""", css):
+            errors.append('no html[data-motion="static"] rule to force the complete frame')
+
+    exposed, endless = [], []
+    for _, selectors, body in rules:
+        for selector in selectors:
+            item = re.search(r"\[\s*data-motion-item\s*\]", selector)
+            if item and _HIDES.search(body) and ".motion-ready" not in selector[:item.start()]:
+                exposed.append(selector)
+            if _ENDLESS.search(body) and not re.search(r"""\[\s*data-motion-mode\s*=\s*['"]loop['"]\s*\]""", selector):
+                endless.append(selector)
+    if exposed:
+        errors.append("hides moving items without .motion-ready in front, so they vanish with no script: "
+                      + ", ".join(exposed))
+    if endless:
+        errors.append('animates forever outside [data-motion-mode="loop"]: ' + ", ".join(endless))
 
 
 def verify(path: Path) -> list[str]:
-    source = path.read_text(encoding="utf-8")
-    parser = parsed_document(source)
+    page = read(path)
+    roots = page.all(having="data-motion-root")
+    if len(roots) != 1:
+        return [f"a figure needs exactly one data-motion-root; found {len(roots)}"]
+    root = roots[0]
     errors: list[str] = []
-
-    if len(parser.roots) != 1:
-        errors.append(f"expected exactly one data-motion-root; found {len(parser.roots)}")
-        return errors
-
-    root = parser.roots[0]
     mode = root.get("data-motion-mode", "")
     if mode not in MODES:
-        errors.append(f"data-motion-mode must be one of {sorted(MODES)}; got {mode!r}")
-    raw_count = root.get("data-step-count", "")
-    if not ASCII_DECIMAL_RE.fullmatch(raw_count):
-        count = -1
-        errors.append("data-step-count must be an ASCII decimal integer")
-    else:
-        count = int(raw_count)
-    minimum_count = 0 if mode == "none" else 1
-    if count < minimum_count or count > 8:
-        errors.append(f"semantic step count must be {minimum_count}..8; got {count}")
+        errors.append(f"data-motion-mode is {mode!r}; use one of {', '.join(MODES)}")
+    declared = root.get("data-step-count", "")
+    count = int(declared) if _DIGITS.fullmatch(declared) else -1
+    if count < 0:
+        errors.append(f"data-step-count must be plain digits, not {declared!r}")
+    fewest = 0 if mode == "none" else 1
+    if not fewest <= count <= MOST_STEPS:
+        errors.append(f"a {mode} figure takes {fewest} to {MOST_STEPS} steps, not {count}")
 
-    if len(parser.items) > 12:
-        errors.append(f"motion item budget is 12; found {len(parser.items)}")
-    steps: list[int] = []
-    semantic_steps: list[int] = []
-    for index, item in enumerate(parser.items, 1):
-        raw_step = item.get("data-step", "")
-        if not ASCII_DECIMAL_RE.fullmatch(raw_step):
-            errors.append(
-                f"motion item {index} has a non-ASCII-decimal data-step"
-            )
-            continue
-        step = int(raw_step)
-        steps.append(step)
-        decorative = "data-motion-decorative" in item
-        if not decorative:
-            semantic_steps.append(step)
-            if not item.get("aria-label", "").strip():
-                errors.append(f"semantic motion item {index} needs a non-color aria-label")
-        else:
-            if item.get("aria-hidden") != "true" or item.get("focusable") != "false":
-                errors.append(f"decorative motion item {index} needs aria-hidden=true and focusable=false")
-        inline = item.get("style", "").replace(" ", "").lower()
-        if any(token in inline for token in ("display:none", "visibility:hidden", "opacity:0")):
-            errors.append(f"motion item {index} is hidden in source; fallback must be visible")
+    inside = [t for t in page.tags if t is root or root in t.above()]
+    items = [t for t in inside if "data-motion-item" in t]
+    scripts = page.all("script")
+    _items(items, count, errors)
+    _playback(mode, inside, items, scripts, errors)
+    _scripts(page, scripts, errors)
+    _styles(without_comments("\n".join(s.text for s in page.all("style"))), bool(scripts), errors)
 
-    expected = set(range(1, count + 1)) if count > 0 else set()
-    if set(semantic_steps) != expected:
-        errors.append(f"semantic steps must be contiguous 1..{count}; found {sorted(set(semantic_steps))}")
-    crowded = {step: number for step, number in Counter(semantic_steps).items() if number > 2}
-    if crowded:
-        errors.append(f"no more than two semantic items may share a step; found {crowded}")
-    if steps and (min(steps) < 1 or (count > 0 and max(steps) > count)):
-        errors.append("motion item data-step falls outside declared step count")
-
-    controlled = mode == "step" or (mode == "reveal" and bool(parser.scripts))
-    if controlled:
-        if parser.controls != 1:
-            errors.append(f"controlled mode needs one in-root control group; found {parser.controls}")
-        missing = ACTIONS - parser.actions
-        if missing:
-            errors.append(f"controlled mode is missing actions: {', '.join(sorted(missing))}")
-        if not parser.statuses:
-            errors.append("controlled mode needs data-motion-status")
-        else:
-            status = parser.statuses[0]
-            if status.get("role") != "status" or status.get("aria-live") != "polite" or status.get("aria-atomic") != "true":
-                errors.append("motion status needs role=status, aria-live=polite, aria-atomic=true")
-            if parser.statuses_in_controls:
-                errors.append(
-                    "motion status must be outside data-motion-controls so hidden controls do not hide live announcements"
-                )
-        if not parser.scripts:
-            errors.append("controlled mode needs the scoped control script")
-
-    if mode in {"none", "loop"} and parser.scripts:
-        errors.append(f"{mode} mode must be script-free")
-    if mode in {"none", "loop"} and (parser.controls or parser.actions or parser.statuses):
-        errors.append(f"{mode} mode must not expose playback controls or live status")
-    if mode == "loop":
-        semantic_count = sum(
-            1 for item in parser.items if "data-motion-decorative" not in item
-        )
-        decorative_count = len(parser.items) - semantic_count
-        if semantic_count > 1 or decorative_count > 1:
-            errors.append(
-                "loop mode allows at most one semantic item and one decorative token"
-            )
-    if len(parser.scripts) > 1:
-        errors.append(f"motion document may contain at most one script; found {len(parser.scripts)}")
-    for number, script in enumerate(parser.scripts, 1):
-        attrs = script["attrs"]
-        attr_names = script["attr_names"]
-        body = script["body"]
-        assert isinstance(attrs, dict) and isinstance(attr_names, list) and isinstance(body, list)
-        if not script["closed"]:
-            errors.append(f"script {number} must have a closing script tag")
-        if attr_names != ["data-diagram-controls"] or attrs.get("data-diagram-controls") != "":
-            errors.append(
-                f"script {number} must carry only the canonical data-diagram-controls attribute"
-            )
-        if normalized_controller("".join(body)) != canonical_controller():
-            errors.append(
-                f"script {number} must exactly match the controller in template-motion.html"
-            )
-
-    script_source = parsed_bodies(parser.scripts)
-    style_source = parsed_bodies(parser.styles)
-    reduced_motion_css = "\n".join(
-        css_at_rule_blocks(
-            style_source,
-            r"@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)",
-        )
-    )
-    print_css = css_at_rule_blocks(style_source, r"@media\s+print\b")
-
-    if not reduced_motion_css:
-        errors.append("missing reduced-motion CSS fallback (prefers-reduced-motion)")
-    if not print_css:
-        errors.append("missing print CSS fallback (@media print)")
-
-    required_css = {
-        r"\[data-motion-controls\]\s*\{[^{}]*display\s*:\s*none\s*!important": (
-            reduced_motion_css,
-            "reduced-motion hidden controls",
-            "[data-motion-controls] { display: none !important; }",
-        ),
-        r"\[data-motion-controls\]\[hidden\]\s*\{[^{}]*display\s*:\s*none\s*!important": (
-            style_source,
-            "hidden control override",
-            "[data-motion-controls][hidden] { display: none !important; }",
-        ),
-        r"html\[data-motion\s*=\s*['\"]static['\"]\]": (
-            style_source,
-            "deterministic static override",
-            'data-motion="static"',
-        ),
-    }
-    if parser.scripts:
-        for pattern, (scope, label, example) in required_css.items():
-            if re.search(pattern, scope, re.IGNORECASE | re.DOTALL) is None:
-                errors.append(f"missing {label} ({example})")
-
-    required_script: dict[str, str] = {}
-    if parser.scripts:
-        required_script.update(
-            {
-                "motion') === 'step'": "deterministic step override",
-                "document.fonts": "font-stable screenshot hook",
-                "visibilitychange": "background-tab pause",
-                "ArrowRight": "keyboard stepping",
-                "!event.ctrlKey && !event.metaKey && !event.altKey": "modified-shortcut guard",
-                "motion-ready": "progressive enhancement class",
-                "requestedStep !== null": "non-null test frame validation",
-                "/^\\d+$/.test(requestedStep)": "non-negative decimal test frame validation",
-                "Number.isSafeInteger(parsedStep)": "integer test frame validation",
-                "parsedStep <= count": "bounded test frame validation",
-                "if (step >= count) { finish(); return; }": "immediate final-step stop",
-                "playback controls unavailable": "static/reduced-motion status",
-            }
-        )
-    for needle, label in required_script.items():
-        if needle not in script_source:
-            errors.append(f"missing {label} ({needle})")
-    ready_position = script_source.find("root.classList.add('motion-ready');")
-    initialization_position = script_source.find("if (staticOverride)")
-    if (
-        parser.scripts
-        and ready_position >= 0
-        and initialization_position >= 0
-        and ready_position < initialization_position
-    ):
-        errors.append("motion-ready must be added only after the initial render succeeds")
-
-    unscoped_selectors = hidden_unscoped_motion_selectors(style_source)
-    if unscoped_selectors:
-        errors.append(
-            "unscoped data-motion-item hiding breaks the no-JS fallback: "
-            + ", ".join(unscoped_selectors)
-        )
-    infinite_selectors = infinite_unscoped_selectors(style_source)
-    if infinite_selectors:
-        errors.append(
-            "infinite animation must be scoped to data-motion-mode=loop: "
-            + ", ".join(infinite_selectors)
-        )
-    if mode == "loop" and len(parser.items) > 2:
-        errors.append("loop mode may contain at most one semantic item and one decorative token")
-
-    checkable = [svg for svg in parser.svgs
-                 if str(svg["attrs"].get("aria-hidden", "")).casefold() != "true"]
-    if not checkable:
-        errors.append("motion document needs an accessible SVG")
-    for number, svg in enumerate(checkable, 1):
-        attrs = svg["attrs"]
-        assert isinstance(attrs, dict)
-        if attrs.get("role") != "img":
-            errors.append(f"svg {number} needs role=img")
-        labelled = attrs.get("aria-labelledby", "").split()
-        title = svg["title"]
-        desc = svg["desc"]
-        assert isinstance(title, dict) and isinstance(desc, dict)
-        title_attrs = title.get("attrs", {})
-        desc_attrs = desc.get("attrs", {})
-        if svg["first"] != "title":
-            errors.append(f"svg {number} title must be its first child")
-        if not str(title.get("text", "")).strip() or not str(desc.get("text", "")).strip():
-            errors.append(f"svg {number} needs non-empty title and desc")
-        if not isinstance(title_attrs, dict) or not isinstance(desc_attrs, dict) or labelled != [title_attrs.get("id"), desc_attrs.get("id")]:
-            errors.append(f"svg {number} aria-labelledby must name title then desc")
-
+    figures = accessible_svgs(page)
+    if not figures:
+        errors.append("no <svg> that a screen reader can see")
+    for svg, title, desc in figures:
+        who = f"the <svg> on line {svg.line}"
+        if svg.get("role") != "img":
+            errors.append(f'{who} needs role="img"')
+        if not svg.kids or svg.kids[0].name != "title":
+            errors.append(f"{who} must have <title> as its first child")
+        if not (title and title.text.strip() and desc and desc.text.strip()):
+            errors.append(f"{who} needs a <title> and a <desc> of its own, both with words")
+        if not (title and desc) or svg.get("aria-labelledby", "").split() != [title.get("id"), desc.get("id")]:
+            errors.append(f"{who} needs aria-labelledby naming its title id, then its desc id")
     return errors
 
 
-def main() -> int:
-    argument_parser = argparse.ArgumentParser(description=__doc__)
-    argument_parser.add_argument("files", nargs="*", type=Path)
-    argument_parser.add_argument(
-        "--shipped",
-        action="store_true",
-        help="verify every named or parsed motion HTML asset shipped by the repository",
-    )
-    args = argument_parser.parse_args()
-    files = list(args.files)
-    if args.shipped:
-        files.extend(shipped_motion_files())
-    files = list(dict.fromkeys(files))
+def shipped_motion_files() -> list[Path]:
+    """Every asset that is named as moving or behaves as if it were."""
+    found = {*cc.EXAMPLES.glob("template-motion*.html"), *cc.EXAMPLES.glob("example-*-animated*.html")}
+    for path in cc.EXAMPLES.glob("*.html"):
+        try:
+            page = read(path)
+        except (OSError, UnicodeError):
+            continue
+        if page.all(having="data-motion-root") or page.all("script", having="data-diagram-controls"):
+            found.add(path)
+    return sorted(found)
+
+
+def main(argv: list[str] | None = None) -> int:
+    cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    cli.add_argument("files", nargs="*", type=Path, help="HTML files")
+    cli.add_argument("--shipped", action="store_true", help="every motion asset in the repository")
+    args = cli.parse_args(argv)
+    files = list(dict.fromkeys(args.files + (shipped_motion_files() if args.shipped else [])))
     if not files:
-        argument_parser.error("provide files or use --shipped")
-    failed = False
+        cli.error("name files or use --shipped")
+    status = 0
     for path in files:
         try:
             errors = verify(path)
-        except (OSError, UnicodeError) as exc:
-            errors = [str(exc)]
+        except (OSError, UnicodeError) as error:
+            errors = [f"cannot read: {error}"]
         if errors:
-            failed = True
-            print(f"FAIL {path}")
-            for error in errors:
-                print(f"  - {error}")
+            status = 1
+            print(f"FAIL {path}", *(f"  - {e}" for e in errors), sep="\n")
         else:
             print(f"OK {path}")
-    return 1 if failed else 0
+    return status
 
 
 if __name__ == "__main__":

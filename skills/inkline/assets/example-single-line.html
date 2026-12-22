@@ -1,133 +1,101 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>The battery keeps the site inside its transformer</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Electrical single-line · Inkline</p>
-    <h1>The battery keeps the site inside its transformer</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>The battery keeps the site inside its transformer</h1>
+      <p class="kicker">Electrical single-line (sample, not reviewed by a specialist)</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="single-line-title single-line-desc">
         <title id="single-line-title">The battery keeps the site inside its transformer</title>
-        <desc id="single-line-desc">A 630 kVA transformer feeds a 400 V busbar with solar, battery, EV charging and building feeders; the battery cuts the 750 kW peak to 500 kW.</desc>
+        <desc id="single-line-desc">A 630 kVA transformer feeds a 400 V busbar with solar, battery, EV charging and building feeders; the battery cuts the 750 kW peak to 500 kW. Sample figure, not reviewed by a specialist.</desc>
         <rect width="100%" height="100%" fill="#f7f5f0"/>
         <g data-single-line="office-site" data-transformer-kva="630" data-bus-v="400" data-load="750" data-firm="250" data-net="500">
         <line x1="500" y1="66" x2="500" y2="216" stroke="#1b2733" stroke-width="1.6"/>
         <path d="M 500 44 L 488 68 L 512 68 Z" fill="#1b2733" stroke-linejoin="round"/>
         <text x="524" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Grid</text>
-        <text x="556" y="60" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">20 kV</text>
+        <text x="556" y="60" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">20 kV</text>
         <rect x="486" y="88" width="28" height="48" fill="#f7f5f0"/>
         <circle cx="500" cy="101" r="13" fill="none" stroke="#1b2733" stroke-width="1.6"/>
         <circle cx="500" cy="121" r="13" fill="none" stroke="#1b2733" stroke-width="1.6"/>
         <text x="524" y="108" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Transformer T1</text>
-        <text x="524" y="124" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">630 kVA · 20 / 0.4 kV</text>
+        <text x="524" y="124" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">630 kVA · 20 / 0.4 kV</text>
         <rect x="490" y="166" width="20" height="20" fill="#ffffff" stroke="#1b2733" stroke-width="1.4" data-breaker="Q0"/>
         <line x1="495" y1="171" x2="505" y2="181" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="495" y1="181" x2="505" y2="171" stroke="#1b2733" stroke-width="1.4"/>
-        <text x="518" y="179" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">Q0</text>
+        <text x="518" y="179" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">Q0</text>
         <rect x="112" y="213" width="776" height="6" fill="#1b2733" data-bus="main" data-volts="400"/>
-        <text x="112" y="204" fill="#1b2733" font-size="10" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start">400 V busbar</text>
+        <text x="112" y="204" fill="#1b2733" font-size="10" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">400 V busbar</text>
         <line x1="180" y1="219" x2="180" y2="316" stroke="#1b2733" stroke-width="1.6" data-feeder="pv" data-bus="main" data-breaker="Q1" data-role="variable" data-kw="300"/>
         <rect x="170" y="254" width="20" height="20" fill="#ffffff" stroke="#1b2733" stroke-width="1.4" data-breaker="Q1"/>
         <line x1="175" y1="259" x2="185" y2="269" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="175" y1="269" x2="185" y2="259" stroke="#1b2733" stroke-width="1.4"/>
-        <text x="198" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">Q1</text>
+        <text x="198" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">Q1</text>
         <rect x="108" y="316" width="144" height="64" rx="6" fill="#f7f5f0"/>
         <rect x="108" y="316" width="144" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-equipment="pv"/>
         <text x="180" y="346" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Solar roof</text>
-        <text x="180" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">300 kW inverter</text>
-        <text x="180" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">supplies, when sunny</text>
+        <text x="180" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">300 kW inverter</text>
+        <text x="180" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">supplies, when sunny</text>
         <line x1="392" y1="219" x2="392" y2="316" stroke="#0d7a6a" stroke-width="1.6" data-feeder="battery" data-bus="main" data-breaker="Q2" data-role="firm" data-kw="250"/>
         <rect x="382" y="254" width="20" height="20" fill="#ffffff" stroke="#1b2733" stroke-width="1.4" data-breaker="Q2"/>
         <line x1="387" y1="259" x2="397" y2="269" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="387" y1="269" x2="397" y2="259" stroke="#1b2733" stroke-width="1.4"/>
-        <text x="410" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">Q2</text>
+        <text x="410" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">Q2</text>
         <rect x="320" y="316" width="144" height="64" rx="6" fill="#f7f5f0"/>
         <rect x="320" y="316" width="144" height="64" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2" data-equipment="battery"/>
         <text x="392" y="346" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Battery</text>
-        <text x="392" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">250 kW · 500 kWh</text>
-        <text x="392" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">supplies or charges</text>
+        <text x="392" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">250 kW · 500 kWh</text>
+        <text x="392" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">supplies or charges</text>
         <line x1="608" y1="219" x2="608" y2="316" stroke="#1b2733" stroke-width="1.6" data-feeder="ev" data-bus="main" data-breaker="Q3" data-role="load" data-kw="400"/>
         <rect x="598" y="254" width="20" height="20" fill="#ffffff" stroke="#1b2733" stroke-width="1.4" data-breaker="Q3"/>
         <line x1="603" y1="259" x2="613" y2="269" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="603" y1="269" x2="613" y2="259" stroke="#1b2733" stroke-width="1.4"/>
-        <text x="626" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">Q3</text>
+        <text x="626" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">Q3</text>
         <rect x="536" y="316" width="144" height="64" rx="6" fill="#f7f5f0"/>
         <rect x="536" y="316" width="144" height="64" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-equipment="ev"/>
         <text x="608" y="346" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">EV charging</text>
-        <text x="608" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">8 × 50 kW</text>
-        <text x="608" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">uses</text>
+        <text x="608" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">8 × 50 kW</text>
+        <text x="608" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">uses</text>
         <line x1="820" y1="219" x2="820" y2="316" stroke="#1b2733" stroke-width="1.6" data-feeder="building" data-bus="main" data-breaker="Q4" data-role="load" data-kw="350"/>
         <rect x="810" y="254" width="20" height="20" fill="#ffffff" stroke="#1b2733" stroke-width="1.4" data-breaker="Q4"/>
         <line x1="815" y1="259" x2="825" y2="269" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="815" y1="269" x2="825" y2="259" stroke="#1b2733" stroke-width="1.4"/>
-        <text x="838" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">Q4</text>
+        <text x="838" y="267" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">Q4</text>
         <rect x="748" y="316" width="144" height="64" rx="6" fill="#f7f5f0"/>
         <rect x="748" y="316" width="144" height="64" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1" data-equipment="building"/>
         <text x="820" y="346" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Building</text>
-        <text x="820" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">350 kW peak</text>
-        <text x="820" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">uses</text>
+        <text x="820" y="360" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">350 kW peak</text>
+        <text x="820" y="398" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">uses</text>
         <text x="500" y="432" fill="#1b2733" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-role="summary">Peak: 400 + 350 kW of load, less 250 kW from the battery, leaves 500 kW on a 630 kVA transformer</text>
         </g>
         <line x1="40" y1="456" x2="960" y2="456" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
-        <text x="40" y="480" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="480" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <rect x="122" y="467" width="20" height="20" fill="#ffffff" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="127" y1="472" x2="137" y2="482" stroke="#1b2733" stroke-width="1.4"/>
         <line x1="127" y1="482" x2="137" y2="472" stroke="#1b2733" stroke-width="1.4"/>
@@ -142,7 +110,7 @@
         <rect x="538.4" y="471" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
         <text x="570.4" y="480" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Source the peak relies on</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

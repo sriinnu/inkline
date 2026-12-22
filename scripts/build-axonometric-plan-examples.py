@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Build the axonometric plan examples from one projection.
+"""Build the axonometric plan examples: one plate, a floor or a site, carrying boxes.
 
-An axonometric plan is one plate (a floor slab or a site) carrying boxes: walls,
-furniture, buildings, trees. Every coordinate comes from ``iso(x, y, z)`` in
-``axonometry.py``; boxes on the plate are painted back to front by a depth sort
-over their footprints, and rooms or buildings carry horizontal tags.
-``scripts/verify-axonometric-plan.py`` recomputes every silhouette, the paint
-order, and the tag positions from the attributes each element declares.
+Coordinates come from the projection in axonometry.py. Boxes are painted back to
+front by their footprints, and rooms or buildings carry upright tags;
+verify-axonometric-plan.py recomputes all of it from what each element declares.
 
     python3 scripts/build-axonometric-plan-examples.py          # write the examples
     python3 scripts/build-axonometric-plan-examples.py --check  # fail if any file is stale
@@ -14,201 +11,35 @@ order, and the tag positions from the attributes each element declares.
 
 from __future__ import annotations
 
-import argparse
 import math
 import sys
 from dataclasses import dataclass, field
+from graphlib import CycleError, TopologicalSorter
+from heapq import heappop, heappush
+from itertools import groupby
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "skills/inkline/assets"
-# `python -I` (and importlib loading from tests) does not put this script's
-# directory on sys.path, so add it explicitly for the sibling module.
+# `python -I` leaves this folder off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from axonometry import (FONT_LINK, FULL, MINIMAL, SKINS, Proj, Rect,  # noqa: E402
-                        animated_page, cards_html, f, finish, outline, prism, solid, styles)
+from axonometry import (MONO, SANS, SKINS, Pen, Proj, Rect, bounds, caption, examples, f,  # noqa: E402
+                        notes, prism, segment, shape, text, write_or_check)
 
-EYEBROW = "Axonometric plan · Inkline"
 TREE_TOP = {"light": "#c3c8cc", "dark": "#93a3b1"}
-T = 6  # wall thickness
-
-
-# ---------------------------------------------------------------- boxes and paint order
+WALL = 6  # thickness
+TRUNK = 8
 
 
 @dataclass
 class Box:
     rect: Rect
-    h: float
-    kind: str = "furniture"   # wall | furniture | building | tree | rack
-    focal: bool = False
+    h: int
+    kind: str = "furniture"  # wall | furniture | building | tree | rack
     inset_top: bool = False
+    step: int = 0
     name: str = ""
     sub: str = ""
-    step: int = 0
+    focal: bool = False
     tag_at: tuple | None = None
-
-
-def behind(a: Rect, b: Rect) -> bool:
-    """a is entirely farther from the viewer than b."""
-    e = 1e-6
-    return a.x1 <= b.x0 + e or a.y1 <= b.y0 + e
-
-
-def bbox(P, box: Box, z):
-    pts = prism(P, box.rect, z, z + box.h + (8 if box.kind == "tree" else 0))["poly"]
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def depth_sort(P, boxes: list[Box], z) -> list[Box]:
-    """Topological back-to-front order over boxes whose screen boxes overlap."""
-    n = len(boxes)
-    boxes_bb = [bbox(P, b, z) for b in boxes]
-    succ = {i: set() for i in range(n)}
-    indeg = [0] * n
-    for i in range(n):
-        for j in range(n):
-            if i == j:
-                continue
-            a, b = boxes[i].rect, boxes[j].rect
-            ai, bj = boxes_bb[i], boxes_bb[j]
-            overlap = ai[0] < bj[2] and bj[0] < ai[2] and ai[1] < bj[3] and bj[1] < ai[3]
-            if overlap and behind(a, b) and not behind(b, a) and j not in succ[i]:
-                succ[i].add(j)
-                indeg[j] += 1
-    key = lambda k: (boxes[k].rect.x0 + boxes[k].rect.y0, boxes[k].rect.x0)
-    ready = sorted((i for i in range(n) if indeg[i] == 0), key=key)
-    order = []
-    while ready:
-        i = ready.pop(0)
-        order.append(i)
-        for j in succ[i]:
-            indeg[j] -= 1
-            if indeg[j] == 0:
-                ready.append(j)
-        ready.sort(key=key)
-    if len(order) != n:
-        raise ValueError("boxes form a depth cycle; split one of them")
-    return [boxes[i] for i in order]
-
-
-def depth_sort_phased(P, boxes: list[Box], z) -> list[Box]:
-    """Back-to-front order that keeps every phase contiguous, so each phase can reveal as one
-    group. Boxes of one step contract to a single node; static boxes stay on their own. The
-    contracted graph must be acyclic, or a phase would have to paint on both sides of a box."""
-    n = len(boxes)
-    bb = [bbox(P, b, z) for b in boxes]
-    edges = set()
-    for i in range(n):
-        for j in range(n):
-            if i == j:
-                continue
-            a, b = boxes[i].rect, boxes[j].rect
-            ai, bj = bb[i], bb[j]
-            overlap = ai[0] < bj[2] and bj[0] < ai[2] and ai[1] < bj[3] and bj[1] < ai[3]
-            if overlap and behind(a, b) and not behind(b, a):
-                edges.add((i, j))
-    key = lambda k: (boxes[k].rect.x0 + boxes[k].rect.y0, boxes[k].rect.x0)
-    node = lambda k: ("s", boxes[k].step) if boxes[k].step else ("b", k)
-    members: dict = {}
-    for k in range(n):
-        members.setdefault(node(k), []).append(k)
-
-    def topo(nodes, succ, rank):
-        indeg = {v: 0 for v in nodes}
-        for v in nodes:
-            for w in succ[v]:
-                indeg[w] += 1
-        ready = sorted((v for v in nodes if indeg[v] == 0), key=rank)
-        order = []
-        while ready:
-            v = ready.pop(0)
-            order.append(v)
-            for w in succ[v]:
-                indeg[w] -= 1
-                if indeg[w] == 0:
-                    ready.append(w)
-            ready.sort(key=rank)
-        if len(order) != len(nodes):
-            raise ValueError("a phase must paint on both sides of another box; move it or split the phase")
-        return order
-
-    groups = list(members)
-    gsucc = {g: set() for g in groups}
-    for i, j in edges:
-        if node(i) != node(j):
-            gsucc[node(i)].add(node(j))
-    out = []
-    for g in topo(groups, gsucc, lambda g: min(key(k) for k in members[g])):
-        inner = members[g]
-        isucc = {k: {j for i, j in edges if i == k and j in inner} for k in inner}
-        out += [boxes[k] for k in topo(inner, isucc, key)]
-    return out
-
-
-def box_attrs(b: Box, z):
-    a = f'data-box data-rect="{b.rect.attr()}" data-z="{f(z)}" data-h="{f(b.h)}" data-kind="{b.kind}"'
-    if b.name:
-        a += f' data-name="{b.name}"'
-    if b.focal:
-        a += " data-focal"
-    return a
-
-
-def draw_box(P, b: Box, z, sk, skin):
-    """One box as a <g data-box>, its silhouette path first."""
-    if b.kind == "tree":
-        cx, cy = (b.rect.x0 + b.rect.x1) / 2, (b.rect.y0 + b.rect.y1) / 2
-        trunk = prism(P, Rect(cx - 1.5, cy - 1.5, cx + 1.5, cy + 1.5, 0), z, z + 8)
-        can = prism(P, b.rect, z + 8, z + 8 + b.h)
-        body = [f'<path data-role="silhouette" d="{can["sil"]}" fill="{sk["base"]}"/>',
-                f'<path d="{trunk["sil"]}" fill="{sk["chip_side"]}"/>',
-                f'<path d="{can["sil"]}" fill="{sk["base"]}"/>',
-                f'<path d="{can["right"]}" fill="rgba({sk["ink_rgb"]},0.12)"/>',
-                f'<path d="{can["top"]}" fill="{TREE_TOP[skin]}"/>',
-                f'<path d="{can["sil"]}" fill="none" stroke="{sk["sil"]}" stroke-width="0.6"/>']
-        return f'<g {box_attrs(b, z + 8)}>' + "".join(body) + "</g>"
-    if b.kind == "rack":
-        # Shelving: house face shading, a shelf line every 14 units, and an upright every 30.
-        tones, stroke, inner = styles(sk, False)
-        r = b.rect
-        pr, body = solid(P, r, z, z + b.h, sk, tones, stroke, inner)
-        for zz in range(int(z) + 14, int(z + b.h), 14):
-            a, c, e = P.iso(r.x0, r.y1, zz), P.iso(r.x1, r.y1, zz), P.iso(r.x1, r.y0, zz)
-            body.append(f'<path d="M {f(a[0])} {f(a[1])} L {f(c[0])} {f(c[1])} L {f(e[0])} {f(e[1])}" fill="none" stroke="{inner}" stroke-width="0.6"/>')
-        n = max(1, round((r.x1 - r.x0) / 30))
-        for i in range(1, n):
-            x = r.x0 + (r.x1 - r.x0) * i / n
-            a, c = P.iso(x, r.y1, z), P.iso(x, r.y1, z + b.h)
-            body.append(f'<line x1="{f(a[0])}" y1="{f(a[1])}" x2="{f(c[0])}" y2="{f(c[1])}" stroke="{inner}" stroke-width="0.6"/>')
-        body += finish(pr, stroke, inner, 0.8)
-        return f'<g {box_attrs(b, z)}>' + "".join(body) + "</g>"
-    tones, stroke, inner = styles(sk, b.focal)
-    pr, body = solid(P, b.rect, z, z + b.h, sk, tones, stroke, inner)
-    if b.inset_top:
-        body.append(f'<path d="{outline(P, b.rect.inset(3), z + b.h)}" fill="none" stroke="{inner}" stroke-width="0.6"/>')
-    sw = 1.0 if b.kind in ("wall", "building") else 0.8
-    body += finish(pr, stroke, inner, sw)
-    return f'<g {box_attrs(b, z)}>' + "".join(body) + "</g>"
-
-
-def tag(P, sk, name, sub, at, z, focal):
-    """A horizontal tag on an opaque backing, centred on the plan point it names."""
-    x, y = P.iso(at[0], at[1], z)
-    wn = len(name) * 12 * 0.6
-    ws = len(sub) * 8 * 0.62 + len(sub) * 0.64
-    bw = math.ceil((max(wn, ws) + 16) / 4) * 4
-    name_c = sk["accent"] if focal else sk["ink"]
-    sub_c = sk["accent"] if focal else sk["muted"]
-    edge = sk["accent"] if focal else sk["rule"]
-    return (f'<g data-role="tag" data-name="{name}" data-at="{f(at[0])} {f(at[1])} {f(z)}">'
-            f'<rect x="{f(x - bw / 2)}" y="{f(y - 16)}" width="{bw}" height="32" rx="2" fill="{sk["base"]}" stroke="{edge}" stroke-width="0.8"/>'
-            f'<text data-role="name" x="{f(x)}" y="{f(y)}" text-anchor="middle" fill="{name_c}" font-size="12" font-weight="600" font-family="\'IBM Plex Sans\', sans-serif">{name}</text>'
-            f'<text x="{f(x)}" y="{f(y + 11)}" text-anchor="middle" fill="{sub_c}" font-size="8" font-family="\'IBM Plex Mono\', monospace" letter-spacing="0.08em">{sub}</text></g>')
-
-
-# ---------------------------------------------------------------- figures
 
 
 @dataclass
@@ -223,349 +54,408 @@ class Room:
 
 @dataclass
 class Plan:
-    slug: str
     title: str
+    lede: str
     desc: str
     plate: Rect
-    plate_t: float
-    boxes: list[Box]
-    rooms: list[Room] = field(default_factory=list)
-    flats: list[tuple[Rect, str]] = field(default_factory=list)   # flat floor marks: (rect, role)
-    lines: list[tuple[tuple, tuple]] = field(default_factory=list)  # dashed centre lines on the plate
-    caption: tuple[str, str] | None = None
-    subtitle: str = ""
-    cards: list = field(default_factory=list)
-    footer: str = ""
+    plate_t: int
+    boxes: list
+    notes: list
+    footer: str
+    note: tuple  # (cue, sentence) under the drawing
+    rooms: list = field(default_factory=list)
+    roads: list = field(default_factory=list)      # flat strips on the plate
+    centres: list = field(default_factory=list)    # their dashed centre lines
     steps: int = 0
-    phases: dict = field(default_factory=dict)  # step -> aria label, for plans revealed zone by zone
+    phases: dict = field(default_factory=dict)     # step -> spoken label, when boxes appear by zone
 
 
-def build_svg(plan: Plan, skin: str, motion: bool, slug: str):
-    sk = SKINS[skin]
-    top = plan.plate_t
-    P0 = Proj(0, 0)
-    pts = prism(P0, plan.plate, 0, top)["poly"]
+def walls(table: str) -> list[Box]:
+    """Cut walls from `h y: from-to ...` (along x) and `v x: from-to ...` (along y) entries."""
+    boxes = []
+    for run in table.split("|"):
+        head, spans = run.split(":")
+        axis, at = head.split()
+        at = int(at)
+        for span in spans.split():
+            a, b = map(int, span.split("-"))
+            rect = Rect(a, at, b, at + WALL) if axis == "h" else Rect(at, a, at + WALL, b)
+            boxes.append(Box(rect, 22, "wall"))
+    return boxes
+
+
+def stock(table: str, step: int = 0) -> list[Box]:
+    """Furniture from `x0 y0 x1 y1 h [top] [rack]` entries; `top` draws an inset top face."""
+    boxes = []
+    for entry in table.split(","):
+        x0, y0, x1, y1, h, *flags = entry.split()
+        boxes.append(Box(Rect(int(x0), int(y0), int(x1), int(y1)), int(h),
+                         "rack" if "rack" in flags else "furniture", "top" in flags, step))
+    return boxes
+
+
+def rooms(table: str) -> list[Room]:
+    """Rooms from rows of `name | sub | x0 y0 x1 y1 | tag x y [| focal or - [| step]]`."""
+    made = []
+    for row in table.strip().splitlines():
+        name, sub, box, at, *rest = [cell.strip() for cell in row.split("|")]
+        focal = bool(rest) and rest[0] == "focal"
+        made.append(Room(name, sub, Rect(*map(int, box.split())), tuple(map(int, at.split())),
+                         focal, int(rest[1]) if len(rest) > 1 else 0))
+    return made
+
+
+# ---------------------------------------------------------------- paint order
+
+
+def top_of(b: Box, z):
+    return z + b.h + (TRUNK if b.kind == "tree" else 0)
+
+
+def behind(a: Rect, b: Rect) -> bool:
+    """a lies wholly farther from the viewer than b."""
+    return a.x1 <= b.x0 + 1e-6 or a.y1 <= b.y0 + 1e-6
+
+
+def topological(nodes, edges, rank):
+    """nodes in an order that respects edges, taking the lowest rank whenever there is a choice."""
+    sorter = TopologicalSorter({n: () for n in nodes})
+    for first, then in edges:
+        sorter.add(then, first)
+    try:
+        sorter.prepare()
+    except CycleError:
+        raise ValueError("boxes form a depth cycle; move or split one, or one phase would have to "
+                         "paint on both sides of another box") from None
+    waiting = []
+    while sorter.is_active():
+        for n in sorter.get_ready():
+            heappush(waiting, (rank(n), n))
+        _, n = heappop(waiting)
+        yield n
+        sorter.done(n)
+
+
+def paint_order(P: Proj, boxes: list[Box], z, by_phase: bool = False) -> list[Box]:
+    """Back to front. With by_phase, the boxes of one step stay together so they can appear as one."""
+    seen = [bounds(prism(P, b.rect, z, top_of(b, z))["poly"]) for b in boxes]
+    edges = [(i, j) for i, a in enumerate(boxes) for j, b in enumerate(boxes)
+             if i != j and seen[i][0] < seen[j][2] and seen[j][0] < seen[i][2]
+             and seen[i][1] < seen[j][3] and seen[j][1] < seen[i][3]
+             and behind(a.rect, b.rect) and not behind(b.rect, a.rect)]
+    nearness = [(b.rect.x0 + b.rect.y0, b.rect.x0) for b in boxes]
+    first = {}
+    group = [first.setdefault(b.step, i) if by_phase and b.step else i for i, b in enumerate(boxes)]
+    members = {g: [i for i in range(len(boxes)) if group[i] == g] for g in group}
+    between = [(group[i], group[j]) for i, j in edges if group[i] != group[j]]
+    order = []
+    for g in topological(members, between, lambda g: min(nearness[i] for i in members[g])):
+        within = [(i, j) for i, j in edges if group[i] == g == group[j]]
+        order += topological(members[g], within, nearness.__getitem__)
+    return [boxes[i] for i in order]
+
+
+# ---------------------------------------------------------------- marks
+
+
+def draw_tree(pen, b, z, skin):
+    sk = pen.sk
+    crown = prism(pen.P, b.rect, z + TRUNK, z + TRUNK + b.h)
+    trunk = prism(pen.P, Rect.around(*b.rect.mid(), 1.5), z, z + TRUNK)
+    return [shape(crown["sil"], sk["base"], role="silhouette"),
+            shape(trunk["sil"], sk["chip_side"]),
+            shape(crown["sil"], sk["base"]),
+            shape(crown["right"], f'rgba({sk["ink_rgb"]},0.12)'),
+            shape(crown["top"], TREE_TOP[skin]),
+            shape(crown["sil"], line=sk["sil"], width=0.6)]
+
+
+def draw_rack(pen, b, z):
+    """Shelving: a shelf line every 14 units and an upright about every 30."""
+    P, r, (tones, line, inner) = pen.P, b.rect, pen.style(False)
+    pr, marks = pen.solid(r, z, z + b.h, tones)
+    for shelf in range(int(z) + 14, int(z + b.h), 14):
+        a, c, e = P.iso(r.x0, r.y1, shelf), P.iso(r.x1, r.y1, shelf), P.iso(r.x1, r.y0, shelf)
+        marks.append(shape(f"M {f(a[0])} {f(a[1])} L {f(c[0])} {f(c[1])} L {f(e[0])} {f(e[1])}",
+                           line=inner, width=0.6))
+    bays = max(1, round((r.x1 - r.x0) / 30))
+    for i in range(1, bays):
+        x = r.x0 + (r.x1 - r.x0) * i / bays
+        marks.append(segment(P.iso(x, r.y1, z), P.iso(x, r.y1, z + b.h), inner, 0.6))
+    return marks + pen.edges(pr, line, inner, 0.8)
+
+
+def draw_box(pen, b, z, skin):
+    """One box as a <g data-box>, its silhouette first."""
+    declared = z
+    if b.kind == "tree":
+        marks, declared = draw_tree(pen, b, z, skin), z + TRUNK
+    elif b.kind == "rack":
+        marks = draw_rack(pen, b, z)
+    else:
+        tones, line, inner = pen.style(b.focal)
+        pr, marks = pen.solid(b.rect, z, z + b.h, tones)
+        if b.inset_top:
+            marks.append(pen.flat(b.rect.inset(3), z + b.h, line=inner, width=0.6))
+        marks += pen.edges(pr, line, inner, 1.0 if b.kind in ("wall", "building") else 0.8)
+    attrs = f'data-box data-rect="{b.rect.attr()}" data-z="{f(declared)}" data-h="{f(b.h)}" data-kind="{b.kind}"'
+    attrs += f' data-name="{b.name}"' if b.name else ""
+    attrs += " data-focal" if b.focal else ""
+    return f"<g {attrs}>{''.join(marks)}</g>"
+
+
+def tag(pen, name, sub, at, z, focal):
+    """An upright tag on an opaque backing, centred on the plan point it names."""
+    sk = pen.sk
+    x, y = pen.P.iso(*at, z)
+    widest = max(len(name) * 12 * 0.6, len(sub) * 8 * 0.62 + len(sub) * 0.64)
+    width = math.ceil((widest + 16) / 4) * 4
+    return (f'<g data-role="tag" data-name="{name}" data-at="{f(at[0])} {f(at[1])} {f(z)}">'
+            f'<rect x="{f(x - width / 2)}" y="{f(y - 16)}" width="{width}" height="32" rx="2" '
+            f'fill="{sk["base"]}" stroke="{sk["accent" if focal else "rule"]}" stroke-width="0.8"/>'
+            + text(x, y, name, sk["accent" if focal else "ink"], 12, SANS, role="name", anchor="middle", weight="600")
+            + text(x, y + 11, sub, sk["accent" if focal else "muted"], 8, MONO, anchor="middle", spacing="0.08em")
+            + "</g>")
+
+
+def appearing(step, label, inner):
+    return f'<g data-motion-item data-step="{step}" data-appear aria-label="{label}">{inner}</g>'
+
+
+# ---------------------------------------------------------------- one figure
+
+
+def by_zone(pen, plan, top, skin):
+    """A floor revealed zone by zone: each phase's boxes as one group, then every tag."""
+    out, shown = [], []
+    for step, run in groupby(paint_order(pen.P, plan.boxes, top, by_phase=True), key=lambda b: b.step):
+        drawn = [draw_box(pen, b, top, skin) for b in run]
+        if step:
+            shown.append(step)
+            out.append(appearing(step, plan.phases[step], "".join(drawn)))
+        else:
+            out += drawn
+    if shown != sorted(set(shown)):
+        raise ValueError(f"phases paint in the order {shown}; number them back to front, one run each")
+    staged = {}
+    for room in plan.rooms:
+        mark = tag(pen, room.name, room.sub, room.tag_at, top, room.focal)
+        if room.step:
+            staged.setdefault(room.step, []).append((room.name, mark))
+        else:
+            out.append(mark)
+    for step, named in sorted(staged.items()):
+        names, marks = zip(*named)
+        out.append(appearing(step, f"{' and '.join(names)} tagged", "".join(marks)))
+    return out
+
+
+def all_at_once(pen, plan, top, skin, motion):
+    """Boxes back to front, then the tags; in motion a building arrives with its own tag."""
+    out, tags = [], []
+    for b in paint_order(pen.P, plan.boxes, top):
+        drawn = draw_box(pen, b, top, skin)
+        if b.kind != "building":
+            out.append(drawn)
+            continue
+        mark = tag(pen, b.name, b.sub, b.tag_at or b.rect.mid(), top + b.h, b.focal)
+        if motion and b.step:
+            out.append(appearing(b.step, f"{b.name}, {b.sub}", drawn + mark))
+        else:
+            out.append(drawn)
+            tags.append(mark)
+    return out + tags + [tag(pen, r.name, r.sub, r.tag_at, top, r.focal) for r in plan.rooms]
+
+
+def draw(plan: Plan, skin: str, motion: bool, slug: str):
+    """The SVG body, its height and the number of motion steps."""
+    sk, top = SKINS[skin], plan.plate_t
+    flat = Proj(0, 0)
+    points = prism(flat, plan.plate, 0, top)["poly"]
     for b in plan.boxes:
-        pts += prism(P0, b.rect, top, top + b.h + (8 if b.kind == "tree" else 0))["poly"]
-    minx, maxx = min(p[0] for p in pts), max(p[0] for p in pts)
-    miny, maxy = min(p[1] for p in pts), max(p[1] for p in pts)
+        points += prism(flat, b.rect, top, top_of(b, top))["poly"]
+    minx, miny, maxx, maxy = bounds(points)
     ox = round(((1000 - (maxx - minx)) / 2 - minx) / 4) * 4
     oy = round((48 - miny) / 4) * 4
-    P = Proj(ox, oy)
-    vh = math.ceil((oy + maxy + (72 if plan.caption else 32)) / 4) * 4
+    height = math.ceil((oy + maxy + 72) / 4) * 4
+    pen = Pen(Proj(ox, oy), sk)
+    ink = sk["ink_rgb"]
 
+    pr, slab = pen.solid(plan.plate, 0, top, sk["shade"])
+    slab += pen.edges(pr, sk["sil"], sk["inner"])
     out = [f'<rect width="100%" height="100%" fill="{sk["paper"]}"/>',
-           f'<g data-axo-plan data-origin="{f(ox)} {f(oy)}">']
-    pr, body = solid(P, plan.plate, 0, top, sk, sk["shade"], sk["sil"], sk["inner"])
-    out.append(f'<g data-plate data-rect="{plan.plate.attr()}" data-z="0" data-t="{f(top)}">' + "".join(body + finish(pr, sk["sil"], sk["inner"])) + "</g>")
-    for rect, role in plan.flats:
-        out.append(f'<path d="{outline(P, rect, top)}" fill="rgba({sk["ink_rgb"]},0.07)"/>')
-    for a, b in plan.lines:
-        pa, pb = P.iso(a[0], a[1], top), P.iso(b[0], b[1], top)
-        out.append(f'<line x1="{f(pa[0])}" y1="{f(pa[1])}" x2="{f(pb[0])}" y2="{f(pb[1])}" stroke="rgba({sk["ink_rgb"]},0.25)" stroke-width="0.8" stroke-dasharray="6,5"/>')
-    for r in plan.rooms:
-        attrs = f'data-room data-name="{r.name}" data-rect="{r.rect.attr()}"' + (" data-focal" if r.focal else "")
-        tint = f'<path d="{outline(P, r.rect, top)}" fill="rgba({sk["acc_rgb"]},0.12)"/>' if r.focal else ""
-        out.append(f"<g {attrs}>{tint}</g>")
+           f'<g data-axo-plan data-origin="{f(ox)} {f(oy)}">',
+           f'<g data-plate data-rect="{plan.plate.attr()}" data-z="0" data-t="{f(top)}">{"".join(slab)}</g>']
+    out += [pen.flat(road, top, f"rgba({ink},0.07)") for road in plan.roads]
+    out += [segment(pen.P.iso(*a, top), pen.P.iso(*b, top), f"rgba({ink},0.25)", 0.8, dash="6,5")
+            for a, b in plan.centres]
+    for room in plan.rooms:
+        focal = " data-focal" if room.focal else ""
+        tint = pen.flat(room.rect, top, f'rgba({sk["acc_rgb"]},0.12)') if room.focal else ""
+        out.append(f'<g data-room data-name="{room.name}" data-rect="{room.rect.attr()}"{focal}>{tint}</g>')
 
     if motion and plan.phases:
-        return build_phased(plan, P, sk, skin, top, out, vh, ox, minx)
-    tags = []
-    for b in depth_sort(P, plan.boxes, top):
-        g = draw_box(P, b, top, sk, skin)
-        if b.kind == "building":
-            at = b.tag_at or ((b.rect.x0 + b.rect.x1) / 2, (b.rect.y0 + b.rect.y1) / 2)
-            t = tag(P, sk, b.name, b.sub, at, top + b.h, b.focal)
-            if motion and b.step:
-                out.append(f'<g data-motion-item data-step="{b.step}" data-appear aria-label="{b.name}, {b.sub}">' + g + t + "</g>")
-            else:
-                out.append(g)
-                tags.append(t)
-        else:
-            out.append(g)
-    for r in plan.rooms:
-        tags.append(tag(P, sk, r.name, r.sub, r.tag_at, top, r.focal))
-    out += tags
+        out += by_zone(pen, plan, top, skin)
+    else:
+        out += all_at_once(pen, plan, top, skin, motion)
     out.append("</g>")
-    if plan.caption:
-        cy = vh - 28
-        x0 = ox + minx
-        out.append(f'<text x="{f(x0)}" y="{cy}" fill="{sk["muted"]}" font-size="8" font-family="\'IBM Plex Mono\', monospace" letter-spacing="0.18em">{plan.caption[0]}</text>')
-        out.append(f'<text x="{f(x0 + 120)}" y="{cy}" fill="{sk["muted"]}" font-size="8.5" font-family="\'IBM Plex Sans\', sans-serif" font-style="italic">{plan.caption[1]}</text>')
-    return "\n        ".join(out), vh
+    out += caption(sk, *plan.note, ox + minx, height - 28, 120)
+    return "\n        ".join(out), height, plan.steps
 
 
-def caption(plan, sk, vh, x0):
-    cy = vh - 28
-    return [f'<text x="{f(x0)}" y="{cy}" fill="{sk["muted"]}" font-size="8" font-family="\'IBM Plex Mono\', monospace" letter-spacing="0.18em">{plan.caption[0]}</text>',
-            f'<text x="{f(x0 + 120)}" y="{cy}" fill="{sk["muted"]}" font-size="8.5" font-family="\'IBM Plex Sans\', sans-serif" font-style="italic">{plan.caption[1]}</text>']
-
-
-def build_phased(plan: Plan, P, sk, skin, top, out, vh, ox, minx):
-    """A floor revealed zone by zone: each phase's boxes paint as one contiguous group, and
-    its room tags arrive with it in a second group after every box."""
-    run, run_step = [], 0
-
-    def close():
-        if run:
-            out.append(f'<g data-motion-item data-step="{run_step}" data-appear aria-label="{plan.phases[run_step]}">' + "".join(run) + "</g>")
-            run.clear()
-
-    seen = set()
-    for b in depth_sort_phased(P, plan.boxes, top):
-        g = draw_box(P, b, top, sk, skin)
-        if b.step:
-            if b.step != run_step or not run:
-                close()
-                if b.step in seen:
-                    raise ValueError(f"phase {b.step} paints in two runs")
-                if seen and b.step < max(seen):
-                    raise ValueError(f"phase {b.step} paints after phase {max(seen)}; number phases back to front so the DOM reads in narrative order")
-                seen.add(b.step)
-                run_step = b.step
-            run.append(g)
-        else:
-            close()
-            out.append(g)
-    close()
-    staged = {}
-    for r in plan.rooms:
-        t = tag(P, sk, r.name, r.sub, r.tag_at, top, r.focal)
-        if r.step:
-            staged.setdefault(r.step, []).append((r.name, t))
-        else:
-            out.append(t)
-    for step in sorted(staged):
-        names = " and ".join(n for n, _ in staged[step])
-        out.append(f'<g data-motion-item data-step="{step}" data-appear aria-label="{names} tagged">' + "".join(t for _, t in staged[step]) + "</g>")
-    out.append("</g>")
-    if plan.caption:
-        out += caption(plan, sk, vh, ox + minx)
-    return "\n        ".join(out), vh
-
-
-APPEAR_CSS = """
-    /* Static source is the finished plan. Only an initialized enhancement hides
-       the buildings, which then drop in by phase, never further than 16px. */
-    .motion-ready [data-motion-item][data-appear] { opacity: 0; transform: translateY(-16px); transition: none; }
-    .motion-ready [data-motion-item][data-appear].is-visible { opacity: 1; transform: none; transition: opacity var(--motion-step) var(--motion-ease), transform var(--motion-step) var(--motion-ease); }
-    .motion-ready[data-frame="end"] [data-motion-item][data-appear],
-    .motion-ready[data-frame="static"] [data-motion-item][data-appear] { opacity: 1; transform: none; }
+# The source is the finished plan; the player lets each phase drop in, never further than 16px.
+APPEAR_CSS = """\
+    .motion-ready [data-motion-item][data-appear]:not(.is-visible) { opacity: 0; transform: translateY(-16px); transition: none; }
 """
 
 
-# ---------------------------------------------------------------- content
+# ---------------------------------------------------------------- the plans
 
 
-def hwall(y, *spans):
-    return [Box(Rect(a, y, b, y + T), 22, "wall") for a, b in spans]
-
-
-def vwall(x, *spans):
-    return [Box(Rect(x, a, x + T, b), 22, "wall") for a, b in spans]
-
-
-def office() -> Plan:
-    W, D = 360, 240
-    walls = (hwall(0, (0, W)) + vwall(0, (6, D))
-             + hwall(D - 6, (6, 40), (76, W)) + vwall(W - 6, (6, D - 6))
-             + vwall(214, (6, 50), (78, 160), (188, D - 6))
-             + hwall(140, (6, 60), (92, 180), (204, 214))
-             + vwall(164, (146, D - 6))
-             + hwall(100, (220, 290), (318, W - 6)))
-    desks = [Box(Rect(col, row, col + 44, row + 24), 10, inset_top=True) for row in (28, 84) for col in (24, 84, 144)]
-    furniture = desks + [
-        Box(Rect(246, 30, 330, 70), 10, inset_top=True),
-        Box(Rect(330, 112, 348, 228), 16),
-        Box(Rect(250, 150, 298, 190), 14, inset_top=True),
-        Box(Rect(28, 168, 92, 184), 14),
-    ]
-    rooms = [
-        Room("Open office", "24 desks", Rect(6, 6, 214, 140), (112, 124)),
-        Room("Meeting room", "12 seats", Rect(220, 6, 354, 100), (288, 88), focal=True),
-        Room("Kitchen", "café, lockers", Rect(220, 106, 354, 234), (274, 214)),
-        Room("Lobby", "reception", Rect(6, 146, 164, 234), (96, 214)),
-        Room("Booth", "1 person", Rect(170, 146, 214, 234), (192, 206)),
-    ]
+def library() -> Plan:
+    cut = walls("h 0: 0-400 | v 0: 6-260 | h 254: 6-44 100-394 | v 394: 6-254 | h 150: 6-62 122-250"
+                " | v 250: 6-30 68-112 162-254 | v 136: 156-182 232-254 | h 84: 256-318 362-394")
+    stacks = stock(", ".join(f"{x} {y} {x + 90} {y + 12} 40 rack" for y in (20, 60, 100) for x in (26, 136)))
+    other = stock("24 184 104 200 18 top, 22 224 46 242 12, 162 178 228 196 10 top, 162 218 228 236 10 top,"
+                  " 292 30 360 54 10 top, 264 104 278 168 14, 374 104 388 236 14 top")
+    cushions = [Box(Rect.around(x, y, r, r), 8, inset_top=True)
+                for x, y, r in ((318, 136, 13), (344, 172, 10), (306, 190, 11))]
     return Plan(
-        slug="axonometric-plan",
-        title="Level 3 office · Where the team actually sits",
-        desc="Axonometric floor plan of an office level with an open office, meeting room, kitchen, lobby, and phone booth, with the meeting room as the focal room.",
-        plate=Rect(0, 0, W, D, 0), plate_t=6, boxes=walls + furniture, rooms=rooms,
-        caption=("FOCAL ROOM", "Walls cut at desk height so every room reads from one view; the meeting room is the one under discussion."),
-        subtitle="One floor, walls cut at desk height, so every room and what is in it reads from a single view.",
-        cards=[("The headline", "coral", "One room is the subject", "The meeting room gets the accent because it is the room being discussed. It seats twelve, and the floor tint marks it without colouring the furniture."),
-               ("", "ink", "Reading the plan", ["Walls are cut low so nothing hides a room", "Tags sit on the floor they name", "Furniture shows how each room is used", "Gaps in walls are doors"]),
-               ("", "muted", "When to use it", "Office moves, seating plans, and space reviews. For a list of rooms and capacities, a table is faster.")],
-        footer="office floor · axonometric plan")
+        "Branch library · Noise on one side, quiet on the other",
+        "A single floor with its walls cut low. The reading room sits between the busy front desk and the stacks.",
+        "Axonometric floor plan of a branch library with book stacks, a front desk, a reading room, a study room "
+        "and a children's corner, with the reading room as the focal room.",
+        Rect(0, 0, 400, 260), 6, cut + stacks + other + cushions,
+        notes(("The reading room is the point",
+               "It is the room people stay in, and the one that suffers first when noise carries. It takes the "
+               "accent so a change nearby can be judged against it."),
+              ("Reading the plan", ["Long shelving runs are the stacks", "Walls are cut low so shelves show",
+                                    "Low round seats are for children", "A gap in a wall is a doorway"]),
+              ("When to use it", "Refits, accessibility reviews and volunteer briefings. A catalogue of shelf "
+                                 "marks belongs in a list instead.")),
+        "branch library · axonometric plan",
+        ("IN FOCUS", "The reading room is one door from the desk and a wall away from the children's corner."),
+        rooms("""
+        Stacks        | six bays      | 6 6 250 150     | 124 134
+        Front desk    | loans, returns | 6 156 136 254   | 66 240
+        Reading room  | 12 chairs     | 142 156 250 254 | 196 209 | focal
+        Study room    | bookable      | 256 6 394 84    | 318 72
+        Children      | story corner  | 256 90 394 254  | 322 236
+        """))
 
 
-SW, SD = 420, 300
-TREES = [(184, y) for y in (24, 64, 104, 200, 244, 284)] + [(x, 128) for x in (40, 90, 140, 260, 300, 334)]
+def bakery() -> Plan:
+    cut = walls("h 0: 0-380 | v 0: 6-280 | h 274: 6-60 108-374 | v 374: 6-274 | h 130: 6-160 214-374"
+                " | v 238: 6-58 104-130")
+    ovens = stock("26 14 70 48 34 top, 82 14 126 48 34 top, 164 18 190 44 26, 40 76 196 102 16 top", step=1)
+    cold = stock("262 22 354 36 40 rack, 262 68 354 82 40 rack")
+    counter = stock("14 148 28 236 30 rack, 62 168 214 188 20 top, 224 168 258 188 28 top", step=2)
+    seats = [Box(Rect.around(x, y, 11, 11), 12, inset_top=True, step=3)
+             for x, y in ((132, 236), (200, 236), (290, 224))]
+    seats += stock("354 152 368 252 8", step=3)
+    return Plan(
+        "Neighbourhood bakery · From oven to counter",
+        "Bread moves one way, from the ovens at the back, past the counter, to the tables by the window.",
+        "Axonometric floor plan of a bakery with a bake room, a cold store, a shop counter and a small cafe, with "
+        "the bake room as the focal room.",
+        Rect(0, 0, 380, 280), 6, cut + ovens + cold + counter + seats,
+        notes(("The ovens set the day",
+               "Nothing is sold until it has been baked, and two deck ovens limit how much that is. The bake room "
+               "takes the accent for that reason."),
+              ("Reading the plan", ["The two tall blocks at the back are ovens",
+                                    "Shelving by the left wall holds bread for sale",
+                                    "Dough rests in the cold store overnight", "A gap in a wall is a doorway"]),
+              ("When to use it", "Fit-out briefs and early-shift training. Recipes and timings belong in a table.")),
+        "bakery · axonometric plan",
+        ("IN FOCUS", "One doorway joins the bake room to the shop, so trays and staff share it."),
+        rooms("""
+        Bake room  | 2 deck ovens | 6 6 238 130     | 112 122 | focal | 1
+        Cold store | dough, dairy | 244 6 374 130   | 308 112
+        Counter    | bread, till  | 6 136 374 200   | 284 184 | -     | 2
+        Cafe       | 8 seats      | 6 200 374 274   | 68 256  | -     | 3
+        """),
+        steps=3, phases={1: "The bake room: ovens, mixer and bench", 2: "The shop: bread shelves and counter",
+                         3: "The cafe: tables and the window bench"})
 
 
-def campus() -> Plan:
+def repair_workshop() -> Plan:
+    cut = walls("h 0: 0-440 | v 0: 6-240 | h 234: 6-32 84-434 | v 434: 6-234 | v 120: 6-92 148-234"
+                " | v 316: 6-54 108-234")
+    intake = stock("20 22 102 36 40 rack, 20 66 102 80 40 rack, 36 146 92 166 20 top", step=1)
+    benches = stock("148 34 208 60 16 top, 232 34 292 60 16 top, 148 112 208 138 16 top,"
+                    " 232 112 292 138 16 top, 154 204 284 216 24 rack", step=2)
+    stools = [Box(Rect.around(x, y, 7, 7), 10, step=2) for x in (178, 262) for y in (76, 154)]
+    testing = stock("342 30 412 54 28 top, 342 100 364 164 14 top, 388 148 424 162 36 rack", step=3)
+    return Plan(
+        "Repair workshop · One bench per job",
+        "A broken item comes in on the left, is fixed in the middle and is tested on the right before pickup.",
+        "Axonometric floor plan of a repair workshop with intake shelves, four repair benches with a parts rack, "
+        "and a test area, with the benches as the focal room.",
+        Rect(0, 0, 440, 240), 6, cut + intake + benches + stools + testing,
+        notes(("Benches are the limit",
+               "Intake can stack up on the shelves and testing is quick. The number of benches decides how many "
+               "repairs finish in a day."),
+              ("Reading the plan", ["Tall shelving holds jobs that are waiting", "Each bench has one stool",
+                                    "Spare parts sit behind the benches", "A gap in a wall is a doorway"]),
+              ("When to use it", "Moving premises, adding a bench or training a volunteer. For turnaround times, "
+                                 "use a chart.")),
+        "repair workshop · axonometric plan",
+        ("IN FOCUS", "Work flows left to right; a job waits on a shelf until a bench is free."),
+        rooms("""
+        Intake  | drop-off       | 6 6 120 234     | 64 204  | -     | 1
+        Benches | 4 stations     | 126 6 316 234   | 220 178 | focal | 2
+        Testing | check, collect | 322 6 434 234   | 378 204 | -     | 3
+        """),
+        steps=3, phases={1: "Intake: shelves and the drop-off desk",
+                         2: "Repair: benches, stools and the parts rack", 3: "Testing and pickup"})
+
+
+def harbour() -> Plan:
+    def building(box, h, name, step, **more):
+        return Box(Rect(*box), h, "building", True, step, name, f"phase {step}", **more)
+
     buildings = [
-        Box(Rect(30, 30, 120, 110), 40, "building", focal=True, inset_top=True, name="Library", sub="phase 1", step=1),
-        Box(Rect(240, 24, 330, 72), 64, "building", inset_top=True, name="Labs", sub="phase 1", step=1),
-        Box(Rect(30, 186, 170, 214), 44, "building", inset_top=True, name="Dorm A", sub="phase 2", step=2, tag_at=(130, 200)),
-        Box(Rect(30, 240, 170, 268), 44, "building", inset_top=True, name="Dorm B", sub="phase 2", step=2, tag_at=(70, 254)),
-        Box(Rect(248, 188, 392, 272), 28, "building", inset_top=True, name="Sports hall", sub="phase 3", step=3),
-        Box(Rect(350, 24, 404, 120), 16, "building", inset_top=True, name="Parking", sub="phase 3", step=3),
+        building((36, 34, 136, 92), 36, "Cold store", 1),
+        building((190, 26, 322, 84), 24, "Auction hall", 1, focal=True),
+        building((372, 30, 420, 78), 60, "Ice plant", 2),
+        building((34, 196, 134, 232), 32, "Net lofts", 2),
+        building((322, 190, 376, 246), 20, "Chandlery", 3),
+        building((418, 174, 450, 206), 52, "Harbour office", 3),
     ]
-    trees = [Box(Rect(x - 10, y - 10, x + 10, y + 10, 10), 6, "tree") for x, y in TREES]
+    boats = [Box(Rect(x, y, x + 22, y + length, 10), 8, inset_top=True)
+             for x, y, length in ((182, 168, 52), (226, 192, 64), (268, 172, 44))]
+    bollards = [Box(Rect.around(x, 158, 3, 3), 7) for x in (24, 74, 124, 330, 380, 430)]
+    trees = [Box(Rect.around(x, y, 9, 9), 6, "tree") for x, y in ((24, 112), (156, 112), (438, 112), (24, 260))]
     return Plan(
-        slug="axonometric-plan-campus",
-        title="North campus · Three phases, six buildings",
-        desc="Campus site plan with the library and labs in phase 1, two dorms in phase 2, and the sports hall and parking in phase 3, with the library as the focal building.",
-        plate=Rect(0, 0, SW, SD, 6), plate_t=8, boxes=buildings + trees,
-        flats=[(Rect(0, 144, SW, 168, 0), "road"), (Rect(196, 0, 220, SD, 0), "road")],
-        lines=[((0, 156), (SW, 156)), ((208, 0), (208, SD))],
-        caption=("FOCAL BUILDING", "The library opens in phase 1 and anchors the quad; housing and sport follow as enrolment grows."),
-        subtitle="Six buildings in three phases. Each tag carries its phase, so the build order reads without a legend.",
-        cards=[("The headline", "coral", "The library comes first", "Everything else on the site is placed around it, so it gets the accent and opens in phase 1 with the labs."),
-               ("", "ink", "Reading the site", ["Heights are to scale with each other", "Roads cross at the quad", "Tags sit on the roof they name", "Trees mark the green edges"]),
-               ("", "muted", "When to use it", "Master plans, site visits, and phasing reviews. For a schedule of phases and dates, use a Gantt chart.")],
-        footer="campus · axonometric plan", steps=3)
+        "Fishing harbour · Keeping the catch cold",
+        "A quay road divides the sheds from the basin. The rebuild runs in three phases, starting with the two "
+        "buildings every landing passes through.",
+        "Harbour site plan with a cold store and auction hall in phase 1, an ice plant and net lofts in phase 2, "
+        "and a chandlery and harbour office in phase 3, with the auction hall as the focal building.",
+        Rect(0, 0, 460, 280, 10), 8, buildings + boats + bollards + trees,
+        notes(("The auction hall comes first",
+               "Boats earn nothing until the catch is sold. The hall takes the accent and reopens in the first "
+               "phase, beside the cold store that feeds it."),
+              ("Reading the site", ["The darker inset below the road is water", "Boats show where landings happen",
+                                    "Taller blocks are taller buildings", "Each tag carries its phase"]),
+              ("When to use it", "Consultations and phasing reviews. Dates and dependencies belong in a Gantt "
+                                 "chart.")),
+        "fishing harbour · axonometric plan",
+        ("IN FOCUS", "The catch goes from the quay to the auction hall and straight into the cold store."),
+        roads=[Rect(0, 132, 460, 152), Rect(160, 164, 308, 280)],
+        centres=[((0, 142), (460, 142))], steps=3)
 
 
-def post(x, y):
-    return Box(Rect(x - 3, y - 3, x + 3, y + 3, 3), 18, step=2)
-
-
-def coffee_shop() -> Plan:
-    W, D = 360, 260
-    walls = (hwall(0, (0, W)) + vwall(0, (6, D))
-             + hwall(D - 6, (6, 150), (190, W)) + vwall(W - 6, (6, D - 6))
-             + hwall(80, (6, 30), (64, 290), (322, W - 6))
-             + vwall(250, (6, 80)))
-    kitchen = [Box(Rect(12, 12, 64, 26), 34, "rack"),
-               Box(Rect(84, 12, 124, 36), 18),
-               Box(Rect(136, 12, 164, 30), 16, inset_top=True),
-               Box(Rect(100, 48, 196, 66), 14, inset_top=True)]
-    restroom = [Box(Rect(264, 12, 288, 26), 16, inset_top=True),
-                Box(Rect(320, 12, 340, 36), 12)]
-    bar = [Box(Rect(10, 96, 32, 118), 30, step=1),
-           Box(Rect(10, 122, 32, 162), 26, inset_top=True, step=1),
-           Box(Rect(10, 166, 32, 180), 28, step=1),
-           Box(Rect(10, 184, 32, 208), 16, inset_top=True, step=1),
-           Box(Rect(78, 100, 94, 140), 20, inset_top=True, step=1),
-           Box(Rect(78, 144, 94, 212), 16, step=1)]
-    queue = [post(118, y) for y in (126, 158, 190, 222)]
-    seating = [Box(Rect(x - 12, y - 12, x + 12, y + 12, 12), 12, inset_top=True, step=3)
-               for x, y in ((222, 114), (290, 114), (222, 186), (290, 186))]
-    seating += [Box(Rect(330, 100, 348, 240), 8, step=3),
-                Box(Rect(206, 216, 306, 236), 12, inset_top=True, step=3)]
-    rooms = [
-        Room("Entrance", "door, queue", Rect(100, 86, 196, 254), (148, 170), step=2),
-        Room("Espresso bar", "order, pickup", Rect(6, 86, 100, 254), (42, 228), focal=True, step=1),
-        Room("Seating", "22 seats", Rect(196, 86, 354, 254), (252, 150), step=3),
-        Room("Kitchen", "back of house", Rect(6, 6, 250, 80), (46, 60)),
-        Room("Restroom", "1 stall", Rect(256, 6, 354, 80), (296, 50)),
-    ]
-    return Plan(
-        slug="axonometric-plan-coffee-shop",
-        title="Corner coffee shop · From the door to a seat",
-        desc="Axonometric floor plan of a small coffee shop with an entrance and queue, an espresso bar, seating, a kitchen, and a restroom, with the espresso bar as the focal room.",
-        plate=Rect(0, 0, W, D, 0), plate_t=6, boxes=walls + kitchen + restroom + bar + queue + seating, rooms=rooms,
-        caption=("FOCAL ROOM", "Every customer passes the espresso bar twice, once to order and once to pick up, so it sits beside the door."),
-        subtitle="One room with a kitchen behind it. The queue runs along the counter, so ordering, paying and pickup happen in one line.",
-        cards=[("The headline", "coral", "The bar is the bottleneck", "Every order goes through two baristas and one espresso machine. The accent marks the bar because its length sets how many people can wait without blocking the door."),
-               ("", "ink", "Reading the plan", ["Posts mark the queue lane along the counter", "The tall unit on the back bar is the fridge", "Round tables seat two, the long table seats six", "Gaps in walls are doors"]),
-               ("", "muted", "When to use it", "Fit-outs, staffing reviews, and new-store briefs. For a list of equipment and costs, a table is faster.")],
-        footer="coffee shop · axonometric plan", steps=3,
-        phases={1: "The espresso bar: back bar and counter", 2: "The entrance and the queue posts", 3: "Seating: tables and the window bench"})
-
-
-def warehouse() -> Plan:
-    W, D = 460, 300
-    walls = (hwall(0, (0, W)) + vwall(0, (6, 30), (70, 120), (160, 210), (250, D))
-             + hwall(D - 6, (6, W - 6))
-             + vwall(W - 6, (6, 40), (80, 130), (170, 220), (260, D - 6)))
-    dock = lambda y: Rect(6, y, 18, y + 40, 0)
-    receiving = [Box(Rect(36, y, 64, y + 28), h, inset_top=True, step=1) for y, h in ((36, 14), (126, 18), (216, 12))]
-    racks = [Box(Rect(x0, y, x0 + 84, y + 14), 52, "rack", step=1) for y in (20, 72, 124) for x0 in (110, 214)]
-    pick = [Box(Rect(110, 214, 298, 228), 24, "rack", step=2)]
-    pick += [Box(Rect(x, 242, x + 16, 266), 14, inset_top=True, step=2) for x in (122, 162, 202)]
-    packing = [Box(Rect(318, y, 354, y + 44), 14, inset_top=True, step=2) for y in (30, 110, 190)]
-    packing += [Box(Rect(362, 20, 372, 236), 8, step=2)]
-    shipping = [Box(Rect(392, y, 420, y + 28), h, inset_top=True, step=3) for y, h in ((46, 20), (136, 16), (226, 22))]
-    rooms = [
-        Room("Receiving", "3 dock doors", Rect(6, 6, 96, 294), (74, 174), step=1),
-        Room("Storage", "6 racks", Rect(96, 6, 306, 196), (204, 162), step=1),
-        Room("Pick zone", "carts, flow rack", Rect(96, 196, 306, 294), (254, 272), step=2),
-        Room("Packing", "3 stations", Rect(306, 6, 380, 294), (338, 262), focal=True, step=2),
-        Room("Shipping", "3 dock doors", Rect(380, 6, 454, 294), (424, 186), step=3),
-    ]
-    return Plan(
-        slug="axonometric-plan-warehouse",
-        title="Fulfillment floor · Dock to dock",
-        desc="Axonometric plan of a fulfillment warehouse: receiving docks, storage racks, a pick zone, packing stations, and shipping docks, with packing as the focal zone.",
-        plate=Rect(0, 0, W, D, 0), plate_t=6, boxes=walls + receiving + racks + pick + packing + shipping, rooms=rooms,
-        flats=[(dock(30), "dock"), (dock(120), "dock"), (dock(210), "dock")],
-        lines=[((96, 6), (96, 294)), ((306, 6), (306, 294)), ((380, 6), (380, 294)), ((96, 196), (306, 196))],
-        caption=("FOCAL ZONE", "Goods move left to right; packing is where most orders wait, so it gets the accent."),
-        subtitle="Goods come in on the left and leave on the right. Everything in between is storage, picking and packing, laid out in that order.",
-        cards=[("The headline", "coral", "Packing sets the pace", "Receiving and storage can run ahead. An order only ships when someone packs it, so the three stations are the accent and the place to add capacity first."),
-               ("", "ink", "Reading the plan", ["Tall racks hold reserve stock", "The low flow rack faces the pick lane", "The conveyor carries packed orders to shipping", "Gaps in the side walls are dock doors"]),
-               ("", "muted", "When to use it", "Layout changes, peak season planning, and new-hire walkthroughs. For pick rates by zone, use a bar chart.")],
-        footer="fulfillment floor · axonometric plan", steps=3,
-        phases={1: "Inbound: receiving pallets and storage racks", 2: "Pick and pack: carts, flow rack, and packing stations", 3: "Outbound: shipping pallets"})
-
-
-FIGURES = {"axonometric-plan": office, "axonometric-plan-campus": campus,
-           "axonometric-plan-coffee-shop": coffee_shop, "axonometric-plan-warehouse": warehouse}
-ANIMATED = ("axonometric-plan-campus", "axonometric-plan-coffee-shop", "axonometric-plan-warehouse")
+FIGURES = {"axonometric-plan": library, "axonometric-plan-bakery": bakery,
+           "axonometric-plan-repair-workshop": repair_workshop, "axonometric-plan-harbour": harbour}
+ANIMATED = ("axonometric-plan-bakery", "axonometric-plan-repair-workshop", "axonometric-plan-harbour")
 
 
 def render_all() -> dict[Path, str]:
-    files: dict[Path, str] = {}
-    for name, make in FIGURES.items():
-        for variant, skin in (("", "light"), ("-dark", "dark"), ("-full", "light")):
-            plan = make()
-            slug = f"{name}{variant}"
-            body, vh = build_svg(plan, skin, False, slug)
-            sk = SKINS[skin]
-            if variant == "-full":
-                html = FULL.format(eyebrow=EYEBROW, title=plan.title, font=FONT_LINK, slug=slug, desc=plan.desc, vh=vh,
-                                   body=body, subtitle=plan.subtitle, cards=cards_html(plan.cards), footer=plan.footer)
-            else:
-                html = MINIMAL.format(eyebrow=EYEBROW, title=plan.title, font=FONT_LINK, slug=slug, desc=plan.desc, vh=vh,
-                                      body=body, **{k: sk[k] for k in ("paper", "ink", "muted", "accent")})
-            files[ASSETS / f"example-{slug}.html"] = html
-        if name in ANIMATED:
-            plan = make()
-            slug = f"{name}-animated"
-            body, vh = build_svg(plan, "light", True, slug)
-            files[ASSETS / f"example-{slug}.html"] = animated_page(
-                plan.title, plan.desc, slug, body, vh, plan.steps, "Axonometric plan · Optional motion",
-                APPEAR_CSS, "The complete site plan is shown above.")
-    return files
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="fail if any generated example differs from disk")
-    args = parser.parse_args()
-    stale = []
-    files = render_all()
-    for path, html in files.items():
-        current = path.read_text(encoding="utf-8") if path.exists() else None
-        if current != html:
-            if args.check:
-                stale.append(path.relative_to(ROOT).as_posix())
-            else:
-                path.write_text(html, encoding="utf-8", newline="\n")
-                print(f"wrote {path.relative_to(ROOT).as_posix()}")
-    if stale:
-        print("stale axonometric plan examples (run scripts/build-axonometric-plan-examples.py):")
-        for name in stale:
-            print(f"  - {name}")
-        return 1
-    if args.check:
-        print(f"OK axonometric plan examples: {len(files)} files up to date")
-    return 0
+    return examples(FIGURES, draw, kicker="Axonometric plan", animated=ANIMATED, css=APPEAR_CSS,
+                    fallback="The complete site plan is shown above.")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(write_or_check(render_all(), "axonometric plan", "build-axonometric-plan-examples.py",
+                            __doc__.splitlines()[0]))

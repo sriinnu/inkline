@@ -7,16 +7,14 @@ allowed-tools:
   - Glob
 ---
 
-Run environment diagnostics for Inkline by following [`skills/inkline/references/doctor.md`](../skills/inkline/references/doctor.md). Treat that reference as the source of truth and do not reimplement its logic here.
+Check whether this machine and this install are ready to run Inkline.
 
-Full argument string: `$ARGUMENTS`
+Read [`doctor.md`](../skills/inkline/references/doctor.md) and follow it. It holds the rules; this file only routes to them. Do not reimplement it.
 
-## Required behavior
+Arguments as typed: `$ARGUMENTS`
 
-1. Locate and apply the exact checks and output contract from `references/doctor.md`.
-2. Keep this command read-only: do not install dependencies, do not edit files, and do not run destructive git operations.
-3. If a check command fails, capture stderr, mark the check `warn` or `fail` per the reference, and continue remaining checks.
-4. Print the compact summary line plus per-check statuses, and include `Next actions` only when needed.
-5. If `--json` is passed, append the structured JSON block defined by the reference.
-
-Report only verified results from this run.
+- This is read-only. Install nothing, edit nothing and run no destructive git command.
+- Run the checks exactly as the reference lists them. When one command fails, keep its stderr, mark that check `warn` or `fail` as the reference says, and go on to the next.
+- Answer with the summary line and one status line per check. Add `Next actions` only if something is not `pass`.
+- With `--json`, add the JSON object the reference defines.
+- Report what this run observed, nothing assumed.

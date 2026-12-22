@@ -1,43 +1,42 @@
 ---
-description: Export a inkline HTML file to SVG and PNG
+description: Export an Inkline HTML file to SVG and PNG
 argument-hint: "<html-file> [--svg-only|--png-only] [--scale=N] [--output=<path>] [--registry] [--pdf] [--pptx[=<deck.pptx>]] [--carousel[=<preset>]] [--mermaid[=<file.mmd>]] [--drawio[=<file.drawio>]] [--embed=<site>]"
 ---
 
-Export diagram HTML at `$1` to `.svg` or `.png`. Locate available `inkline` skill using its `SKILL.md` path advertised by Pi. Read that `SKILL.md`, then read `references/export.md` relative to its directory. Treat that reference as source of truth. For SVG output, prefer `scripts/export_svg.py` relative to the skill directory when available. Do not assume the package lives under the current working directory. If `--registry` is present, also read `references/export-registry.md` relative to the same directory and follow it to emit the metadata sidecar — a separate procedure from the SVG/PNG rasterization above.
+Export the diagram at `$1`.
 
-Full argument string: `$ARGUMENTS`
+Pi advertises the path of the `inkline` skill's `SKILL.md`. Read it, then `references/export.md` beside it, and follow that reference. The skill folder is not necessarily the current directory. For SVG, prefer `scripts/export_svg.py` from the skill folder. With `--registry`, also read `references/export-registry.md`, which is a separate job from drawing images.
 
-## Defaults
+Arguments as typed: `$ARGUMENTS`
 
-- With no format flags, or with `--svg-only`/`--png-only`/`--scale`/`--output` but no `--registry`: produce both `.svg` and `.png` next to source (for example, `diagram.html` → `diagram.svg` + `diagram.png`).
-- Render PNG at `device_scale_factor=2`.
-- `--mermaid` and/or `--drawio` without `--svg-only`/`--png-only` produce only those files, like `--registry`.
-- `--registry` given alone, with neither `--svg-only` nor `--png-only` also present, produces only the registry JSON — the SVG/PNG defaults above do not apply, and Playwright is never required. Add `--svg-only` and/or `--png-only` explicitly to also get an image.
+## Which files to write
 
-## Flags
+| Flag | What it writes |
+|---|---|
+| none | `.svg` and `.png` beside the source |
+| `--svg-only` | the SVG alone; Playwright is not used |
+| `--png-only` | the PNG alone |
+| `--scale=1\|2\|3` | changes the PNG device scale factor (default 2) |
+| `--output=<path>` | changes the base path; each format adds its extension |
+| `--registry` | `<basename>.registry.json`, the `data-block-*` record of every block; no Playwright |
+| `--pdf` | also `<basename>.pdf`, one vector page the size of the viewBox, with `scripts/export_pdf.py` (needs Playwright) |
+| `--pptx[=<deck.pptx>]` | also a one-slide deck with `scripts/export_pptx.py`; it uses the SVG and the PNG, so it excludes `--svg-only` and `--png-only` |
+| `--carousel[=<preset>]` | PNG slides and one PDF with `scripts/export_carousel.py` (needs Playwright). Presets: `social-square` (default), `social-portrait`, `social-story`, `video-thumbnail`, `social-og`. Several HTML files give one slide each; a single file needs `data-step` markers |
+| `--mermaid[=<file.mmd>]` | editable Mermaid with `scripts/export_mermaid.py`; node diagrams become a `flowchart`, lifeline diagrams a `sequenceDiagram`, and Mermaid chooses the layout; no Playwright |
+| `--drawio[=<file.drawio>]` | editable draw.io with `scripts/export_drawio.py`, with layout and colours kept; no Playwright |
+| `--embed=<site>` | prints paste-ready code for `github`, `mkdocs`, `docusaurus`, `starlight`, `astro`, `vitepress`, `notion` or `confluence`, per `references/embed.md` |
 
-- `--svg-only` — emit SVG only. Skip Playwright.
-- `--png-only` — emit PNG only.
-- `--scale=1`, `--scale=2`, or `--scale=3` — override PNG device scale factor.
-- `--output=<path>` — override output base path; append format extension.
-- `--registry` — emit `<basename>.registry.json`, a metadata sidecar of every block's `data-block-*` attributes. Never needs Playwright. Used alone (see Defaults) it is the only output; combine with `--svg-only` and/or `--png-only` to also produce an image.
-- `--pdf` — also emit `<basename>.pdf`, a vector page the size of the viewBox, via the skill's `scripts/export_pdf.py` (needs Playwright, like PNG).
-- `--pptx[=<deck.pptx>]` — also package the SVG and PNG into a one-slide deck (default `<basename>.pptx`) via `scripts/export_pptx.py`. It needs both images, so it cannot be combined with `--svg-only`/`--png-only`.
-- `--carousel[=<preset>]` — emit PNG slides plus one PDF via the skill's `scripts/export_carousel.py` (preset `social-square` by default, or `social-portrait`, `social-story`, `video-thumbnail`; needs Playwright). Several html files give one slide each; one file needs `data-step` markers. See `export.md` § Carousel export procedure.
-- `--mermaid[=<file.mmd>]` — also emit editable Mermaid source (default `<basename>.mmd`) via the skill's `scripts/export_mermaid.py`. Node-and-connector diagrams become a `flowchart`, lifeline diagrams a `sequenceDiagram`; Mermaid re-lays it out. Never needs Playwright.
-- `--drawio[=<file.drawio>]` — also emit an editable draw.io file (default `<basename>.drawio`) via `scripts/export_drawio.py`, keeping Inkline's layout and colors. Never needs Playwright.
-- `--embed=<site>` — after exporting, print paste-ready embed code for `github`, `mkdocs`, `docusaurus`, `starlight`, `astro`, `vitepress`, `notion` or `confluence`, following `references/embed.md`.
+`--registry`, `--mermaid` and `--drawio` replace the default pair: without `--svg-only` or `--png-only`, only the files they name are written. A call with `--registry` and no image flag must succeed on a machine that has no Playwright, so do not check for it.
 
-## Required behavior
+## Stop or refuse
 
-1. No source path → ask user which `.html` file to export. Do not guess.
-2. Source is `assets/index.html` → refuse; ask for specific diagram file.
-3. Source lacks `<svg>` → refuse; write nothing.
-4. PNG requested without Playwright → show install instruction from reference verbatim; stop. Do not auto-install.
-5. `--scale` outside {1, 2, 3} → reject.
-6. Both `--svg-only` and `--png-only` supplied → reject them as mutually exclusive.
-7. `--registry` requested but source has no `data-block-id` attributes → refuse; write nothing. Per the export-registry reference's edge-case section.
-8. `--registry` is the only flag given (no `--svg-only`/`--png-only`) → emit only the registry JSON; do not also produce SVG/PNG and do not check for Playwright.
-9. `--mermaid`/`--drawio` on a diagram without node-and-connector structure (script exits 2) → relay the one-line reason; offer SVG/PNG. Relay every `not exported:` line.
+1. No source path: ask which `.html` file. Do not guess.
+2. The source is `assets/index.html` (a gallery with many SVGs): refuse and ask for one diagram file.
+3. The source has no `<svg>`: refuse and write nothing.
+4. A PNG is wanted and Playwright is missing: show the install line from `export.md` word for word and stop. Never install it yourself.
+5. `--scale` other than 1, 2 or 3: reject it.
+6. Both `--svg-only` and `--png-only`: reject them, they exclude each other.
+7. `--registry` and the source has no `data-block-id`: refuse. Write no empty or partial registry.
+8. `--mermaid` or `--drawio` exits 2 because there are no nodes and connectors (a chart, timeline or map): give the one-line reason and offer SVG or PNG. Always pass on every `not exported:` line.
 
-After export, report output paths plus sizes.
+At the end, report each output path and its size.

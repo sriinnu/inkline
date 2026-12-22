@@ -1,345 +1,94 @@
 #!/usr/bin/env python3
-"""Adversarial tests for the block registry verifier (verify-block-registry.py)."""
-
-from __future__ import annotations
-
-import importlib.util
+"""Cases for verify-block-registry: small block trees, spoiled one way at a time."""
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-VERIFIER = ROOT / "scripts/verify-block-registry.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from casekit import HERE, Cases, cc
 
 
-def load_verifier():
-    spec = importlib.util.spec_from_file_location("verify_block_registry", VERIFIER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    # dataclass's deferred-annotation resolution looks the module up by name
-    # in sys.modules, so it must be registered before exec_module runs it.
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+def svg(body: str) -> str:
+    return f'<!DOCTYPE html><html><body><svg viewBox="0 0 400 300"><title>T</title>{body}</svg></body></html>'
 
 
-SVG_HEAD = (
-    '<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" '
-    'aria-labelledby="t-title t-desc">'
-    "<title id=\"t-title\">T</title><desc id=\"t-desc\">T.</desc>"
-)
+def block(ident: str, parent: str | None = None, name: str | None = "Name", extra: str = "") -> str:
+    parent_at = "" if parent is None else f' data-block-parent="{parent}"'
+    name_at = "" if name is None else f' data-block-name="{name}"'
+    return f'<rect width="160" height="48" data-block-id="{ident}"{parent_at}{name_at}{extra}/>'
 
 
-def document(body: str) -> str:
-    return f"<!DOCTYPE html><html><body>{SVG_HEAD}{body}</svg></body></html>"
+def rect(attrs: str) -> str:
+    return f'<rect {attrs} width="160" height="48"/>'
 
 
-def block(block_id: str, parent: str | None = None, name: str | None = "Name", extra: str = "") -> str:
-    parent_attr = f' data-block-parent="{parent}"' if parent is not None else ""
-    name_attr = f' data-block-name="{name}"' if name is not None else ""
-    return (
-        f'<rect x="0" y="0" width="160" height="48" rx="6" data-block-id="{block_id}"'
-        f"{parent_attr}{name_attr}{extra}/>"
-    )
+ROOTED = block("B1") + block("B11", "B1")
+RICH = ''.join(f' data-block-{key}="x"' for key in ("input", "output", "constraint", "assumption", "impl"))
+
+CLEAN = {
+    "a single root": block("B1"),
+    "three levels and two siblings": ROOTED + block("B111", "B11") + block("B12", "B1"),
+    "two roots": block("B1") + block("B2"),
+    "optional metadata": block("B1", extra=RICH),
+    "no blocks at all": "<rect/>",
+    "another data attribute only": rect('data-node="x"'),
+    "> inside a quoted value before the id": rect('data-block-constraint="a > b" data-block-id="B1" data-block-name="X"'),
+    "> inside a quoted value after the id": rect('data-block-id="B1" data-block-name="X" data-block-constraint="a > b"'),
+    "single quotes": rect("data-block-id='B1' data-block-name='X'"),
+    "unquoted values": rect("data-block-id=B1 data-block-name=X"),
+    "spaces around =": rect('data-block-id = "B1" data-block-name\t=\t"X"'),
+    "upper-case attribute names": rect('DATA-BLOCK-ID="B1" Data-Block-Name="X"'),
+    "a commented-out block": block("B1") + "<!-- " + block("B1") + " -->",
+}
+
+# case -> (markup, one phrase for each finding it must produce)
+BROKEN = {
+    "duplicate id": (block("B1") + block("B1", name="Other"), ('duplicate data-block-id "B1"',)),
+    "unknown parent": (block("B11", "B9"), ('data-block-parent "B9"',)),
+    "own parent": (block("B1", "B1"), ("parent cycle: B1 -> B1",)),
+    "two-node cycle": (block("B1", "B2") + block("B2", "B1"), ("parent cycle: B1 -> B2 -> B1",)),
+    "no name": (block("B1", name=None), ("data-block-name",)),
+    "empty name": (block("B1", name=""), ("data-block-name",)),
+    "blank name": (block("B1", name="  "), ("data-block-name",)),
+    "empty id": (block(""), ("blank data-block-id",)),
+    "blank id": (block("  "), ("blank data-block-id",)),
+    "valueless id": (rect('data-block-id data-block-name="X"'), ("blank data-block-id",)),
+    "a blank parent must not resolve to a blank id": (
+        block("") + block("B1", ""), ("blank data-block-id", 'data-block-parent ""')),
+    "empty parent": (ROOTED + block("B12", ""), ('data-block-parent ""',)),
+    "mixed quoting, unknown parent": (
+        rect("data-block-id=\"B1\" data-block-name='X' data-block-parent=\"B0\""), ('data-block-parent "B0"',)),
+    "a repeated attribute keeps its first value": (
+        block("B1") + rect('data-block-id="B1" data-block-id="B2" data-block-name="X"'), ('duplicate data-block-id "B1"',)),
+}
 
 
 def main() -> int:
-    module = load_verifier()
-    failures: list[str] = []
+    t = Cases("verify-block-registry")
+    for case, body in CLEAN.items():
+        t.passes(case, svg(body))
+    for case, (body, phrases) in BROKEN.items():
+        found = t.look(svg(body))
+        ok = len(found) == len(phrases) and all(any(p in line for line in found) for p in phrases)
+        t.holds(case, ok, f"wanted {phrases}, got {found}")
 
-    def check(label: str, source: str, expect_findings: int) -> None:
-        with tempfile.TemporaryDirectory() as scratch:
-            candidate = Path(scratch) / "candidate.html"
-            candidate.write_text(source, encoding="utf-8")
-            findings = module.check(candidate)
-        if len(findings) != expect_findings:
-            failures.append(
-                f"{label}: expected {expect_findings} finding(s), got "
-                f"{len(findings)}: {findings}"
-            )
-        else:
-            print(f"OK: {label}")
+    def status(*args: str) -> int:
+        return subprocess.run([sys.executable, "-I", str(HERE / "verify-block-registry.py"), *args],
+                              capture_output=True).returncode
 
-    # A single root block, no parent attribute at all, is legal.
-    check("single root block", document(block("BLK-001")), 0)
-
-    # A valid parent-child pair, parent resolves to a real sibling id.
-    check(
-        "valid parent-child pair",
-        document(block("BLK-001") + block("BLK-001-01", parent="BLK-001")),
-        0,
-    )
-
-    # A valid three-level chain, root -> child -> grandchild.
-    check(
-        "valid three-level chain",
-        document(
-            block("BLK-001")
-            + block("BLK-001-01", parent="BLK-001")
-            + block("BLK-001-01-01", parent="BLK-001-01")
-        ),
-        0,
-    )
-
-    # Two children sharing one valid parent is ordinary breadth, not a defect.
-    check(
-        "shared parent, two children",
-        document(
-            block("BLK-001")
-            + block("BLK-001-01", parent="BLK-001")
-            + block("BLK-001-02", parent="BLK-001")
-        ),
-        0,
-    )
-
-    # Two blocks copy-pasted with the same id is the defect this exists to catch.
-    check(
-        "duplicate id",
-        document(block("BLK-001") + block("BLK-001", name="Renamed")),
-        1,
-    )
-
-    # A parent attribute pointing at an id absent from the file — a renamed or
-    # deleted parent left a dangling reference behind.
-    check(
-        "orphan parent reference",
-        document(block("BLK-001-01", parent="BLK-999")),
-        1,
-    )
-
-    # A block whose own id is its parent — the smallest possible cycle.
-    check(
-        "self-parent cycle",
-        document(block("BLK-001", parent="BLK-001")),
-        1,
-    )
-
-    # Two blocks whose parents point at each other — no root either could reach.
-    check(
-        "two-node cycle",
-        document(
-            block("BLK-001", parent="BLK-002") + block("BLK-002", parent="BLK-001")
-        ),
-        1,
-    )
-
-    # An id with no data-block-name attribute at all.
-    check(
-        "missing name attribute",
-        document(block("BLK-001", name=None)),
-        1,
-    )
-
-    # data-block-name present but empty is the same defect as absent.
-    check(
-        "empty name attribute",
-        document(block("BLK-001", name="")),
-        1,
-    )
-
-    # data-block-name present but whitespace-only is the same defect as empty.
-    check(
-        "whitespace-only name attribute",
-        document(block("BLK-001", name="   ")),
-        1,
-    )
-
-    # data-block-id present but empty must not silently satisfy itself as a
-    # valid, resolvable identifier.
-    check(
-        "empty id attribute",
-        document(block("")),
-        1,
-    )
-
-    # data-block-id present but whitespace-only is the same defect as empty.
-    check(
-        "whitespace-only id attribute",
-        document(block("   ")),
-        1,
-    )
-
-    # A blank id must never act as a resolvable identifier. Two otherwise-valid
-    # blocks joined only by "" used to report 0 findings — a coherent tree
-    # built from an empty string. Now both broken attributes are reported: the
-    # blank id itself, and the child's blank data-block-parent as unresolved.
-    check(
-        "blank id never satisfies a blank parent",
-        document(block("") + block("BLK-001", parent="")),
-        2,
-    )
-
-    # data-block-parent present but empty is a dangling reference, not root;
-    # absent-means-root is the only root convention (export-registry.md).
-    check(
-        "blank parent attribute is unresolved",
-        document(block("BLK-001") + block("BLK-001-01", parent="")),
-        1,
-    )
-
-    # A diagram that doesn't use the pattern at all has no data-block-id
-    # anywhere — legal; most Tree diagrams will look like this.
-    check(
-        "no blocks in file",
-        document('<rect x="0" y="0" width="160" height="48" rx="6"/>'),
-        0,
-    )
-
-    # A node carrying an unrelated data-* attribute, but no data-block-id, is
-    # not a block and must not be collected as one.
-    check(
-        "unrelated data attribute is not a block",
-        document('<rect x="0" y="0" width="160" height="48" rx="6" data-foo="bar"/>'),
-        0,
-    )
-
-    # The full optional metadata set (input/output/constraint/assumption/impl)
-    # must parse cleanly without tripping any check.
-    check(
-        "full optional metadata set present",
-        document(
-            block(
-                "BLK-001",
-                extra=(
-                    ' data-block-input="card details" data-block-output="auth token"'
-                    ' data-block-constraint="single writer" data-block-assumption="PCI boundary"'
-                    ' data-block-impl="src/payments/authorization/"'
-                ),
-            )
-        ),
-        0,
-    )
-
-    # Two unrelated root blocks (no shared ancestor) in one file — a diagram
-    # can legally show more than one top-level block.
-    check(
-        "multiple independent trees",
-        document(block("BLK-001") + block("BLK-002")),
-        0,
-    )
-
-    # A literal '>' inside a quoted attribute value, positioned BEFORE
-    # data-block-id in the tag, is valid HTML and must not truncate the tag
-    # match — a naive [^>]* match would lose data-block-id entirely and the
-    # block would silently vanish (0 findings AND 0 blocks, a false-clean
-    # pass on a file that has a real, valid block).
-    check(
-        "literal greater-than before id does not truncate the tag",
-        document(
-            '<rect data-block-constraint="output > input" data-block-id="BLK-001" '
-            'data-block-name="X" x="0" y="0" width="160" height="48" rx="6"/>'
-        ),
-        0,
-    )
-
-    # Same hazard with the '>' positioned after id/name — must also survive;
-    # this ordering happened to work even before the fix, so it guards
-    # against a regression that only re-breaks the before-id ordering above.
-    check(
-        "literal greater-than after id does not truncate the tag",
-        document(
-            '<rect data-block-id="BLK-001" data-block-name="X" '
-            'data-block-constraint="output > input" x="0" y="0" width="160" height="48" rx="6"/>'
-        ),
-        0,
-    )
-
-    # Single-quoted attribute values are valid HTML; the parser must not
-    # silently see zero blocks on a file that uses them.
-    check(
-        "single-quoted attribute values are recognized",
-        document(
-            "<rect data-block-id='BLK-001' data-block-name='X' "
-            "x='0' y='0' width='160' height='48' rx='6'/>"
-        ),
-        0,
-    )
-
-    # Mixed quoting within one tag -- an adversarial author (or a hand-edit)
-    # might quote some attributes one way and others another; both must be
-    # read, not just whichever style the parser happens to expect.
-    check(
-        "mixed quoting styles in one tag",
-        document(
-            '<rect data-block-id="BLK-001" data-block-name=\'X\' '
-            'data-block-parent="BLK-000" x="0" y="0" width="160" height="48" rx="6"/>'
-        ),
-        1,  # data-block-parent references BLK-000, which this document never defines
-    )
-
-    # Unquoted attribute values are valid HTML; a browser reads them the same
-    # as quoted ones, and so must this parser.
-    check(
-        "unquoted attribute values are recognized",
-        document('<rect data-block-id=BLK-001 data-block-name=X x="0" y="0" width="160" height="48" rx="6"/>'),
-        0,
-    )
-
-    # Whitespace around the '=' is valid HTML; a naive attribute regex
-    # anchored on `name="value"` misses it entirely.
-    check(
-        "whitespace around the attribute equals sign is recognized",
-        document(
-            '<rect data-block-id = "BLK-001" data-block-name\t=\t"X" '
-            'x="0" y="0" width="160" height="48" rx="6"/>'
-        ),
-        0,
-    )
-
-    # data-block-* attribute names are case-insensitive in HTML, same as any
-    # other attribute name; a browser (and this parser) lowercases them.
-    check(
-        "case-insensitive data-block-* attribute names are recognized",
-        document(
-            '<rect DATA-BLOCK-ID="BLK-001" Data-Block-Name="X" '
-            'x="0" y="0" width="160" height="48" rx="6"/>'
-        ),
-        0,
-    )
-
-    # A boolean/valueless data-block-id (present, no '=' at all) is a real,
-    # present attribute with a blank value -- it must surface as a blank-id
-    # finding, not vanish the whole element from the scan the way "id" not
-    # in attrs used to when the attribute carried no value.
-    check(
-        "a boolean data-block-id attribute is a blank id, not an invisible block",
-        document('<rect data-block-id data-block-name="X" x="0" y="0" width="160" height="48" rx="6"/>'),
-        1,
-    )
-
-    # A commented-out block must never be scanned as live: pairing it with a
-    # real block sharing the same id proves it, since a parser that (wrongly)
-    # read tag-like text inside a comment would report a duplicate id here.
-    check(
-        "a commented-out block is not scanned as live",
-        document(
-            block("BLK-001")
-            + '<!-- <rect data-block-id="BLK-001" data-block-name="Ghost"/> -->'
-        ),
-        0,
-    )
-
-    # HTML gives precedence to an attribute's first occurrence within one
-    # tag; a duplicated data-block-id must resolve the same way a browser's
-    # DOM would, not to whichever value a scanner happened to see last.
-    # Proven the same way "mixed quoting" is: the resulting id collides with
-    # a real block's id only if the *first* value ("BLK-001") won.
-    check(
-        "a duplicated attribute name keeps its first value, matching a browser",
-        document(
-            block("BLK-001")
-            + '<rect data-block-id="BLK-001" data-block-id="BLK-002" data-block-name="X"/>'
-        ),
-        1,  # duplicate data-block-id "BLK-001", only if the first value was kept
-    )
-
-    if failures:
-        print("\nFAILURES:")
-        for failure in failures:
-            print(f"  - {failure}")
-        return 1
-    print("All block registry tests passed.")
-    return 0
+    with tempfile.TemporaryDirectory() as folder:
+        bad, binary = Path(folder) / "bad.html", Path(folder) / "binary.html"
+        bad.write_text(svg(block("")), encoding="utf-8")
+        binary.write_bytes(b"\xff\xfe\x00")
+        t.holds("findings exit 1", status(str(bad)) == 1)
+        t.holds("unreadable exits 2", status(str(binary)) == 2)
+        t.holds("missing exits 2", status(str(Path(folder) / "absent.html")) == 2)
+    t.holds("no arguments exits 2", status() == 2)
+    t.holds("every shipped asset passes", status("--all") == 0)
+    t.holds("an example declares blocks", any("data-block-id" in p.read_text(encoding="utf-8")
+                                             for p in cc.EXAMPLES.glob("*.html")))
+    return t.done()
 
 
 if __name__ == "__main__":

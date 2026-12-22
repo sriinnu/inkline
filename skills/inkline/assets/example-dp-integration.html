@@ -1,80 +1,149 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Generic data platform · Integration topology</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Who feeds the water data, and who drinks it</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    :root{--paper:#f7f5f0;--paper-2:#ece9e1;--ink:#1b2733;--muted:#475a6b;--soft:#56687a;--accent:#0d7a6a;--accent-tint:rgba(13,122,106,.08);--link:#3b4fb8;--rule:rgba(27,39,51,.12);--dot:rgba(27,39,51,.10);--side-fill:rgba(71,90,107,.06);--side-stroke:#56687a;--zone-fill:rgba(27,39,51,.025);--zone-stroke:rgba(27,39,51,.32);--bar-fill:rgba(27,39,51,.05);--node-fill:#fff;--custom-red:#9c6b50;--custom-red-fill:rgba(156,107,80,.06);--custom-red-stroke:rgba(156,107,80,.35);--custom-blue:#9a5f7a;--custom-blue-fill:rgba(154,95,122,.06);--custom-blue-stroke:rgba(154,95,122,.35);--sans:'IBM Plex Sans',system-ui,sans-serif;--serif:'Fraunces',serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
-    body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:3rem 2rem}.frame{max-width:1200px;width:100%}.eyebrow{font:500 .66rem var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}h1{font:400 clamp(1.5rem,2.4vw + .75rem,2rem)/1.15 var(--serif);letter-spacing:-.02em;margin-bottom:1.5rem}svg{width:100%;min-width:1100px;display:block}svg text{font-family:var(--sans)}.mono{font-family:var(--mono)}.connector{fill:none;stroke:var(--muted);stroke-width:1.2}.connector.primary{stroke:var(--accent);stroke-width:1.4}.connector.trigger{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}.connector.auth{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:5 4}.label-mask{fill:var(--paper)}.edge-label{fill:var(--accent);font:8px var(--mono);letter-spacing:.06em}.zone{fill:var(--zone-fill);stroke:var(--zone-stroke)}.zone-mask,.node-mask{fill:var(--paper)}.zone-label{fill:var(--soft);font:500 8px var(--mono);letter-spacing:.18em}.side-node{fill:var(--side-fill);stroke:var(--side-stroke)}.core-node{fill:var(--accent-tint);stroke:var(--accent)}.bar{fill:var(--bar-fill);stroke:var(--zone-stroke)}.role-box{fill:transparent;stroke:var(--side-stroke);stroke-opacity:.5}.role-box.focal{stroke:var(--accent)}.role-text{fill:var(--side-stroke);font:500 7px var(--mono);letter-spacing:.08em}.role-text.focal{fill:var(--accent)}.node-name{fill:var(--ink);font:600 12px var(--sans)}.node-name.focal{fill:var(--ink)}.node-sub{fill:var(--muted);font:9px var(--mono)}.footer-red{fill:var(--custom-red-fill);stroke:var(--custom-red-stroke)}.footer-blue{fill:var(--custom-blue-fill);stroke:var(--custom-blue-stroke)}.footer-red-text{fill:var(--custom-red)}.footer-blue-text{fill:var(--custom-blue)}.legend-key{fill:var(--muted);font:500 8px var(--mono);letter-spacing:.14em}.legend-text{fill:var(--muted);font:8px var(--sans)}
+    :root {
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">DP Integration · Inkline</p>
-    <h1>Generic data platform integration topology</h1>
-    <svg viewBox="0 0 1200 664" xmlns="http://www.w3.org/2000/svg" aria-label="Sources connect to a core data platform and three consumer surfaces" role="img" aria-labelledby="dp-integration-title dp-integration-desc">
-      <title id="dp-integration-title">Generic data platform integration topology</title>
-      <desc id="dp-integration-desc">Integration topology showing CRM, POS exports, and an event stream landing in object storage for query, notebooks, dashboards, and a partner API.</desc>
-      <defs>
-        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="var(--dot)"/></pattern>
-        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--muted)"/></marker>
-        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--accent)"/></marker>
-        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--link)"/></marker>
-        <marker id="arrow-sm" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto"><polygon points="0 0,6 2.5,0 5" fill="var(--muted)"/></marker>
-        <marker id="arrow-dim" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--soft)"/></marker>
-        <g id="ico-db" fill="none" stroke="currentColor" stroke-width="1.2"><ellipse cx="0" cy="-5" rx="7" ry="3"/><path d="M-7-5V5c0 2 14 2 14 0V-5M-7 0c0 2 14 2 14 0"/></g>
-        <g id="ico-file" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-6-8H2l4 4V8H-6ZM2-8v4h4"/></g>
-        <g id="ico-stream" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-8-5H2M-4 0H8M-8 5H2"/><path d="m0-8 3 3-3 3M6-3l3 3-3 3M0 2l3 3-3 3"/></g>
-        <g id="ico-chart" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-8 8H8M-6 6V0H-2V6M0 6V-7H4V6M6 6V-3H9"/></g>
-        <g id="ico-notebook" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="-7" y="-8" width="14" height="16" rx="2"/><path d="M-3-8V8M0-3h4M0 1h4"/></g>
-        <g id="ico-api" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-3-8c-3 0-3 2-3 4v2c0 2-1 2-3 2 2 0 3 0 3 2v2c0 2 0 4 3 4M3-8c3 0 3 2 3 4v2c0 2 1 2 3 2-2 0-3 0-3 2v2c0 2 0 4-3 4"/></g>
-        <g id="ico-key" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="-4" cy="0" r="4"/><path d="M0 0H9M6 0v3M3 0v2"/></g>
-        <g id="ico-log" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M-8 6h16M-6 3l3-4 3 2 4-7 3 2"/></g>
-      </defs>
-      <rect width="1200" height="664" fill="var(--paper)"/><rect width="1200" height="664" fill="url(#dots)" opacity=".55"/>
-      <rect class="zone" x="260" y="72" width="696" height="336" rx="8" stroke-width="1"/>
-      <!-- Connectors are emitted before all node rectangles. -->
-      <path class="connector primary" d="M200 124 H360 Q368 124 368 132 V180 Q368 188 376 188 H400" marker-end="url(#arrow-accent)"/>
-      <line class="connector primary" x1="200" y1="212" x2="400" y2="212" marker-end="url(#arrow-accent)"/>
-      <path class="connector primary" d="M200 300 H360 Q368 300 368 292 V244 Q368 236 376 236 H400" marker-end="url(#arrow-accent)"/>
-      <line class="connector primary" x1="560" y1="212" x2="656" y2="212" marker-end="url(#arrow-accent)"/>
-      <path class="connector primary" d="M816 188 H960 Q968 188 968 180 V132 Q968 124 976 124 H1000" marker-end="url(#arrow-accent)"/>
-      <line class="connector primary" x1="816" y1="212" x2="1000" y2="212" marker-end="url(#arrow-accent)"/>
-      <path class="connector primary" d="M816 236 H960 Q968 236 968 244 V292 Q968 300 976 300 H1000" marker-end="url(#arrow-accent)"/>
-      <line class="connector trigger" x1="480" y1="160" x2="480" y2="176" marker-end="url(#arrow)"/><line class="connector trigger" x1="736" y1="160" x2="736" y2="176" marker-end="url(#arrow)"/>
-      <line class="connector auth" x1="592" y1="460" x2="592" y2="408" marker-end="url(#arrow-accent)"/>
-      <!-- Dashed transit crosses the identity footer without treating it as an endpoint. -->
-      <line class="connector auth" x1="624" y1="524" x2="624" y2="408" marker-end="url(#arrow-accent)"/>
-      <!-- Protocol labels retain an 8px gap from their connector segment. -->
-      <g text-anchor="middle"><rect class="label-mask" x="252" y="104" width="44" height="12" rx="2"/><text class="edge-label" x="274" y="113">REST</text><rect class="label-mask" x="272" y="192" width="48" height="12" rx="2"/><text class="edge-label" x="296" y="201">CSV</text><rect class="label-mask" x="248" y="280" width="56" height="12" rx="2"/><text class="edge-label" x="276" y="289">EVENTS</text><rect class="label-mask" x="584" y="192" width="48" height="12" rx="2"/><text class="edge-label" x="608" y="201">READ</text><rect class="label-mask" x="856" y="168" width="48" height="12" rx="2"/><text class="edge-label" x="880" y="177">JDBC</text><rect class="label-mask" x="872" y="192" width="56" height="12" rx="2"/><text class="edge-label" x="900" y="201">KERNEL</text><rect class="label-mask" x="856" y="216" width="56" height="12" rx="2"/><text class="edge-label" x="884" y="225">HTTPS</text></g>
-      <g><rect class="label-mask" x="548" y="420" width="32" height="12" rx="2"/><text class="edge-label" x="564" y="429" text-anchor="middle">AUTH</text><rect class="label-mask" x="636" y="420" width="32" height="12" rx="2"/><text class="edge-label" x="652" y="429" text-anchor="middle">AUTH</text></g>
-      <!-- Zone label -->
-      <rect class="zone-mask" x="548" y="68" width="120" height="16" rx="2"/><text class="zone-label" x="608" y="79" text-anchor="middle">DATA PLATFORM</text>
-      <!-- Sources -->
-      <g text-anchor="middle">
-        <g><rect class="node-mask" x="40" y="92" width="160" height="64" rx="6"/><rect class="side-node" x="40" y="92" width="160" height="64" rx="6"/><use href="#ico-db" transform="translate(64 124)" style="color:var(--muted)"/><text class="node-name" x="120" y="120">CRM</text><text class="node-sub" x="120" y="140">customer records</text></g>
-        <g><rect class="node-mask" x="40" y="180" width="160" height="64" rx="6"/><rect class="side-node" x="40" y="180" width="160" height="64" rx="6"/><use href="#ico-file" transform="translate(64 212)" style="color:var(--muted)"/><text class="node-name" x="120" y="208">POS exports</text><text class="node-sub" x="120" y="228">daily CSV batches</text></g>
-        <g><rect class="node-mask" x="40" y="268" width="160" height="64" rx="6"/><rect class="side-node" x="40" y="268" width="160" height="64" rx="6"/><use href="#ico-stream" transform="translate(64 300)" style="color:var(--muted)"/><text class="node-name" x="120" y="296">Event stream</text><text class="node-sub" x="120" y="316">near-real-time events</text></g>
-      </g>
-      <!-- Core: fixed 160px nodes keep clean connector corridors; centers remain evenly spaced. -->
-      <g text-anchor="middle"><rect class="node-mask" x="276" y="116" width="664" height="44" rx="6"/><rect class="bar" x="276" y="116" width="664" height="44" rx="6"/><rect class="role-box" x="288" y="128" width="32" height="12" rx="2"/><text class="role-text" x="304" y="137">DAG</text><text class="node-name" x="608" y="136">Orchestrator</text><text class="node-sub" x="608" y="151">schedules · retries · lineage</text>
-        <rect class="node-mask" x="400" y="176" width="160" height="72" rx="6"/><rect class="core-node" x="400" y="176" width="160" height="72" rx="6"/><rect class="role-box focal" x="408" y="184" width="44" height="12" rx="2"/><text class="role-text focal" x="430" y="193">STORE</text><text class="node-name focal" x="480" y="214">Object storage</text><text class="node-sub" x="480" y="232">versioned data objects</text>
-        <rect class="node-mask" x="656" y="176" width="160" height="72" rx="6"/><rect class="core-node" x="656" y="176" width="160" height="72" rx="6"/><rect class="role-box focal" x="664" y="184" width="32" height="12" rx="2"/><text class="role-text focal" x="680" y="193">SQL</text><text class="node-name focal" x="736" y="214">Query engine</text><text class="node-sub" x="736" y="232">federated SQL access</text></g>
-      <!-- Consumers -->
-      <g text-anchor="middle">
-        <g><rect class="node-mask" x="1000" y="92" width="160" height="64" rx="6"/><rect class="side-node" x="1000" y="92" width="160" height="64" rx="6"/><use href="#ico-chart" transform="translate(1024 124)" style="color:var(--muted)"/><text class="node-name" x="1080" y="120">BI tool</text><text class="node-sub" x="1080" y="140">dashboards · reports</text></g>
-        <g><rect class="node-mask" x="1000" y="180" width="160" height="64" rx="6"/><rect class="side-node" x="1000" y="180" width="160" height="64" rx="6"/><use href="#ico-notebook" transform="translate(1024 212)" style="color:var(--muted)"/><text class="node-name" x="1080" y="208">Notebooks</text><text class="node-sub" x="1080" y="228">Python · exploration</text></g>
-        <g><rect class="node-mask" x="1000" y="268" width="160" height="64" rx="6"/><rect class="side-node" x="1000" y="268" width="160" height="64" rx="6"/><use href="#ico-api" transform="translate(1024 300)" style="color:var(--muted)"/><text class="node-name" x="1080" y="296">Partner API</text><text class="node-sub" x="1080" y="316">scoped data products</text></g>
-      </g>
-      <!-- Layer-wide footer services -->
-      <g><rect class="node-mask" x="40" y="460" width="1120" height="56" rx="6"/><rect class="footer-red" x="40" y="460" width="1120" height="56" rx="6"/><use href="#ico-key" transform="translate(72 488)" style="color:var(--custom-red)"/><text class="node-name footer-red-text" x="96" y="486">Identity provider</text><text class="node-sub" x="96" y="502">SSO · service identities · policy groups</text>
-        <rect class="node-mask" x="40" y="524" width="1120" height="56" rx="6"/><rect class="footer-blue" x="40" y="524" width="1120" height="56" rx="6"/><use href="#ico-log" transform="translate(72 552)" style="color:var(--custom-blue)"/><text class="node-name footer-blue-text" x="96" y="550">Centralized logging</text><text class="node-sub" x="96" y="566">platform events · audit trail · retention</text></g>
-      <!-- Legend -->
-      <line x1="40" y1="608" x2="1160" y2="608" stroke="var(--rule)" stroke-width=".8"/><text class="legend-key" x="40" y="628">TYPE KEY</text><rect x="128" y="620" width="16" height="12" rx="2" fill="var(--side-fill)" stroke="var(--side-stroke)"/><text class="legend-text" x="152" y="630">Source / consumer</text><rect x="296" y="620" width="16" height="12" rx="2" fill="var(--accent-tint)" stroke="var(--accent)"/><text class="legend-text" x="320" y="630">Focal platform surface</text><rect x="492" y="620" width="16" height="12" rx="2" fill="var(--bar-fill)" stroke="var(--zone-stroke)"/><text class="legend-text" x="516" y="630">Orchestration</text><line x1="640" y1="626" x2="672" y2="626" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#arrow-accent)"/><text class="legend-text" x="684" y="630">Primary data path</text><line x1="824" y1="626" x2="856" y2="626" stroke="var(--accent)" stroke-dasharray="5 4" marker-end="url(#arrow-accent)"/><text class="legend-text" x="868" y="630">Layer-wide service</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Who feeds the water data, and who drinks it</h1>
+      <p class="kicker">Data platform integration</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1200 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dp-integration-title dp-integration-desc">
+        <title id="dp-integration-title">Who feeds the water data, and who drinks it</title>
+        <desc id="dp-integration-desc">Meters, billing, lab results and weather enter one raw store. A query engine reads it and serves the leak map, finance and a public page. Staff login and an audit log cover the platform.</desc>
+        <defs>
+          <marker id="dp-integration-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="dp-integration-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <rect x="260" y="72" width="696" height="336" rx="8" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <rect x="520" y="64" width="176" height="16" fill="#f7f5f0"/>
+        <text x="608" y="76" fill="#1b2733" font-size="9" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.12em">WATER DATA PLATFORM</text>
+        <path d="M 480 296 L 480 248" fill="none" stroke="#475a6b" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#dp-integration-m-muted)"/>
+        <path d="M 736 296 L 736 248" fill="none" stroke="#475a6b" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#dp-integration-m-muted)"/>
+        <path d="M 200 124 L 368 124 Q 376 124 376 132 L 376 180 Q 376 188 384 188 L 400 188" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="214.8" y="105" width="30.4" height="12" fill="#f7f5f0"/>
+        <text x="230" y="114" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">MQTT</text>
+        <path d="M 200 212 L 400 212" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="217.6" y="193" width="24.8" height="12" fill="#f7f5f0"/>
+        <text x="230" y="202" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">CDC</text>
+        <path d="M 200 300 L 344 300 Q 352 300 352 292 L 352 232 Q 352 224 360 224 L 400 224" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="214.8" y="281" width="30.4" height="12" fill="#f7f5f0"/>
+        <text x="230" y="290" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">SFTP</text>
+        <path d="M 200 388 L 368 388 Q 376 388 376 380 L 376 244 Q 376 236 384 236 L 400 236" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="212" y="369" width="36" height="12" fill="#f7f5f0"/>
+        <text x="230" y="378" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">HTTPS</text>
+        <path d="M 560 212 L 656 212" fill="none" stroke="#0d7a6a" stroke-width="1.4" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="592.8" y="193" width="30.4" height="12" fill="#f7f5f0"/>
+        <text x="608" y="202" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">READ</text>
+        <path d="M 816 192 L 840 192 Q 848 192 848 184 L 848 132 Q 848 124 856 124 L 1000 124" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="965.6" y="105" width="24.8" height="12" fill="#f7f5f0"/>
+        <text x="978" y="114" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">SQL</text>
+        <path d="M 816 212 L 1000 212" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="962.8" y="193" width="30.4" height="12" fill="#f7f5f0"/>
+        <text x="978" y="202" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">JDBC</text>
+        <path d="M 816 232 L 840 232 Q 848 232 848 240 L 848 292 Q 848 300 856 300 L 1000 300" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="965.6" y="281" width="24.8" height="12" fill="#f7f5f0"/>
+        <text x="978" y="290" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">CSV</text>
+        <path d="M 316 460 L 316 408" fill="none" stroke="#0d7a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#dp-integration-m-accent)"/>
+        <path d="M 884 460 L 884 408" fill="none" stroke="#0d7a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#dp-integration-m-accent)"/>
+        <rect x="40" y="92" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="92" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="52" y="112" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l16 0" /> <path d="M4 15l4 -6l4 2l4 -5l4 4" /></svg>
+        <text x="84" y="122" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Smart meters</text>
+        <text x="84" y="137" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">9,400 homes</text>
+        <rect x="40" y="180" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="180" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="52" y="200" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0" /> <path d="M4 6v6a8 3 0 0 0 16 0v-6" /> <path d="M4 12v6a8 3 0 0 0 16 0v-6" /></svg>
+        <text x="84" y="210" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Billing</text>
+        <text x="84" y="225" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">postgres</text>
+        <rect x="40" y="268" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="268" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="52" y="288" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /></svg>
+        <text x="84" y="298" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Lab results</text>
+        <text x="84" y="313" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">weekly file</text>
+        <rect x="40" y="356" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="356" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="52" y="376" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878" /></svg>
+        <text x="84" y="386" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Weather</text>
+        <text x="84" y="401" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">met office</text>
+        <rect x="1000" y="92" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="1000" y="92" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="1012" y="112" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></svg>
+        <text x="1044" y="122" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Leak map</text>
+        <text x="1044" y="137" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">night crew</text>
+        <rect x="1000" y="180" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="1000" y="180" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="1012" y="200" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4" /> <path d="M4 15l4 6" /> <path d="M4 21l4 -6" /> <path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75" /> <path d="M11 15v6h3" /></svg>
+        <text x="1044" y="210" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Finance</text>
+        <text x="1044" y="225" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">monthly</text>
+        <rect x="1000" y="268" width="160" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="1000" y="268" width="160" height="64" rx="6" fill="rgba(71,90,107,0.06)" stroke="#56687a" stroke-width="1"/>
+        <svg aria-hidden="true" x="1012" y="288" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M3.6 9h16.8" /> <path d="M3.6 15h16.8" /> <path d="M11.5 3a17 17 0 0 0 0 18" /> <path d="M12.5 3a17 17 0 0 1 0 18" /></svg>
+        <text x="1044" y="298" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Public page</text>
+        <text x="1044" y="313" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">open data</text>
+        <rect x="400" y="296" width="416" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="400" y="296" width="416" height="56" rx="6" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <svg aria-hidden="true" x="414" y="312" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1b2733" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /> <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></svg>
+        <text x="448" y="322" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Nightly schedule</text>
+        <text x="448" y="337" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">starts at 02:00, retries twice, then texts the duty phone</text>
+        <rect x="400" y="176" width="160" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="400" y="176" width="160" height="72" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <svg aria-hidden="true" x="414" y="200" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0d7a6a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a8 4 0 1 0 16 0a8 4 0 1 0 -16 0" /> <path d="M4 7c0 .664 .088 1.324 .263 1.965l2.737 10.035c.5 1.5 2.239 2 5 2s4.5 -.5 5 -2c.333 -1 1.246 -4.345 2.737 -10.035a7.45 7.45 0 0 0 .263 -1.965" /></svg>
+        <text x="448" y="210" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Raw store</text>
+        <text x="448" y="225" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">kept as sent</text>
+        <rect x="656" y="176" width="160" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="656" y="176" width="160" height="72" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <svg aria-hidden="true" x="670" y="200" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0d7a6a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></svg>
+        <text x="704" y="210" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Query engine</text>
+        <text x="704" y="225" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">one answer</text>
+        <text x="400" y="128" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">a litre is counted once, whoever asks</text>
+        <rect x="40" y="460" width="552" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="460" width="552" height="56" rx="6" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <svg aria-hidden="true" x="54" y="476" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1b2733" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0" /> <path d="M15 9h.01" /></svg>
+        <text x="88" y="486" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Staff login</text>
+        <text x="88" y="501" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">every read is tied to a person</text>
+        <rect x="608" y="460" width="552" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="608" y="460" width="552" height="56" rx="6" fill="rgba(27,39,51,0.05)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <svg aria-hidden="true" x="622" y="476" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1b2733" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /> <path d="M9 9l1 0" /> <path d="M9 13l6 0" /> <path d="M9 17l6 0" /></svg>
+        <text x="656" y="486" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Audit log</text>
+        <text x="656" y="501" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">kept seven years</text>
+        <line x1="40" y1="552" x2="1160" y2="552" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="576" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="567" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="152" y="576" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">The pair everything meets in</text>
+        <line x1="327.2" y1="573" x2="351.2" y2="573" stroke="#0d7a6a" stroke-width="1.4"/>
+        <text x="359.2" y="576" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Touches that pair</text>
+        <line x1="475" y1="573" x2="499" y2="573" stroke="#475a6b" stroke-width="1.4" stroke-dasharray="4,3"/>
+        <text x="507" y="576" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Starts a job</text>
+        <line x1="595.8" y1="573" x2="619.8" y2="573" stroke="#0d7a6a" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="627.8" y="576" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Covers the whole platform</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

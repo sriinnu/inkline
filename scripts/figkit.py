@@ -14,19 +14,25 @@ from __future__ import annotations
 
 import html
 import math
+import re
 import sys
 from dataclasses import dataclass, field
 
 from pathlib import Path
 
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "skills/inkline/scripts"))
-from axonometry import FONT_LINK, FULL, MINIMAL, SKINS, cards_html, f  # noqa: E402
+import pageshell  # noqa: E402
+from axonometry import SKINS, f  # noqa: E402
 from inkline_draw import thread_offsets, thread_path  # noqa: E402
 
+# The terminal pane keeps its own tokens (style-guide.md, Terminal skin).
+SKINS = SKINS | {"terminal": {"paper": "#121b24", "paper-2": "#18232e", "base": "#121b24", "ink": "#f7f5f0", "muted": "#9aa6b0", "soft": "#5a6774", "accent": "#4cc4ad"}}
+
 SANS = "'IBM Plex Sans', sans-serif"
-MONO = "'IBM Plex Mono', monospace"
+MONO = "'Paper Mono', monospace"
 SERIF = "'Fraunces', serif"
-LINK = {"light": "#3b4fb8", "dark": "#8b9cf0"}
+LINK = {"light": "#3b4fb8", "dark": "#8b9cf0", "terminal": "#9aa6b0"}
+SERIES = {"light": ("#8a8f5a", "#9a5f7a", "#b8915a", "#9c6b50"), "dark": ("#aab07a", "#c38aa4", "#d3ad7a", "#b88670")}
 MARKERS = ("muted", "accent", "link", "ink")
 # kind -> (fill, stroke, dash), per style-guide.md § Node type -> treatment
 KINDS = {
@@ -39,6 +45,9 @@ KINDS = {
     "derived": ("ink@0.02", "muted", "4,3"),
     "call": ("link@0.08", "link", None),
 }
+
+SHEET = Path(__file__).resolve().parent.parent / "skills/inkline/references/primitive-icons.md"
+ICONS = dict(re.findall(r"^### (\S+)\n.*?```svg\n(.*?)\n```", SHEET.read_text(encoding="utf-8"), re.M | re.S))
 
 
 @dataclass
@@ -54,19 +63,25 @@ class Spec:
     subtitle: str = ""
     cards: list = field(default_factory=list)
     footer: str = ""
+    vw: int = 1000
 
 
 class Fig:
-    def __init__(self, slug: str, skin: str):
+    def __init__(self, slug: str, skin: str, vw: int = 1000):
+        self.vw = vw
         self.slug, self.skin, self.sk = slug, skin, SKINS[skin]
         self.out: list[str] = []
+        self.svg: dict = {}  # data-* attributes for the <svg> element itself
 
     # ------------------------------------------------------------ colour
     def c(self, role: str | None) -> str:
         if role in (None, "none"):
             return "none"
         name, _, alpha = role.partition("@")
-        value = LINK[self.skin] if name == "link" else self.sk[name]
+        if name.startswith("series-"):
+            value = SERIES[self.skin][int(name[-1]) - 1]
+        else:
+            value = LINK[self.skin] if name == "link" else self.sk[name]
         if not alpha:
             return value
         rgb = ",".join(str(int(value[i:i + 2], 16)) for i in (1, 3, 5))
@@ -103,9 +118,15 @@ class Fig:
         self.raw(f'<path d="{p}" {self.paint(fill, stroke, sw, dash)} stroke-linejoin="round"{self.attrs(d)}/>')
 
     def poly(self, pts, fill="none", stroke=None, sw=1, dash=None, d=None, close=True):
+        if close and len(pts) == 4 and d is None:  # a real <polygon>: the exporters read decision diamonds from it
+            line = "" if stroke is None else f' stroke="{self.c(stroke)}" stroke-width="{f(sw)}"'
+            self.raw(f'<polygon points="{" ".join(f"{f(x)},{f(y)}" for x, y in pts)}" fill="{self.c(fill)}"{line}'
+                     + (f' stroke-dasharray="{dash}"' if dash else "") + ' stroke-linejoin="round"/>')
+            return
         self.path("M " + " L ".join(f"{f(x)} {f(y)}" for x, y in pts) + (" Z" if close else ""), fill, stroke, sw, dash, d)
 
     def text(self, x, y, s, size=12, fam=SANS, weight=400, fill="ink", anchor="start", ls=None, italic=False, d=None):
+        fam = MONO if self.skin == "terminal" else fam
         extra = (f' letter-spacing="{ls}"' if ls else "") + (' font-style="italic"' if italic else "")
         self.raw(f'<text x="{f(x)}" y="{f(y)}" fill="{self.c(fill)}" font-size="{f(size)}" font-weight="{weight}" '
                  f'font-family="{fam}" text-anchor="{anchor}"{extra}{self.attrs(d)}>{html.escape(str(s), quote=False)}</text>')
@@ -144,6 +165,22 @@ class Fig:
         for s in subs:
             self.mono(x + w / 2, round(ty), s)
             ty += 12
+
+    def zone(self, x, y, w, h, title, dash=None):
+        """A quiet background that names a tier or a boundary; draw it before the wires."""
+        self.rect(x, y, w, h, "ink@0.02", "ink@0.20" if dash else "ink@0.10", 0.8, 8, dash)
+        self.text(x + 12, y + 16, title.upper(), 8, MONO, 500, "muted", ls="0.14em")
+
+    def icon(self, x, y, name, role="ink", size=24):
+        """One glyph from primitive-icons.md, in a role colour."""
+        body = ICONS[name].replace("currentColor", self.c(role))
+        self.raw(re.sub(r'width="24" height="24"', f'x="{f(x)}" y="{f(y)}" width="{f(size)}" height="{f(size)}"', body, count=1))
+
+    def dots(self, w, h, pitch=22):
+        """The dotted ground of the grid types."""
+        self.raw(f'<pattern id="{self.slug}-dots" width="{pitch}" height="{pitch}" patternUnits="userSpaceOnUse">'
+                 f'<circle cx="1" cy="1" r="0.8" fill="{self.c("ink@0.10")}"/></pattern>')
+        self.raw(f'<rect width="{f(w)}" height="{f(h)}" fill="url(#{self.slug}-dots)"/>')
 
     @staticmethod
     def elbows(pts, r=8) -> str:
@@ -194,15 +231,23 @@ class Fig:
 
     def legend(self, y, items):
         """Bottom strip: items are (draw(x, y), text)."""
-        self.line(40, y, 960, y, "ink@0.12", 0.8)
+        self.line(40, y, self.vw - 40, y, "ink@0.12", 0.8)
         self.eyebrow(40, y + 24, "Legend")
         x = 120
         for draw, label in items:
             draw(x, y + 21)
             self.text(x + 32, y + 24, label, 10, SANS, 400, "muted")
             x += 56 + len(label) * 5.4
-        if x > 990:
+        if x > self.vw - 10:
             raise ValueError(f"{self.slug}: legend is {x:.0f}px wide")
+
+    def source(self, y, s):
+        """Where the numbers come from and what the scale is, under the legend row."""
+        self.mono(self.vw - 40, y, s, anchor="end", size=8)
+
+    def dim(self, light, dark):
+        """A tint that needs a different strength on dark paper."""
+        return dark if self.skin == "dark" else light
 
     # legend swatches
     def sw_box(self, fill, stroke=None, dash=None):
@@ -222,8 +267,12 @@ class Fig:
             f'          <marker id="{self.slug}-m-{m}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">'
             f'<polygon points="0 0, 8 3, 0 6" fill="{self.c(m)}"/></marker>'
             for m in MARKERS if f"-m-{m})" in "".join(self.out))
+        if "-m-open)" in "".join(self.out):
+            marks += (f'\n          <marker id="{self.slug}-m-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">'
+                      f'<polyline points="0 0, 8 3, 0 6" fill="none" stroke="{self.c("muted")}" stroke-width="1.2"/></marker>')
         defs = f"<defs>\n{marks}\n        </defs>\n        " if marks else ""
-        return defs + f'<rect width="100%" height="100%" fill="{self.c("paper")}"/>\n        ' + "\n        ".join(self.out)
+        backdrop = ' data-polar-background=""' if "polar-chart" in self.svg else ""
+        return defs + f'<rect{backdrop} width="100%" height="100%" fill="{self.c("paper")}"/>\n        ' + "\n        ".join(self.out)
 
 
 def pages(spec: Spec, variants=("", "-dark", "-full")) -> dict[str, str]:
@@ -232,13 +281,15 @@ def pages(spec: Spec, variants=("", "-dark", "-full")) -> dict[str, str]:
     for variant in variants:
         skin = "dark" if variant == "-dark" else "light"
         slug = spec.slug + variant
-        fig = Fig(slug, skin)
+        fig = Fig(slug, skin, spec.vw)
         spec.draw(fig)
-        words = dict(eyebrow=f"{spec.eyebrow} · Inkline", title=html.escape(spec.title, quote=False), font=FONT_LINK,
-                     slug=slug, desc=html.escape(spec.desc, quote=False), vh=spec.vh, body=fig.body())
+        title, lede = (html.escape(words, quote=False) for words in (spec.title, spec.subtitle))
+        extra = {}
         if variant == "-full":
-            page = FULL.format(**words, subtitle=html.escape(spec.subtitle, quote=False), cards=cards_html(spec.cards), footer=html.escape(spec.footer, quote=False))
-        else:
-            page = MINIMAL.format(**words, **{k: fig.sk[k] for k in ("paper", "ink", "muted", "accent")})
+            extra = dict(lede=lede, remarks=pageshell.remarks(spec.cards), colophon=[html.escape(spec.footer, quote=False), "drawn with Inkline"])
+        elif skin == "dark":
+            extra = dict(tokens={f"--color-{k}": fig.sk[k] for k in ("paper", "ink", "muted", "accent")})
+        page = pageshell.page(kicker=spec.eyebrow, title=title, **extra,
+                              figure=pageshell.figure(slug, title, html.escape(spec.desc, quote=False), spec.vh, fig.body(), spec.vw, attrs=fig.attrs(fig.svg)))
         files[f"example-{slug}.html"] = page
     return files

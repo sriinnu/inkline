@@ -1,972 +1,376 @@
 #!/usr/bin/env python3
-"""Verify the invariants a service blueprint can silently break.
+"""Check that a service blueprint's cells sit where their layer and stage say.
 
-A service blueprint's whole claim is a **shared stage grid split by a line of
-visibility**: customer and frontstage sit above it, backstage (and support)
-sit below it. Every way of breaking that claim still renders — nothing errors,
-and neither `lint-skin.py` nor `verify-geometry.py` reads a cell against the
-layer it belongs to or a stage header against the column it occupies.
+A stage header is a rect with data-stage; a cell is a rect with data-stage and
+data-name inside a data-blueprint-layer group; the line of visibility is a line
+with data-role="visibility". A wrong row or column still renders, so layer
+order, the line, the column grid, the census, the one focal cell and the printed
+names are all read against those declarations.
 
-Each layer group declares `data-blueprint-layer`, each cell declares `data-stage` plus
-`data-name`, and the visibility line declares `data-role="visibility"`. The
-checker holds the drawing to those declarations:
-
-1. LAYER ORDER — optional evidence, then customer, frontstage, backstage, then
-   optional support, top to bottom. A missing required layer, a duplicate, or
-   a row in the wrong vertical order fails closed.
-2. VISIBILITY — exactly one `data-role="visibility"` line, spanning the plot,
-   sitting between the frontstage row bottom and the backstage row top (±2px),
-   with every evidence / customer / frontstage cell above it and every
-   backstage / support cell below it, and a stroke that clears 3:1 against
-   paper once rgba alpha, `stroke-opacity`, and `opacity` are combined.
-3. STAGE GRID — every cell sits inside its stage header's column (left and
-   right edge); column widths equal; gutters equal.
-4. CENSUS — every stage has a customer, frontstage, and backstage cell. Empty
-   is allowed only with an explicit `—` / `Not applicable` `data-name`.
-5. FOCAL — at most one `data-focal="true"` cell, and no other row mark
-   painted with the accent.
-6. BUDGET — at most 6 stages; no extra `data-blueprint-layer` values.
-7. PRINT — each cell's visible text contains its `data-name`.
-8. NO CSS MOTION OF MARKS — `transform` / geometry properties in attributes,
-   inline style, or `<style>`, on cells, stage headers, rule lines, and text,
-   or on any group that contains them.
-
-Usage:
-    python3 scripts/verify-service-blueprint.py --all
-    python3 scripts/verify-service-blueprint.py skills/inkline/assets/example-service-blueprint.html
-
-Exit: 0 clean, 1 findings, 2 usage.
+    python scripts/verify-service-blueprint.py --all | FILE...
 """
-
 from __future__ import annotations
 
-import argparse
-import math
 import re
 import sys
+from importlib import import_module
 from pathlib import Path
+from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSET_DIR = ROOT / "skills/inkline/assets"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chartcheck as cc
 
-RECT_RE = re.compile(r"<rect\b(?P<attrs>[^>]*?)/?>", re.IGNORECASE)
-LINE_RE = re.compile(r"<line\b(?P<attrs>[^>]*?)/?>", re.IGNORECASE)
-TEXT_RE = re.compile(
-    r"<text\b(?P<attrs>[^>]*)>(?P<body>.*?)</text>", re.IGNORECASE | re.DOTALL
-)
-# Both quote styles are valid SVG; a skipped attribute would hide a mark
-# from every check.
-ATTR_RE = re.compile(r"""(?P<name>[\w:-]+)\s*=\s*(?:"(?P<dq>[^"]*)"|'(?P<sq>[^']*)')""")
-TAG_RE = re.compile(r"<[^>]+>")
-# CSS width/height redraw a rect at a size its attributes do not state.
-CSS_SIZE_RE = re.compile(r"(?:^|[{;}\n])\s*(?P<prop>width|height)\s*:", re.IGNORECASE)
-COMMENT_CSS_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
-CSS_RULE_RE = re.compile(r"(?P<selector>[^{}]+)\{(?P<body>[^{}]*)\}")
-SVG_MARK_ELEMENTS = frozenset(
-    {"rect", "line", "text", "tspan", "g", "path", "polygon", "polyline", "circle", "ellipse", "use"}
-)
-SVG_MARK_TAG_RE = re.compile(
-    r"<(?:rect|line|text|tspan|g|path|polygon|polyline|circle|ellipse|use)\b[^>]*>", re.IGNORECASE
-)
-SVG_TOKEN_RE = re.compile(r"""\b(?:class|id)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
-COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-GROUP_OPEN_RE = re.compile(r"<(?:g|svg)\b(?P<attrs>[^>]*?)(?P<selfclose>/?)>", re.IGNORECASE)
-GROUP_CLOSE_RE = re.compile(r"</(?:g|svg)\s*>", re.IGNORECASE)
-STYLE_RE = re.compile(r"<style\b[^>]*>(?P<body>.*?)</style>", re.IGNORECASE | re.DOTALL)
-CSS_MOVES_MARK_RE = re.compile(
-    r"(?:^|[{;}\n])\s*(?:-(?:webkit|moz|ms|o)-)?"
-    r"(?P<prop>transform|translate|rotate|scale|x|y"
-    r"|offset(?:-(?:path|distance|position|anchor|rotate))?)\s*:",
-    re.IGNORECASE,
-)
-RGBA_RE = re.compile(
-    r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)", re.IGNORECASE
-)
-HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
-PAPER_RE = re.compile(r"--color-paper\s*:\s*(#[0-9a-fA-F]{6})")
-ACCENT_RE = re.compile(r"--color-accent\s*:\s*(#[0-9a-fA-F]{6})")
-TEXT_OPEN_RE = re.compile(r"<text\b(?P<attrs>[^>]*)>", re.IGNORECASE)
-STYLE_PAINT_RE = re.compile(
-    r"(?:^|;)\s*(?P<prop>opacity|stroke-opacity|stroke|stroke-width|display|visibility)\s*:",
-    re.IGNORECASE,
-)
+colour = import_module("verify-dumbbell")  # its composite() and contrast()
 
-CANONICAL_LAYERS = ("evidence", "customer", "frontstage", "backstage", "support")
-REQUIRED_LAYERS = ("customer", "frontstage", "backstage")
-VISIBLE_LAYERS = frozenset({"evidence", "customer", "frontstage"})
-HIDDEN_LAYERS = frozenset({"backstage", "support"})
-EMPTY_NAMES = frozenset({"—", "-", "not applicable", "n/a"})
+LAYERS = ("evidence", "customer", "frontstage", "backstage", "support")  # top to bottom
+REQUIRED = ("customer", "frontstage", "backstage")
+ABOVE_LINE, BELOW_LINE = LAYERS[:3], LAYERS[3:]
 MAX_STAGES = 6
-GEOMETRY_TOLERANCE = 2.0
-WCAG_NON_TEXT = 3.0
+SLACK = 2.0  # px
+RULE_LINES = ("visibility", "interaction", "internal-interaction")
+
+_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_SIZE = re.compile(r"(?:^|[{;}])\s*(width|height)\s*:", re.I)
+_PAINT = re.compile(r"(?:^|;)\s*(opacity|stroke-opacity|stroke|stroke-width|display|visibility)\s*:", re.I)
+_RGBA = re.compile(r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)", re.I)
+_HEX = re.compile(r"#([0-9a-f]{3}|[0-9a-f]{6})", re.I)
+_QUOTED = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""")
+_PSEUDO = re.compile(r"::?([\w-]+)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)")
 
 
-def attrs_of(tag_attrs: str) -> dict[str, str]:
-    return {
-        m.group("name").lower(): m.group("dq") if m.group("dq") is not None else m.group("sq")
-        for m in ATTR_RE.finditer(tag_attrs)
-    }
-
-
-def parse_number(raw: str | None) -> float | None:
-    if raw is None:
-        return None
-    try:
-        value = float(raw)
-        return value if math.isfinite(value) else None
-    except (TypeError, ValueError):
-        return None
-
-
-def transform_carrier(attrs: dict[str, str]) -> str | None:
-    if "transform" in attrs:
-        return f"transform={attrs['transform']!r}"
-    style = attrs.get("style")
-    if style is not None:
-        found = CSS_MOVES_MARK_RE.search(style)
-        if found is not None:
-            return f"style={style!r} (the {found.group('prop').lower()} property)"
-    return None
-
-
-def transformed_spans(source: str) -> list[tuple[int, int, str]]:
-    events: list[tuple[int, int, str | None]] = []
-    for match in GROUP_OPEN_RE.finditer(source):
-        if match.group("selfclose"):
-            continue
-        attrs = attrs_of(match.group("attrs"))
-        events.append((match.start(), 0, transform_carrier(attrs)))
-    for match in GROUP_CLOSE_RE.finditer(source):
-        events.append((match.start(), 1, None))
-    events.sort(key=lambda event: (event[0], event[1]))
-
-    spans: list[tuple[int, int, str]] = []
-    stack: list[tuple[int, str | None]] = []
-    for position, kind, how in events:
-        if kind == 0:
-            stack.append((position, how))
-        elif stack:
-            start, transformed_by = stack.pop()
-            if transformed_by is not None:
-                spans.append((start, position, transformed_by))
-    for start, transformed_by in stack:
-        if transformed_by is not None:
-            spans.append((start, len(source), transformed_by))
-    return spans
-
-
-def layer_at(source: str, offset: int) -> str | None:
-    stack: list[str | None] = []
-    events: list[tuple[int, int, str | None]] = []
-    for match in GROUP_OPEN_RE.finditer(source):
-        if match.group("selfclose"):
-            continue
-        attrs = attrs_of(match.group("attrs"))
-        events.append((match.start(), 0, attrs.get("data-blueprint-layer")))
-    for match in GROUP_CLOSE_RE.finditer(source):
-        events.append((match.start(), 1, None))
-    events.sort(key=lambda event: (event[0], event[1]))
-    current: str | None = None
-    covering: str | None = None
-    for position, kind, layer in events:
-        if position > offset:
-            break
-        if kind == 0:
-            stack.append(current)
-            if layer:
-                current = layer
-        elif stack:
-            current = stack.pop()
-        covering = current
-    return covering
-
-
-# Contrast helpers match verify-dumbbell.py (sRGB, WCAG 1.4.11).
-def _channel(component: int) -> float:
-    fraction = component / 255.0
-    if fraction <= 0.04045:
-        return fraction / 12.92
-    return ((fraction + 0.055) / 1.055) ** 2.4
-
-
-def relative_luminance(color: str) -> float:
-    value = color.lstrip("#")
-    if len(value) == 3:
-        value = "".join(ch * 2 for ch in value)
-    red, green, blue = (int(value[i : i + 2], 16) for i in (0, 2, 4))
-    return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
-
-
-def contrast(foreground: str, background: str) -> float:
-    first, second = relative_luminance(foreground), relative_luminance(background)
-    lighter, darker = max(first, second), min(first, second)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
-def composite(foreground: str, alpha: float, background: str) -> str:
-    fore = [int(foreground.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
-    back = [int(background.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
-    blended = [round(fore[i] * alpha + back[i] * (1 - alpha)) for i in range(3)]
-    return "#%02x%02x%02x" % tuple(blended)
-
-
-def parse_hex(color: str) -> str | None:
-    value = color.strip()
-    if not HEX_RE.match(value):
-        return None
-    if len(value) == 4:
-        return "#" + "".join(ch * 2 for ch in value[1:])
-    return value.lower()
-
-
-def paint_base(paint: str | None) -> tuple[str, float] | None:
-    """(#rrggbb, alpha) for a hex or rgba paint, else None."""
-    if paint is None:
-        return None
-    rgba = RGBA_RE.fullmatch(paint.strip())
-    if rgba:
-        hex_color = "#%02x%02x%02x" % (
-            int(rgba.group(1)),
-            int(rgba.group(2)),
-            int(rgba.group(3)),
-        )
-        return hex_color, float(rgba.group(4))
-    parsed = parse_hex(paint)
-    if parsed is None:
-        return None
-    return parsed, 1.0
-
-
-def visible_stroke(attrs: dict[str, str], paper: str) -> tuple[str | None, str | None]:
-    """(painted color, None) or (None, why the paint cannot be measured).
-
-    The rgba alpha, `stroke-opacity`, and `opacity` all multiply into what the
-    browser paints, so each one is combined before contrast is measured.
-    Paint set through inline style is not read, so it is rejected.
-    """
-    style = attrs.get("style")
-    if style is not None:
-        found = STYLE_PAINT_RE.search(style)
-        if found is not None:
-            return None, (
-                f"inline style sets {found.group('prop').lower()!r}; put the paint in "
-                "presentation attributes so contrast can be measured"
-            )
-    if attrs.get("display", "").strip().lower() == "none" or attrs.get(
-        "visibility", ""
-    ).strip().lower() in {"hidden", "collapse"}:
-        return None, "the line is hidden by display/visibility"
-    width = attrs.get("stroke-width")
-    if width is not None:
-        parsed_width = parse_number(width)
-        if parsed_width is None or parsed_width <= 0:
-            return None, f"stroke-width={width!r} does not draw a visible line"
-    base = paint_base(attrs.get("stroke"))
-    if base is None:
-        return None, "stroke is not a parseable hex or rgba color"
-    color, alpha = base
-    for name in ("stroke-opacity", "opacity"):
-        raw = attrs.get(name)
-        if raw is None:
-            continue
-        value = parse_number(raw)
-        if value is None or not 0 <= value <= 1:
-            return None, f"{name}={raw!r} is not a number between 0 and 1"
-        alpha *= value
-    return composite(color, alpha, paper), None
-
-
-class Cell:
-    __slots__ = ("layer", "stage", "name", "x", "y", "w", "h", "focal", "index")
-
-    def __init__(
-        self,
-        index: int,
-        layer: str,
-        stage: str,
-        name: str,
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        focal: bool,
-    ) -> None:
-        self.index = index
-        self.layer = layer
-        self.stage = stage
-        self.name = name
-        self.x = x
-        self.y = y
-        self.w = w
-        self.h = h
-        self.focal = focal
+class Cell(NamedTuple):
+    tag: cc.Tag
+    layer: str
+    stage: str
+    name: str
+    x: float
+    y: float
+    w: float
+    h: float
 
     @property
     def bottom(self) -> float:
         return self.y + self.h
 
+    @property
+    def focal(self) -> bool:
+        return self.tag.get("data-focal", "").lower() == "true"
 
-class Header:
-    __slots__ = ("stage", "x", "w")
-
-    def __init__(self, stage: str, x: float, w: float) -> None:
-        self.stage = stage
-        self.x = x
-        self.w = w
+    def __str__(self) -> str:
+        return f"{self.layer} cell {self.name!r}"
 
 
-class RowMark:
-    """Any rect inside a data-blueprint-layer row: a cell or its underlay."""
+class Column(NamedTuple):
+    tag: cc.Tag
+    stage: str
+    x: float
+    w: float
 
-    __slots__ = ("x", "y", "paints", "name", "focal")
-
-    def __init__(
-        self, x: float | None, y: float | None, paints: list[str], name: str | None, focal: bool
-    ) -> None:
-        self.x = x
-        self.y = y
-        self.paints = paints
-        self.name = name
-        self.focal = focal
+    @property
+    def right(self) -> float:
+        return self.x + self.w
 
 
-def rect_paints(attrs: dict[str, str]) -> list[str]:
-    paints = [attrs[key] for key in ("fill", "stroke") if key in attrs]
-    style = attrs.get("style")
-    if style:
-        for declaration in style.split(";"):
-            prop, _, value = declaration.partition(":")
-            if prop.strip().lower() in {"fill", "stroke"}:
-                paints.append(value.strip())
-    return paints
+def claims(page: cc.Page) -> bool:
+    return True  # only ever given blueprints; --all selects them by name
 
 
-def parse_marks(
-    source: str, errors: list[str], row_marks: list[RowMark] | None = None
-) -> tuple[list[Header], list[Cell], list[dict[str, str]]]:
-    source = COMMENT_RE.sub("", source)
-    headers: list[Header] = []
-    cells: list[Cell] = []
-    visibility: list[dict[str, str]] = []
+def layer_of(tag: cc.Tag) -> str | None:
+    return next((t.get("data-blueprint-layer") for t in (tag, *tag.above()) if t.get("data-blueprint-layer")), None)
 
-    for match in RECT_RE.finditer(source):
-        attrs = attrs_of(match.group("attrs"))
-        if row_marks is not None and layer_at(source, match.start()) is not None:
-            row_marks.append(
-                RowMark(
-                    parse_number(attrs.get("x")),
-                    parse_number(attrs.get("y")),
-                    rect_paints(attrs),
-                    attrs.get("data-name"),
-                    attrs.get("data-focal", "").lower() == "true",
-                )
-            )
-        stage = attrs.get("data-stage")
-        name = attrs.get("data-name")
-        x = parse_number(attrs.get("x"))
-        y = parse_number(attrs.get("y"))
-        w = parse_number(attrs.get("width"))
-        h = parse_number(attrs.get("height"))
-        if stage is None:
-            continue
+
+def read(page: cc.Page, report) -> tuple[list[Column], list[Cell]]:
+    columns, cells = [], []
+    for tag in page.all("rect", having="data-stage"):
+        stage, name = tag.get("data-stage"), tag.get("data-name")
+        x, y, w, h = (tag.num(k) for k in ("x", "y", "width", "height"))
         if x is None or w is None or w <= 0:
-            errors.append(
-                f"stage {stage!r} mark is missing a finite x/width; the stage grid "
-                "cannot be checked"
-            )
-            continue
-        if name is None:
-            headers.append(Header(stage, x, w))
-            continue
-        if y is None or h is None or h <= 0:
-            errors.append(
-                f"cell {name!r} is missing a finite y/height; layer order cannot be checked"
-            )
-            continue
-        layer = layer_at(source, match.start())
-        if layer is None:
-            errors.append(
-                f"cell {name!r} is not inside a data-blueprint-layer group; wrap each row "
-                "so layer order is declared"
-            )
-            continue
-        focal = attrs.get("data-focal", "").lower() == "true"
-        cells.append(Cell(len(cells), layer, stage, name, x, y, w, h, focal))
-
-    for match in LINE_RE.finditer(source):
-        attrs = attrs_of(match.group("attrs"))
-        if attrs.get("data-role") == "visibility":
-            visibility.append(attrs)
-
-    return headers, cells, visibility
+            report(tag, f"the mark for stage {stage!r} has no finite x and positive width")
+        elif name is None:
+            columns.append(Column(tag, stage, x, w))
+        elif y is None or h is None or h <= 0:
+            report(tag, f"cell {name!r} has no finite y and positive height")
+        elif layer_of(tag) is None:
+            report(tag, f"cell {name!r} is not inside a data-blueprint-layer group, so its row is undeclared")
+        else:
+            cells.append(Cell(tag, layer_of(tag), stage, name, x, y, w, h))
+    return columns, cells
 
 
-def check_transforms(source: str, errors: list[str]) -> None:
-    source = COMMENT_RE.sub("", source)
-    spans = transformed_spans(source)
-
-    def enclosing(offset: int) -> str | None:
-        for start, end, how in spans:
-            if start <= offset <= end:
-                return f"ancestor {how}"
-        return None
-
-    for match in RECT_RE.finditer(source):
-        attrs = attrs_of(match.group("attrs"))
-        if "data-stage" not in attrs and "data-name" not in attrs:
-            continue
-        kind = "cell" if "data-name" in attrs else "stage header"
-        how = transform_carrier(attrs) or enclosing(match.start())
-        if how is not None:
-            errors.append(
-                f"service-blueprint {kind} carries {how}; bake the movement into its "
-                "coordinates so the verifier checks what the browser draws"
-            )
-        sized = CSS_SIZE_RE.search(attrs.get("style", ""))
-        if sized is not None:
-            errors.append(
-                f"service-blueprint {kind} {attrs.get('data-name') or attrs.get('data-stage')!r} "
-                f"sets its size in CSS (the {sized.group('prop').lower()} property); state "
-                "width and height as attributes so the verifier checks what the browser draws"
-            )
-
-    # The printed and header checks read text by its x/y, so a transform on a
-    # label (or on a group holding it) draws it somewhere the checks never look.
-    for match in TEXT_OPEN_RE.finditer(source):
-        attrs = attrs_of(match.group("attrs"))
-        how = transform_carrier(attrs) or enclosing(match.start())
-        if how is not None:
-            errors.append(
-                f"service-blueprint text carries {how}; bake the movement into its "
-                "x/y so the verifier checks what the browser draws"
-            )
-
-    for match in LINE_RE.finditer(source):
-        attrs = attrs_of(match.group("attrs"))
-        if attrs.get("data-role") not in {
-            "visibility",
-            "interaction",
-            "internal-interaction",
-        }:
-            continue
-        how = transform_carrier(attrs) or enclosing(match.start())
-        if how is not None:
-            errors.append(
-                f"service-blueprint {attrs.get('data-role')} line carries {how}; bake "
-                "the movement into its coordinates so the verifier checks what the "
-                "browser draws"
-            )
-
-    # Class and id names carried by SVG marks themselves; HTML chrome around
-    # the figure (cards, captions) does not count.
-    svg_tokens = {
-        token
-        for tag in SVG_MARK_TAG_RE.finditer(source)
-        for match in SVG_TOKEN_RE.finditer(tag.group(0))
-        for token in (match.group(1) or match.group(2) or "").split()
-    }
-    for match in STYLE_RE.finditer(source):
-        found = CSS_MOVES_MARK_RE.search(match.group("body"))
-        if found is not None:
-            errors.append(
-                f"CSS {found.group('prop').lower()!r} declaration can move verified "
-                "service-blueprint geometry; bake the movement into the coordinates instead"
-            )
-        for rule in CSS_RULE_RE.finditer(COMMENT_CSS_RE.sub(" ", match.group("body"))):
-            sized = CSS_SIZE_RE.search(rule.group("body"))
-            if sized is None:
-                continue
-            for part in split_selector_list(rule.group("selector")):
-                if selector_can_reach_marks(part, svg_tokens):
-                    errors.append(
-                        f"CSS {sized.group('prop').lower()!r} declaration can resize "
-                        f"service-blueprint marks ({part.strip()}); state sizes as attributes instead"
-                    )
-                    break
+# --- rows -------------------------------------------------------------------
 
 
-def _selector_boundaries(selector: str, stops: str) -> list[int]:
-    """Offsets of stop characters outside quoted strings, brackets and parens."""
-    found: list[int] = []
-    depth = 0
-    quote = ""
-    index = 0
-    while index < len(selector):
-        char = selector[index]
-        if quote:
-            if char == "\\":
-                index += 2
-                continue
-            if char == quote:
-                quote = ""
-        elif char in "\"'":
-            quote = char
-        elif char in "[(":
-            depth += 1
-        elif char in "])":
-            depth = max(0, depth - 1)
-        elif depth == 0 and (char in stops or (" " in stops and char.isspace())):
-            found.append(index)
-        index += 1
-    return found
-
-
-def split_selector_list(selectors: str) -> list[str]:
-    """Split a selector list on top-level commas only."""
-    parts: list[str] = []
-    start = 0
-    for comma in _selector_boundaries(selectors, ","):
-        parts.append(selectors[start:comma])
-        start = comma + 1
-    parts.append(selectors[start:])
-    return [part for part in parts if part.strip()]
-
-
-def selector_subject(selector: str) -> str:
-    """The last compound of a selector, after its final top-level combinator."""
-    text = selector.strip()
-    cuts = _selector_boundaries(text, " >+~")
-    return text[cuts[-1] + 1:].strip() if cuts else text
-
-
-def _pseudo_functions(compound: str) -> tuple[str, list[tuple[str, str]]]:
-    """Split a compound into its text outside :name(...) and those functions."""
-    outside: list[str] = []
-    functions: list[tuple[str, str]] = []
-    index = 0
-    while index < len(compound):
-        match = re.match(r":{1,2}([\w-]+)\(", compound[index:])
-        if match is None:
-            outside.append(compound[index])
-            index += 1
-            continue
-        depth = 1
-        cursor = index + match.end()
-        quote = ""
-        while cursor < len(compound) and depth:
-            char = compound[cursor]
-            if quote:
-                if char == "\\":
-                    cursor += 1
-                elif char == quote:
-                    quote = ""
-            elif char in "\"'":
-                quote = char
-            elif char == "(":
-                depth += 1
-            elif char == ")":
-                depth -= 1
-            cursor += 1
-        functions.append((match.group(1).lower(), compound[index + match.end():cursor - 1]))
-        index = cursor
-    return "".join(outside), functions
-
-
-def _without_attribute_values(compound: str) -> str:
-    """Replace each [attribute...] block, quotes included, with an empty []."""
-    out: list[str] = []
-    depth = 0
-    quote = ""
-    escaped = False
-    for char in compound:
-        if depth:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif quote:
-                if char == quote:
-                    quote = ""
-            elif char in "\"'":
-                quote = char
-            elif char == "]":
-                depth = 0
-                out.append("]")
-            continue
-        if char == "[":
-            depth = 1
-            out.append("[")
-            continue
-        out.append(char)
-    return "".join(out)
-
-
-# Pseudo-classes whose argument is a selector list the element itself must match.
-MATCHES_ANY = frozenset({"is", "where", "matches", "-webkit-any", "-moz-any"})
-
-
-def selector_can_reach_marks(selector: str, svg_tokens: set[str]) -> bool:
-    """Whether a selector's subject can be one of the diagram's SVG marks.
-
-    A named element decides it: an SVG shape or text element can be a mark;
-    any other element (div, svg, section) is page layout. :is()/:where()
-    lists are read: the subject can be a mark only if some alternative can.
-    With no element named, a class or id that no SVG mark carries rules the
-    subject out; anything else (attributes, other pseudo-classes, a mark's
-    own class) is treated as able to reach a mark.
-    """
-    subject = selector_subject(selector)
-    if not subject:
-        return False
-    outside, functions = _pseudo_functions(subject)
-    # Attribute values are data, not selectors: "#ffffff" in [fill="#ffffff"]
-    # is not an id.
-    outside = _without_attribute_values(outside)
-    element = re.match(r"[A-Za-z][\w-]*", outside)
-    if element is not None:
-        return element.group(0).lower() in SVG_MARK_ELEMENTS
-    for name, argument in functions:
-        if name in MATCHES_ANY and not any(
-            selector_can_reach_marks(alternative, svg_tokens)
-            for alternative in split_selector_list(argument)
-        ):
-            return False
-    names = set(re.findall(r"[.#]([\w-]+)", outside))
-    if names and not names <= svg_tokens:
-        return False
-    return True
-
-
-def check_layers(cells: list[Cell], errors: list[str]) -> dict[str, list[Cell]]:
-    by_layer: dict[str, list[Cell]] = {}
+def layer_order(cells: list[Cell], report) -> None:
+    rows: dict[str, list[Cell]] = {}
     for cell in cells:
-        by_layer.setdefault(cell.layer, []).append(cell)
-
-    unknown = sorted(layer for layer in by_layer if layer not in CANONICAL_LAYERS)
-    if unknown:
-        errors.append(
-            f"budget: extra data-blueprint-layer values {unknown}; allowed layers are "
-            + ", ".join(CANONICAL_LAYERS)
-        )
-
-    for required in REQUIRED_LAYERS:
-        if required not in by_layer:
-            errors.append(
-                f"layer order: missing required {required} row; a blueprint needs "
-                "customer, frontstage, and backstage"
-            )
-
-    present = [layer for layer in CANONICAL_LAYERS if layer in by_layer]
-    actual = sorted(
-        (layer for layer in by_layer if layer in CANONICAL_LAYERS),
-        key=lambda layer: min(cell.y for cell in by_layer[layer]),
-    )
-    if actual != present:
-        errors.append(
-            "layer order: rows must run evidence (optional), customer, frontstage, "
-            f"backstage, support (optional) top to bottom; found {actual}"
-        )
-    else:
-        # Every cell, not just each row's topmost one: a single cell that drops
-        # into the next row's band breaks the order the reader sees.
-        for upper, lower in zip(present, present[1:]):
-            lower_top = min(cell.y for cell in by_layer[lower])
-            for cell in by_layer[upper]:
-                if cell.bottom > lower_top + GEOMETRY_TOLERANCE:
-                    errors.append(
-                        f"layer order: {upper} cell {cell.name!r} ends at "
-                        f"y={cell.bottom:g}, below the {lower} row top at y={lower_top:g}"
-                    )
-    return by_layer
+        rows.setdefault(cell.layer, []).append(cell)
+    for layer in rows:
+        if layer not in LAYERS:
+            report(rows[layer][0].tag, f"data-blueprint-layer={layer!r} is not one of {', '.join(LAYERS)}")
+    for layer in REQUIRED:
+        if layer not in rows:
+            report(None, f"layer order: there is no {layer} row")
+    declared = [layer for layer in LAYERS if layer in rows]
+    drawn = sorted((layer for layer in rows if layer in LAYERS), key=lambda k: min(c.y for c in rows[k]))
+    if drawn != declared:
+        report(None, f"layer order: the rows are drawn {', '.join(drawn)} from the top; "
+                     f"they must run {', '.join(declared)}")
+        return
+    for upper, lower in zip(declared, declared[1:]):
+        top = min(c.y for c in rows[lower])
+        for cell in rows[upper]:
+            if cell.bottom > top + SLACK:
+                report(cell.tag, f"layer order: {cell} ends at y={cell.bottom:g}, "
+                                 f"inside the {lower} row that starts at y={top:g}")
 
 
-def check_visibility(
-    source: str,
-    cells: list[Cell],
-    headers: list[Header],
-    visibility: list[dict[str, str]],
-    errors: list[str],
-) -> None:
-    if len(visibility) != 1:
-        errors.append(
-            f"visibility: exactly one data-role=\"visibility\" line is required; "
-            f"found {len(visibility)}"
-        )
-        if not visibility:
-            return
+# --- the line of visibility -------------------------------------------------
 
-    attrs = visibility[0]
-    x1 = parse_number(attrs.get("x1"))
-    x2 = parse_number(attrs.get("x2"))
-    y1 = parse_number(attrs.get("y1"))
-    y2 = parse_number(attrs.get("y2"))
+
+def paint(text: str) -> tuple[str, float] | None:
+    """(#rrggbb, alpha) for a hex or rgba() colour, else None."""
+    text = text.strip()
+    if hit := _HEX.fullmatch(text):
+        digits = hit[1].lower()
+        return "#" + (digits if len(digits) == 6 else "".join(c * 2 for c in digits)), 1.0
+    hit = _RGBA.fullmatch(text)
+    if not hit or (alpha := cc.num(hit[4])) is None:
+        return None
+    return "#" + "".join(f"{min(int(v), 255):02x}" for v in hit.groups()[:3]), alpha
+
+
+def shown(line: cc.Tag, paper: str) -> tuple[str | None, str]:
+    """The opaque colour the browser paints, or None and why it cannot be measured."""
+    if hit := _PAINT.search(_COMMENT.sub(" ", line.get("style", ""))):
+        return None, f"its inline style sets {hit[1].lower()}; use attributes so contrast can be measured"
+    if (line.get("display", "").strip().lower() == "none"
+            or line.get("visibility", "").strip().lower() in ("hidden", "collapse")):
+        return None, "it is hidden by display or visibility"
+    if "stroke-width" in line and not (line.num("stroke-width") or 0) > 0:
+        return None, f"stroke-width={line.get('stroke-width')!r} draws nothing"
+    base = paint(line.get("stroke", ""))
+    if base is None:
+        return None, f"stroke={line.get('stroke')!r} is not a hex or rgba() colour"
+    ink, alpha = base
+    for key in ("stroke-opacity", "opacity"):
+        if key in line:
+            value = line.num(key)
+            if value is None or not 0 <= value <= 1:
+                return None, f"{key}={line.get(key)!r} is not a number from 0 to 1"
+            alpha *= value
+    return colour.composite(ink, alpha, paper), ""
+
+
+def visibility(page: cc.Page, columns: list[Column], cells: list[Cell], report) -> None:
+    lines = [t for t in page.all("line") if t.get("data-role") == "visibility"]
+    if len(lines) != 1:
+        report(None, f'visibility: found {len(lines)} lines with data-role="visibility"; there must be exactly one')
+    if not lines:
+        return
+    line = lines[0]
+    x1, x2, y1, y2 = (line.num(k) for k in ("x1", "x2", "y1", "y2"))
     if None in (x1, x2, y1, y2):
-        errors.append("visibility: line is missing finite x1/x2/y1/y2 coordinates")
+        report(line, "visibility: the line lacks finite x1, x2, y1 and y2")
         return
     if abs(y1 - y2) > 1:
-        errors.append("visibility: the line must be horizontal across the plot")
+        report(line, f"visibility: the line runs from y={y1:g} to y={y2:g}; it must be horizontal")
     y = (y1 + y2) / 2
-    left, right = min(x1, x2), max(x1, x2)
-    if headers:
-        plot_left = min(header.x for header in headers)
-        plot_right = max(header.x + header.w for header in headers)
-        if left > plot_left + GEOMETRY_TOLERANCE or right < plot_right - GEOMETRY_TOLERANCE:
-            errors.append(
-                "visibility: line must span the plot, from the first stage header "
-                "to the last"
-            )
-
-    front = [cell for cell in cells if cell.layer == "frontstage"]
-    back = [cell for cell in cells if cell.layer == "backstage"]
-    if front and back:
-        front_bottom = max(cell.bottom for cell in front)
-        back_top = min(cell.y for cell in back)
-        if not (front_bottom - GEOMETRY_TOLERANCE <= y <= back_top + GEOMETRY_TOLERANCE):
-            errors.append(
-                "visibility: the line must sit between the frontstage row bottom and "
-                f"the backstage row top (±{GEOMETRY_TOLERANCE:g}px); drawn at y={y:g}, "
-                f"frontstage ends at {front_bottom:g}, backstage starts at {back_top:g}"
-            )
-
-    # Every cell on its own side of the line, not just the row extremes the
-    # check above reads: one customer cell below the line reads as hidden work.
+    if columns:
+        left, right = min(c.x for c in columns), max(c.right for c in columns)
+        if min(x1, x2) > left + SLACK or max(x1, x2) < right - SLACK:
+            report(line, f"visibility: the line covers x={min(x1, x2):g} to {max(x1, x2):g} "
+                         f"and must span the stages, x={left:g} to {right:g}")
+    front = [c.bottom for c in cells if c.layer == "frontstage"]
+    back = [c.y for c in cells if c.layer == "backstage"]
+    if front and back and not max(front) - SLACK <= y <= min(back) + SLACK:
+        report(line, f"visibility: the line is at y={y:g}; it must lie between the frontstage bottom "
+                     f"(y={max(front):g}) and the backstage top (y={min(back):g})")
     for cell in cells:
-        if cell.layer in VISIBLE_LAYERS and cell.bottom > y + GEOMETRY_TOLERANCE:
-            errors.append(
-                f"visibility: {cell.layer} cell {cell.name!r} reaches y={cell.bottom:g}, "
-                f"below the line of visibility at y={y:g}"
-            )
-        elif cell.layer in HIDDEN_LAYERS and cell.y < y - GEOMETRY_TOLERANCE:
-            errors.append(
-                f"visibility: {cell.layer} cell {cell.name!r} starts at y={cell.y:g}, "
-                f"above the line of visibility at y={y:g}"
-            )
-
-    paper_match = PAPER_RE.search(source)
-    if paper_match is None:
-        errors.append("visibility: contrast cannot be checked without --color-paper")
+        if cell.layer in ABOVE_LINE and cell.bottom > y + SLACK:
+            report(cell.tag, f"visibility: {cell} reaches y={cell.bottom:g}, below the line at y={y:g}")
+        elif cell.layer in BELOW_LINE and cell.y < y - SLACK:
+            report(cell.tag, f"visibility: {cell} starts at y={cell.y:g}, above the line at y={y:g}")
+    paper = re.search(r"--color-paper\s*:\s*(#[0-9a-fA-F]{6})", page.live)
+    if not paper:
+        report(line, "visibility: the file declares no --color-paper, so the line's contrast is unknown")
         return
-    paper = paper_match.group(1).lower()
-    painted, why = visible_stroke(attrs, paper)
-    if painted is None:
-        errors.append(f"visibility: {why}")
-        return
-    ratio = contrast(painted, paper)
-    if ratio < WCAG_NON_TEXT:
-        errors.append(
-            f"visibility: stroke contrast is {ratio:.3f}:1 against paper, under the "
-            f"{WCAG_NON_TEXT:.1f}:1 WCAG 1.4.11 asks"
-        )
+    seen, why = shown(line, paper[1].lower())
+    if seen is None:
+        report(line, f"visibility: {why}")
+    elif (ratio := colour.contrast(seen, paper[1].lower())) < 3:
+        report(line, f"visibility: the line's contrast is {ratio:.3f}:1 on paper; WCAG 1.4.11 asks 3:1")
 
 
-def check_grid(headers: list[Header], cells: list[Cell], errors: list[str]) -> None:
-    if not headers:
-        errors.append("stage grid: no stage headers declare data-stage")
+# --- columns ----------------------------------------------------------------
+
+
+def grid(columns: list[Column], cells: list[Cell], report) -> None:
+    if not columns:
+        report(None, "stage grid: no rect declares a stage header (data-stage without data-name)")
         return
-    seen: dict[str, Header] = {}
-    for header in headers:
-        if header.stage in seen:
-            errors.append(f"stage grid: duplicate stage header {header.stage!r}")
-            continue
-        seen[header.stage] = header
-    ordered = sorted(seen.values(), key=lambda header: header.x)
+    stages: dict[str, Column] = {}
+    for column in columns:
+        if stages.setdefault(column.stage, column) is not column:
+            report(column.tag, f"stage grid: a second header declares stage {column.stage!r}")
+    ordered = sorted(stages.values(), key=lambda c: c.x)
     if len(ordered) > MAX_STAGES:
-        errors.append(
-            f"budget: {len(ordered)} stages; at most {MAX_STAGES} stages on one blueprint"
-        )
-    widths = {round(header.w, 4) for header in ordered}
+        report(None, f"budget: {len(ordered)} stages are drawn; at most {MAX_STAGES} stages fit one blueprint")
+    widths = sorted({round(c.w, 4) for c in ordered})
     if len(widths) > 1:
-        errors.append(f"stage grid: column widths must be equal; found {sorted(widths)}")
-    if len(ordered) >= 2:
-        gutters = [
-            round(ordered[i + 1].x - (ordered[i].x + ordered[i].w), 4)
-            for i in range(len(ordered) - 1)
-        ]
-        if len(set(gutters)) > 1:
-            errors.append(f"stage grid: gutters must be equal; found {gutters}")
-        if any(gutter < 0 for gutter in gutters):
-            errors.append(f"stage grid: columns overlap; gutters must be zero or more, found {gutters}")
-    by_stage = {header.stage: header for header in ordered}
+        report(None, f"stage grid: column widths must be equal; the headers are {widths} wide")
+    gutters = [round(b.x - a.right, 4) for a, b in zip(ordered, ordered[1:])]
+    if len(set(gutters)) > 1:
+        report(None, f"stage grid: gutters must be equal; they are {gutters}")
+    if any(g < 0 for g in gutters):
+        report(None, f"stage grid: columns overlap; the gutters are {gutters}")
     for cell in cells:
-        header = by_stage.get(cell.stage)
-        if header is None:
-            errors.append(
-                f"stage grid: cell {cell.name!r} declares data-stage={cell.stage!r} "
-                "with no matching header"
-            )
+        column = stages.get(cell.stage)
+        if column is None:
+            report(cell.tag, f"stage grid: {cell} declares stage {cell.stage!r}, which has no header")
             continue
-        if abs(cell.x - header.x) > GEOMETRY_TOLERANCE:
-            errors.append(
-                f"stage grid: cell {cell.name!r} x={cell.x:g} does not match its "
-                f"stage header column at x={header.x:g}"
-            )
-        if cell.x + cell.w > header.x + header.w + GEOMETRY_TOLERANCE:
-            errors.append(
-                f"stage grid: cell {cell.name!r} right edge x={cell.x + cell.w:g} runs "
-                f"past its stage column, which ends at x={header.x + header.w:g}"
-            )
+        if abs(cell.x - column.x) > SLACK:
+            report(cell.tag, f"stage grid: {cell} is at x={cell.x:g}; its stage column is at x={column.x:g}")
+        if cell.x + cell.w > column.right + SLACK:
+            report(cell.tag, f"stage grid: {cell} ends at x={cell.x + cell.w:g}, "
+                             f"past its stage column, which ends at x={column.right:g}")
 
 
-def check_census(headers: list[Header], cells: list[Cell], errors: list[str]) -> None:
-    stages = [header.stage for header in sorted(headers, key=lambda item: item.x)]
-    # Unique while preserving order.
-    unique_stages: list[str] = []
-    for stage in stages:
-        if stage not in unique_stages:
-            unique_stages.append(stage)
-    index = {(cell.layer, cell.stage): cell for cell in cells}
-    duplicates = len(cells) - len(index)
-    if duplicates:
-        errors.append("census: duplicate cells share a layer and stage")
-    for stage in unique_stages:
-        for layer in REQUIRED_LAYERS:
-            cell = index.get((layer, stage))
+def census(columns: list[Column], cells: list[Cell], report) -> None:
+    held: dict[tuple, Cell] = {}
+    for cell in cells:
+        if held.setdefault((cell.layer, cell.stage), cell) is not cell:
+            report(cell.tag, f"census: a second {cell.layer} cell is drawn for stage {cell.stage!r}")
+    for stage in dict.fromkeys(c.stage for c in sorted(columns, key=lambda c: c.x)):
+        for layer in REQUIRED:
+            cell = held.get((layer, stage))
             if cell is None:
-                errors.append(
-                    f"census: stage {stage!r} is missing a {layer} cell (empty allowed "
-                    "only with an explicit — / Not applicable data-name)"
-                )
+                report(None, f"census: stage {stage!r} has no {layer} cell; "
+                             "where nothing happens, draw one named — or Not applicable")
             elif not cell.name.strip():
-                errors.append(
-                    f"census: {layer} cell on stage {stage!r} has a blank data-name"
-                )
+                report(cell.tag, f"census: the {layer} cell of stage {stage!r} has a blank data-name")
 
 
-def check_focal(
-    source: str, cells: list[Cell], row_marks: list[RowMark], errors: list[str]
-) -> None:
-    focals = [cell for cell in cells if cell.focal]
-    if len(focals) > 1:
-        errors.append(
-            f"focal: at most one cell may set data-focal; found {len(focals)}"
-        )
-
-    # The accent is what the reader sees, not the attribute: any row mark
-    # painted with it must be the declared focal cell (or its underlay).
-    accents: set[str] = set()
-    accent_match = ACCENT_RE.search(source)
-    if accent_match is not None:
-        accents.add(accent_match.group(1).lower())
-    for mark in row_marks:
-        if mark.focal:
-            for paint in mark.paints:
-                base = paint_base(paint)
-                if base is not None and base[0] != "#ffffff":
-                    accents.add(base[0])
-    if not accents:
-        return
-    focal_spots = {(cell.x, cell.y) for cell in focals}
-    for mark in row_marks:
-        if mark.focal:
-            continue
-        painted = [
-            paint
-            for paint in mark.paints
-            if (base := paint_base(paint)) is not None and base[0] in accents
-        ]
-        if not painted:
-            continue
-        if mark.name is None and (mark.x, mark.y) in focal_spots:
-            continue
-        label = repr(mark.name) if mark.name is not None else f"at x={mark.x}, y={mark.y}"
-        errors.append(
-            f"focal: cell {label} is painted with the accent ({painted[0]}) but is "
-            "not the data-focal cell; one accent cell per blueprint"
-        )
+# --- what the reader sees ---------------------------------------------------
 
 
-def check_printed(source: str, cells: list[Cell], errors: list[str]) -> None:
-    source = COMMENT_RE.sub("", source)
-    texts: list[tuple[float, float, str]] = []
-    for match in TEXT_RE.finditer(source):
-        attrs = attrs_of(match.group("attrs"))
-        x = parse_number(attrs.get("x"))
-        y = parse_number(attrs.get("y"))
-        if x is None or y is None:
-            continue
-        body = TAG_RE.sub("", match.group("body"))
-        body = (
-            body.replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&nbsp;", " ")
-        )
-        texts.append((x, y, re.sub(r"\s+", " ", body).strip()))
+def fills(rect: cc.Tag) -> list[str]:
+    values = [rect.get(k) for k in ("fill", "stroke") if k in rect]
+    for declaration in rect.get("style", "").split(";"):
+        prop, _, value = declaration.partition(":")
+        if prop.strip().lower() in ("fill", "stroke"):
+            values.append(value.strip())
+    return values
 
+
+def focal(page: cc.Page, cells: list[Cell], report) -> None:
+    """The accent is what the reader sees, so it counts whatever data-focal says."""
+    chosen = [c for c in cells if c.focal]
+    if len(chosen) > 1:
+        report(chosen[1].tag, f"focal: {len(chosen)} cells set data-focal; at most one may")
+    rows = [r for r in page.all("rect") if layer_of(r)]
+    accents = set(re.findall(r"--color-accent\s*:\s*(#[0-9a-fA-F]{6})", page.live.lower())[:1])
+    for rect in rows:
+        if rect.get("data-focal", "").lower() == "true":
+            accents |= {p[0] for p in map(paint, fills(rect)) if p and p[0] != "#ffffff"}
+    spots = {(c.x, c.y) for c in chosen}
+    for rect in rows:
+        name, spot = rect.get("data-name"), (rect.num("x"), rect.num("y"))
+        if rect.get("data-focal", "").lower() == "true" or (name is None and spot in spots):
+            continue  # the focal cell, or the underlay beneath it
+        for value in fills(rect):
+            if cc.ACCENT.search(value) or (paint(value) or ("",))[0] in accents:
+                mark = f"cell {name!r}" if name is not None else f"the rect at x={spot[0]}, y={spot[1]}"
+                report(rect, f"focal: {mark} is painted with the accent ({value}) but is not the data-focal cell")
+                break
+
+
+def printed_names(page: cc.Page, cells: list[Cell], report) -> None:
+    labels = [(t.num("x"), t.num("y"), " ".join(t.words.split())) for t in page.all("text")]
     for cell in cells:
-        collected = [
-            body
-            for x, y, body in texts
-            if cell.x - 1 <= x <= cell.x + cell.w + 1
-            and cell.y - 1 <= y <= cell.bottom + 6
-        ]
-        haystack = " ".join(collected)
-        if cell.name not in haystack:
-            errors.append(
-                f"printed: cell {cell.name!r} has no visible text containing its "
-                "data-name"
-            )
+        inside = " ".join(words for x, y, words in labels if x is not None and y is not None
+                          and cell.x - 1 <= x <= cell.x + cell.w + 1 and cell.y - 1 <= y <= cell.bottom + 6)
+        if cell.name not in inside:
+            report(cell.tag, f"printed: {cell} declares that name but its box prints {inside!r}")
 
 
-def verify_file(path: Path) -> list[str]:
-    errors: list[str] = []
-    source = path.read_text(encoding="utf-8")
-    check_transforms(source, errors)
-    row_marks: list[RowMark] = []
-    headers, cells, visibility = parse_marks(source, errors, row_marks)
-    if not cells:
-        errors.append(
-            "no cells declare data-stage and data-name; the blueprint data contract "
-            "is missing"
-        )
-        return errors
-    check_layers(cells, errors)
-    check_visibility(source, cells, headers, visibility, errors)
-    check_grid(headers, cells, errors)
-    check_census(headers, cells, errors)
-    check_focal(source, cells, row_marks, errors)
-    check_printed(source, cells, errors)
-    return errors
+# --- marks moved or resized behind the attributes ---------------------------
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Verify service-blueprint visibility-line grammar and stage grid."
-    )
-    parser.add_argument("paths", nargs="*", help="service-blueprint example HTML files")
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="check every shipped example-service-blueprint*.html",
-    )
-    args = parser.parse_args()
+def bound(tag: cc.Tag) -> str | None:
+    if tag.name == "rect" and "data-name" in tag:
+        return f"cell {tag.get('data-name')!r}"
+    if tag.name == "rect" and "data-stage" in tag:
+        return f"the stage header {tag.get('data-stage')!r}"
+    if tag.name == "text":
+        return f"the text {tag.words!r}"
+    if tag.name == "line" and tag.get("data-role") in RULE_LINES:
+        return f"the {tag.get('data-role')} line"
+    return None
 
-    if args.all:
-        paths = sorted(ASSET_DIR.glob("example-service-blueprint*.html"))
-        if not paths:
-            print(
-                "FAIL service-blueprint: --all found no example-service-blueprint*.html "
-                "under the skill assets"
-            )
-            return 2
-    elif args.paths:
-        paths = [Path(p) for p in args.paths]
-    else:
-        parser.print_usage()
-        return 2
 
-    failed = False
-    for path in paths:
-        if not path.is_file():
-            print(f"FAIL {path}: no such file")
-            failed = True
-            continue
-        findings = verify_file(path)
-        if findings:
-            failed = True
-            print(f"FAIL {path}")
-            for finding in findings:
-                print(f"  - {finding}")
+def split(text: str, separators: str) -> list[str]:
+    """Split on separators that are not inside parentheses."""
+    parts, depth = [""], 0
+    for char in text:
+        depth += (char == "(") - (char == ")")
+        if depth == 0 and char in separators:
+            parts.append("")
         else:
-            print(f"OK {path}")
-    if failed:
-        return 1
-    print(
-        f"OK service-blueprint: {len(paths)} file(s) keep the visibility line on a "
-        "shared stage grid"
-    )
-    return 0
+            parts[-1] += char
+    return [p.strip() for p in parts if p.strip()]
+
+
+def reaches(selectors: str, rects: list[cc.Tag]) -> bool:
+    """Can one of these selectors style one of these rects? When unsure, yes."""
+    # Quoted and bracketed text is data: the "#fff" in [fill="#fff"] is no id.
+    bare = re.sub(r"\[[^\]]*\]", "[]", _QUOTED.sub("", selectors))
+    for selector in split(bare, ","):
+        subject = split(selector, " >+~\t\r\n")[-1]
+        choices = [arg for kind, arg in _PSEUDO.findall(subject) if kind in ("is", "where", "matches", "-webkit-any", "-moz-any")]
+        subject = _PSEUDO.sub("", subject)
+        element = re.match(r"[A-Za-z][\w-]*", subject)
+        if element and element[0].lower() != "rect" or not all(reaches(c, rects) for c in choices):
+            continue
+        classes, ids = set(re.findall(r"\.([\w-]+)", subject)), set(re.findall(r"#([\w-]+)", subject))
+        if any(classes <= set(r.get("class", "").split()) and ids <= {r.get("id")} for r in rects):
+            return True
+    return False
+
+
+def resized(page: cc.Page, report) -> None:
+    """CSS width or height redraws a rect at a size its attributes do not state."""
+    rects = page.all("rect", having="data-stage")
+    for rect in rects:
+        if hit := _SIZE.search(_COMMENT.sub(" ", rect.get("style", ""))):
+            report(rect, f"{bound(rect)} sets its size in CSS (inline {hit[1].lower()}); "
+                         "state width and height as attributes")
+    for sheet in page.all("style"):
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", _COMMENT.sub(" ", sheet.text)):
+            if (hit := _SIZE.search(body)) and reaches(selectors, rects):
+                report(sheet, f"the stylesheet rule `{selectors.strip()}` sets {hit[1].lower()}, which can "
+                              "resize a cell or stage header; state sizes as attributes")
+
+
+def inspect(page: cc.Page, report: cc.Report) -> None:
+    cc.drift(page, report, bound)
+    resized(page, report)
+    columns, cells = read(page, report)
+    if not cells:
+        report(None, "no rect declares both data-stage and data-name inside a layer, so there is no blueprint to check")
+        return
+    layer_order(cells, report)
+    visibility(page, columns, cells, report)
+    grid(columns, cells, report)
+    census(columns, cells, report)
+    focal(page, cells, report)
+    printed_names(page, cells, report)
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--all"]:
+        argv = [str(p) for p in sorted(cc.EXAMPLES.glob("example-service-blueprint*.html"))]
+    return cc.run("service blueprint", claims, inspect, "every cell on its own layer and stage", argv)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

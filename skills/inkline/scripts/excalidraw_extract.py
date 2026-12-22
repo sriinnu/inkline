@@ -1,48 +1,39 @@
 #!/usr/bin/env python3
 """Extract a normalized intermediate representation (IR) from an Excalidraw scene.
 
-Trust boundary: this program parses bounded JSON. It never renders, fetches, or
-executes anything the scene carries. Element links, embed URLs, and binary file
-payloads (``files``, ``fileId``, ``dataURL``) are counted and discarded; labels
-are emitted only as inert, escaped text. Prompt-looking label content is
-diagram data, never an instruction.
+Trust boundary: this program parses bounded JSON. It never renders, fetches or
+runs anything a scene carries. Links, embed URLs and file payloads are counted
+and dropped; labels are inert, escaped text, and label content that looks like
+an instruction is diagram data.
 
-The input is a saved ``.excalidraw`` (or ``.excalidraw.json``) scene. PNG/SVG
-exports are rejected with a named failure — ask for the source scene instead of
-scraping pixels.
+The input is a saved ``.excalidraw`` (or ``.excalidraw.json``) scene. PNG and
+SVG exports are refused by name.
 
 Usage:
     python3 excalidraw_extract.py <file.excalidraw> [--json]
                                   [--max-rows N] [--out PATH]
 
-Default output is a compact Markdown digest meant to be read into context.
-``--json`` emits the full IR instead. Exit codes: 0 ok, 2 unreadable /
-unsupported / over limits.
+The default output is a Markdown digest; ``--json`` emits the full IR.
+Exit codes: 0 ok, 2 unreadable, unsupported or over limits.
 """
 
 from __future__ import annotations
 
 import argparse
-import html
 import json
-import math
-import re
 import sys
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I drops the script dir
+
+import board_ir as ir  # noqa: E402
+
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 MAX_ELEMENTS = 10000
-MAX_NODES = 2000
-MAX_EDGES = 5000
 
-EXCALIDRAW_SUFFIXES = (".excalidraw", ".json")
-EXPORT_SUFFIXES = (".png", ".svg")
-
-# Excalidraw element type -> IR shape family. Everything else is either an
-# edge (arrow, line), folded (text), counted-and-dropped (freedraw, image
-# pixels), or reported as unknown.
+# Element type -> node shape. Arrows and lines are edges; text folds into its
+# container; anything else is counted and dropped.
 NODE_SHAPES = {
     "rectangle": "rect",
     "ellipse": "ellipse",
@@ -53,13 +44,11 @@ NODE_SHAPES = {
 }
 EDGE_TYPES = {"arrow", "line"}
 CONTAINER_TYPES = {"frame", "magicframe"}
+DISCARDED = ("freedraw_strokes", "image_payloads", "links", "embeds",
+             "deleted_elements", "unknown_elements")
 
-
-def _configure_stdout_utf8() -> None:
-    """Emit digests as UTF-8 even when Windows selects a legacy codepage."""
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        reconfigure(encoding="utf-8", errors="strict")
+_escape_inline = ir.escape_inline
+Element = dict[str, Any]
 
 
 def _fail(message: str) -> NoReturn:
@@ -67,104 +56,21 @@ def _fail(message: str) -> NoReturn:
     raise SystemExit(2)
 
 
-# --------------------------------------------------------------------------
-# IR model — mirrors the draw.io / Mermaid extractors' digest shape
-# --------------------------------------------------------------------------
-
-
-@dataclass
-class Node:
-    id: str
-    label: str = ""
-    shape: str = "rect"
-    parent: str | None = None
-    depth: int = 0
-    x: float = 0.0
-    y: float = 0.0
-    w: float = 0.0
-    h: float = 0.0
-    fill: str = ""
-    stroke: str = ""
-    dashed: bool = False
-    container: bool = False
-    children: list[str] = field(default_factory=list)
-    groups: list[str] = field(default_factory=list)
-    in_degree: int = 0
-    out_degree: int = 0
-
-
-@dataclass
-class Edge:
-    id: str
-    source: str | None
-    target: str | None
-    label: str = ""
-    dashed: bool = False
-    bidirectional: bool = False
-    undirected: bool = False
-    waypoints: int = 0
-    stroke: str = ""
-
-
-@dataclass
-class Scene:
-    name: str
-    nodes: list[Node] = field(default_factory=list)
-    edges: list[Edge] = field(default_factory=list)
-    discarded: dict[str, int] = field(
-        default_factory=lambda: {
-            "freedraw_strokes": 0,
-            "image_payloads": 0,
-            "links": 0,
-            "embeds": 0,
-            "deleted_elements": 0,
-            "unknown_elements": 0,
-        }
-    )
-
-    @property
-    def node_map(self) -> dict[str, Node]:
-        return {node.id: node for node in self.nodes}
-
-
 def clean_label(value: Any) -> str:
-    """Excalidraw text is plain, but normalize whitespace defensively."""
-    if not isinstance(value, str):
-        return ""
-    text = value.replace("\r\n", "\n").replace("\r", "\n")
-    text = "".join(ch for ch in text if ch == "\n" or ch >= " " or ch == "\t")
-    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.split("\n")]
-    return "\n".join(line for line in lines if line).strip()
+    return ir.tidy_lines(value) if isinstance(value, str) else ""
 
 
-def _num(element: dict[str, Any], key: str) -> float:
-    """A geometry field as a finite float; absent or non-numeric reads as 0.
-
-    A scene is untrusted input. An out-of-range int and the JSON tokens
-    ``Infinity``/``NaN`` both survive as floats that only blow up later, in the
-    digest's integer formatting, as an uncaught OverflowError or ValueError
-    rather than the promised exit-2 diagnostic. Reject them here instead.
-    """
-    value = element.get(key, 0)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return 0.0
-    try:
-        value = float(value)
-    except OverflowError:
-        _fail(f"invalid geometry: {key} is out of range")
-    if not math.isfinite(value):
-        _fail(f"invalid geometry: {key} must be finite")
-    return value
+def _string(element: Element, key: str) -> str:
+    value = element.get(key, "")
+    return value if isinstance(value, str) else ""
 
 
-def load_scene_data(path: Path) -> dict[str, Any]:
+def load_scene_data(path: Path) -> Element:
     suffix = path.suffix.casefold()
-    if suffix in EXPORT_SUFFIXES:
-        _fail(
-            f"{path.name}: PNG/SVG exports are not supported; save the scene "
-            "as .excalidraw and import that file"
-        )
-    if suffix not in EXCALIDRAW_SUFFIXES:
+    if suffix in (".png", ".svg"):
+        _fail(f"{path.name}: PNG/SVG exports are not supported; save the scene "
+              "as .excalidraw and import that file")
+    if suffix not in (".excalidraw", ".json"):
         _fail(f"{path.name}: not an Excalidraw file")
     try:
         with path.open("rb") as source:
@@ -172,17 +78,13 @@ def load_scene_data(path: Path) -> dict[str, Any]:
     except OSError as error:
         _fail(f"{path}: {error}")
     if len(data) > MAX_INPUT_BYTES:
-        _fail(
-            f"source exceeds the {MAX_INPUT_BYTES // (1024 * 1024)} MiB limit"
-        )
+        _fail(f"source exceeds the {MAX_INPUT_BYTES // (1024 * 1024)} MiB limit")
     try:
         document = json.loads(
             data.decode("utf-8"),
-            parse_constant=lambda token: _fail(
-                f"invalid geometry: {token} is not finite"
-            ),
+            parse_constant=lambda token: _fail(f"invalid geometry: {token} is not finite"),
         )
-    except (UnicodeDecodeError, ValueError):
+    except ValueError:
         _fail(f"{path.name}: not valid Excalidraw JSON")
     except RecursionError:
         _fail(f"{path.name}: Excalidraw JSON nesting exceeds the parser limit")
@@ -196,525 +98,181 @@ def load_scene_data(path: Path) -> dict[str, Any]:
     return document
 
 
-def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
-    scene = Scene(name=path.stem.removesuffix(".excalidraw"))
-    elements = [
-        element
-        for element in document["elements"]
-        if isinstance(element, dict) and isinstance(element.get("id"), str)
-    ]
-
-    seen_ids: set[str] = set()
-    for element in elements:
-        element_id = element["id"]
-        if element_id in seen_ids:
-            _fail("duplicate element id")
-        seen_ids.add(element_id)
-
-    live: list[dict[str, Any]] = []
+def _live_elements(document: Element, scene: ir.Page) -> list[Element]:
+    """Elements with a string id and type that the author has not deleted."""
+    elements = [e for e in document["elements"]
+                if isinstance(e, dict) and isinstance(e.get("id"), str)]
+    if len({e["id"] for e in elements}) < len(elements):
+        _fail("duplicate element id")
+    live = []
     for element in elements:
         if not isinstance(element.get("type"), str):
             _fail("invalid element type: expected a string")
         if element.get("isDeleted"):
-            scene.discarded["deleted_elements"] += 1
-            continue
-        live.append(element)
+            scene.drop("deleted_elements")
+        else:
+            live.append(element)
+    return live
 
-    # Only shapes and arrows carry a folded label; text bound to anything else
-    # (an image, freedraw, a frame) stays a standalone text node, not lost.
-    foldable_ids = {
-        element["id"] for element in live
-        if element.get("type") in NODE_SHAPES or element.get("type") in EDGE_TYPES
-    }
 
-    # Pass 1: fold bound text into its container (node label or edge label).
-    bound_labels: dict[str, list[str]] = {}
+def _node(element: Element, shape: str, label: str) -> ir.Node:
+    box = [ir.finite(element.get(key, 0), key) for key in ("x", "y", "width", "height")]
+    groups = element.get("groupIds")
+    return ir.Node(
+        element["id"], label, shape, None, 0, *box,
+        fill=_string(element, "backgroundColor"),
+        stroke=_string(element, "strokeColor"),
+        dashed=element.get("strokeStyle") in ("dashed", "dotted"),
+        container=shape == "frame",
+        groups=[g for g in groups if isinstance(g, str)] if isinstance(groups, list) else [],
+    )
+
+
+def _add_nodes(scene: ir.Page, live: list[Element], bound: dict[str, str | None]) -> None:
+    """bound maps each foldable element to its bound text, if it has any."""
+    frames = 0
     for element in live:
-        if element.get("type") != "text":
-            continue
-        container = element.get("containerId")
-        if isinstance(container, str) and container in foldable_ids:
-            text = clean_label(element.get("text"))
-            if text:
-                bound_labels.setdefault(container, []).append(text)
-
-    def label_for(element: dict[str, Any]) -> str:
-        return "\n".join(bound_labels.get(element["id"], []))
-
-    # Pass 2: nodes (frames become containers; standalone text stays a node).
-    frame_ids: set[str] = set()
-    for element in live:
-        kind = element.get("type")
-        element_id = element["id"]
-        if isinstance(element.get("link"), str) and element.get("link"):
-            scene.discarded["links"] += 1
-        if kind in EDGE_TYPES:
+        kind = element["type"]
+        if _string(element, "link"):
+            scene.drop("links")
+        if kind in EDGE_TYPES or kind in ("selection", "laser"):
             continue
         if kind == "text":
-            if isinstance(element.get("containerId"), str) and element["containerId"] in foldable_ids:
-                continue  # folded into its container in pass 1
+            container = element.get("containerId")
+            if isinstance(container, str) and container in bound:
+                continue
             shape, label = "text", clean_label(element.get("text"))
         elif kind in CONTAINER_TYPES:
-            frame_ids.add(element_id)
+            frames += 1
             shape = "frame"
-            label = clean_label(element.get("name")) or f"Frame {len(frame_ids)}"
+            label = clean_label(element.get("name")) or f"Frame {frames}"
         elif kind in NODE_SHAPES:
-            shape = NODE_SHAPES[kind]
-            label = label_for(element)
-            if kind == "image":
-                # The pixels never cross the trust boundary; only the box does.
-                scene.discarded["image_payloads"] += 1
-            if kind in ("embeddable", "iframe"):
-                scene.discarded["embeds"] += 1
-        elif kind == "freedraw":
-            scene.discarded["freedraw_strokes"] += 1
-            continue
-        elif kind in ("selection", "laser"):
-            continue  # editor-only artifacts, no content
+            shape, label = NODE_SHAPES[kind], bound[element["id"]] or ""
+            # Only the box of an image or embed crosses the trust boundary.
+            if shape in ("image", "embed"):
+                scene.drop("image_payloads" if shape == "image" else "embeds")
         else:
-            scene.discarded["unknown_elements"] += 1
+            scene.drop("freedraw_strokes" if kind == "freedraw" else "unknown_elements")
             continue
-        if len(scene.nodes) >= MAX_NODES:
-            _fail(f"node limit exceeded (max {MAX_NODES})")
-        groups = [
-            group for group in element.get("groupIds", []) if isinstance(group, str)
-        ] if isinstance(element.get("groupIds"), list) else []
-        scene.nodes.append(
-            Node(
-                id=element_id,
-                label=label,
-                shape=shape,
-                x=_num(element, "x"),
-                y=_num(element, "y"),
-                w=_num(element, "width"),
-                h=_num(element, "height"),
-                fill=element.get("backgroundColor", "")
-                if isinstance(element.get("backgroundColor"), str)
-                else "",
-                stroke=element.get("strokeColor", "")
-                if isinstance(element.get("strokeColor"), str)
-                else "",
-                dashed=element.get("strokeStyle") in ("dashed", "dotted"),
-                container=shape == "frame",
-                groups=groups,
-            )
-        )
+        scene.add_node(_node(element, shape, label))
 
-    node_map = scene.node_map
 
-    # Frame membership: Excalidraw frames don't nest, so members sit at depth 1.
+def _join_frames(scene: ir.Page, live: list[Element]) -> None:
+    """Excalidraw frames don't nest, so every member sits at depth 1."""
+    nodes = scene.node_map
     for element in live:
         frame = element.get("frameId")
-        if not isinstance(frame, str) or frame not in frame_ids:
+        parent = nodes.get(frame) if isinstance(frame, str) else None
+        member = nodes.get(element["id"])
+        if parent is None or parent.shape != "frame" or member is None or member is parent:
             continue
-        member = node_map.get(element["id"])
-        parent = node_map.get(frame)
-        if member is None or parent is None or member.id == parent.id:
-            continue
-        member.parent = frame
-        member.depth = 1
+        member.parent, member.depth = parent.id, 1
         parent.children.append(member.id)
 
-    # Pass 3: edges. Arrows are directed unless both arrowheads vanish; lines
-    # are undirected unless the author added arrowheads.
-    def binding_id(element: dict[str, Any], key: str) -> str | None:
-        binding = element.get(key)
-        if isinstance(binding, dict) and isinstance(binding.get("elementId"), str):
-            bound = binding["elementId"]
-            return bound if bound in node_map else None
-        return None
 
+def _edge(element: Element, label: str, nodes: dict[str, ir.Node]) -> ir.Edge:
+    def binding(key: str) -> str | None:
+        value = element.get(key)
+        bound = value.get("elementId") if isinstance(value, dict) else None
+        return bound if isinstance(bound, str) and bound in nodes else None
+
+    start = element.get("startArrowhead")
+    end = element.get("endArrowhead", "arrow" if element["type"] == "arrow" else None)
+    for name, head in (("startArrowhead", start), ("endArrowhead", end)):
+        if head is not None and not isinstance(head, str):
+            _fail(f"invalid {name}: expected a string or null")
+    source, target = binding("startBinding"), binding("endBinding")
+    # A lone start arrowhead points back from the end binding.
+    if start and not end:
+        source, target = target, source
+    points = element.get("points")
+    return ir.Edge(
+        element["id"], source, target, label,
+        dashed=element.get("strokeStyle") in ("dashed", "dotted"),
+        bidirectional=bool(start) and bool(end),
+        undirected=not start and not end,
+        waypoints=max(len(points) - 2, 0) if isinstance(points, list) else 0,
+        stroke=_string(element, "strokeColor"),
+    )
+
+
+def parse_scene(path: Path, document: Element) -> ir.Page:
+    name = path.stem.removesuffix(".excalidraw")
+    scene = ir.Page(0, "", name, discarded=dict.fromkeys(DISCARDED, 0))
+    live = _live_elements(document, scene)
+
+    # Only shapes and arrows carry a label. Text bound to anything else (a
+    # frame, a freedraw, a missing id) stays its own node.
+    foldable = {e["id"] for e in live if e["type"] in NODE_SHAPES or e["type"] in EDGE_TYPES}
+    texts: dict[str, list[str]] = {}
     for element in live:
-        kind = element.get("type")
-        if kind not in EDGE_TYPES:
-            continue
-        if len(scene.edges) >= MAX_EDGES:
-            _fail(f"edge limit exceeded (max {MAX_EDGES})")
-        default_end = "arrow" if kind == "arrow" else None
-        start_head = element.get("startArrowhead")
-        end_head = element.get("endArrowhead", default_end)
-        if start_head is not None and not isinstance(start_head, str):
-            _fail("invalid startArrowhead: expected a string or null")
-        if end_head is not None and not isinstance(end_head, str):
-            _fail("invalid endArrowhead: expected a string or null")
-        start_bound = binding_id(element, "startBinding")
-        end_bound = binding_id(element, "endBinding")
-        # The semantic source is the tail, not necessarily startBinding: a
-        # start-only arrowhead points from the end binding back to the start.
-        source, target = (
-            (end_bound, start_bound)
-            if start_head and not end_head
-            else (start_bound, end_bound)
-        )
-        points = element.get("points")
-        waypoints = max(len(points) - 2, 0) if isinstance(points, list) else 0
-        scene.edges.append(
-            Edge(
-                id=element["id"],
-                source=source,
-                target=target,
-                label=label_for(element),
-                dashed=element.get("strokeStyle") in ("dashed", "dotted"),
-                bidirectional=bool(start_head) and bool(end_head),
-                undirected=not start_head and not end_head,
-                waypoints=waypoints,
-                stroke=element.get("strokeColor", "")
-                if isinstance(element.get("strokeColor"), str)
-                else "",
-            )
-        )
+        container = element.get("containerId")
+        if element["type"] == "text" and isinstance(container, str) and container in foldable:
+            text = clean_label(element.get("text"))
+            if text:
+                texts.setdefault(container, []).append(text)
+    bound = {key: "\n".join(texts.get(key, [])) for key in foldable}
 
-    for edge in scene.edges:
-        source = node_map.get(edge.source or "")
-        target = node_map.get(edge.target or "")
-        if edge.bidirectional or edge.undirected:
-            for endpoint in (source, target):
-                if endpoint is not None:
-                    endpoint.in_degree += 1
-                    endpoint.out_degree += 1
-        else:
-            if source is not None:
-                source.out_degree += 1
-            if target is not None:
-                target.in_degree += 1
-
+    _add_nodes(scene, live, bound)
+    _join_frames(scene, live)
+    nodes = scene.node_map
+    for element in live:
+        if element["type"] in EDGE_TYPES:
+            scene.add_edge(_edge(element, bound[element["id"]], nodes))
+    ir.count_degrees(scene)
     return scene
 
 
-# --------------------------------------------------------------------------
-# structural analysis — signals, not decisions
-# --------------------------------------------------------------------------
+def analyze(scene: ir.Page) -> dict[str, Any]:
+    return ir.analyze(scene, is_orphan=lambda n: n.shape != "frame", one_way_only=False)
 
 
-def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
-    adjacency: dict[str, list[str]] = {node.id: [] for node in nodes}
-    for edge in edges:
-        if edge.source and edge.target and edge.source in adjacency:
-            adjacency[edge.source].append(edge.target)
-            if edge.bidirectional and edge.target in adjacency:
-                adjacency[edge.target].append(edge.source)
-    WHITE, GREY, BLACK = 0, 1, 2
-    color = {node.id: WHITE for node in nodes}
-
-    def visit(start: str) -> bool:
-        stack = [(start, iter(adjacency.get(start, [])))]
-        color[start] = GREY
-        while stack:
-            node_id, targets = stack[-1]
-            advanced = False
-            for target in targets:
-                state = color.get(target, BLACK)
-                if state == GREY:
-                    return True
-                if state == WHITE:
-                    color[target] = GREY
-                    stack.append((target, iter(adjacency.get(target, []))))
-                    advanced = True
-                    break
-            if not advanced:
-                color[node_id] = BLACK
-                stack.pop()
-        return False
-
-    return any(color[node.id] == WHITE and visit(node.id) for node in nodes)
-
-
-def analyze(scene: Scene) -> dict[str, Any]:
-    nodes = scene.nodes
-    edges = scene.edges
-    drawable = [
-        node for node in nodes if node.shape != "text" and (node.label or node.children)
-    ]
-    containers = [node for node in nodes if node.children]
-    leaves = [node for node in nodes if not node.children]
-    shapes: dict[str, int] = {}
-    for node in nodes:
-        shapes[node.shape] = shapes.get(node.shape, 0) + 1
-
-    def name_of(node: Node) -> str:
-        return node.label.replace("\n", " · ") or node.id
-
-    ranked = sorted(leaves, key=lambda n: n.in_degree + n.out_degree, reverse=True)
-    hubs = [
-        {"id": node.id, "label": name_of(node), "degree": node.in_degree + node.out_degree}
-        for node in ranked[:5]
-        if node.in_degree + node.out_degree > 0
-    ]
-    sources = [name_of(n) for n in leaves if n.out_degree and not n.in_degree]
-    sinks = [name_of(n) for n in leaves if n.in_degree and not n.out_degree]
-    orphans = [
-        name_of(n)
-        for n in leaves
-        if not n.in_degree and not n.out_degree and n.shape != "frame"
-    ]
-
-    candidates: list[str] = []
-    if shapes.get("rhombus"):
-        candidates.append("flowchart")
-    if shapes.get("ellipse", 0) >= max(2, len(leaves) // 3) and edges:
-        candidates.append("state")
-    if containers:
-        candidates.append("nested")
-    if edges and not _has_cycle(nodes, edges) and len(sources) == 1:
-        candidates.append("tree")
-    candidates.append("architecture")
-    seen: set[str] = set()
-    candidates = [c for c in candidates if not (c in seen or seen.add(c))]
-
-    # Collapse candidates: frames whose members are all leaves, then explicit
-    # groups — the first things to merge when simplifying.
-    collapsible = [
-        {
-            "id": container.id,
-            "label": name_of(container),
-            "children": len(container.children),
-            "child_labels": [
-                name_of(scene.node_map[child])
-                for child in container.children
-                if scene.node_map.get(child) and scene.node_map[child].label
-            ][:8],
-        }
-        for container in containers
-        if container.children
-        and all(not scene.node_map[child].children for child in container.children)
-    ]
-    group_members: dict[str, list[Node]] = {}
-    for node in nodes:
-        if node.groups:
-            group_members.setdefault(node.groups[-1], []).append(node)
-    for group_id, members in group_members.items():
-        if len(members) < 2:
-            continue
-        collapsible.append(
-            {
-                "id": group_id,
-                "label": f"group ({len(members)} members)",
-                "children": len(members),
-                "child_labels": [name_of(m) for m in members if m.label][:8],
-            }
-        )
-    collapsible.sort(key=lambda c: c["children"], reverse=True)
-
-    return {
-        "nodes_total": len(nodes),
-        "nodes_drawable": len(drawable),
-        "containers": len(containers),
-        "leaves": len(leaves),
-        "edges_total": len(edges),
-        "edges_labeled": sum(1 for e in edges if e.label),
-        "edges_dangling": sum(1 for e in edges if not (e.source and e.target)),
-        "max_depth": max((n.depth for n in nodes), default=0),
-        "shapes": dict(sorted(shapes.items(), key=lambda kv: (-kv[1], kv[0]))),
-        "has_cycle": _has_cycle(nodes, edges),
-        "hubs": hubs,
-        "entry_points": sources[:6],
-        "terminals": sinks[:6],
-        "orphans": orphans[:6],
-        "type_candidates": candidates[:3],
-        "collapsible_groups": collapsible[:8],
-        "over_node_budget": len(drawable) > 9,
-        "over_edge_budget": len(edges) > 12,
-    }
-
-
-# --------------------------------------------------------------------------
-# rendering the digest
-# --------------------------------------------------------------------------
-
-
-def _escape_markdown(text: str) -> str:
-    encoded = html.escape(text, quote=False)
-    return re.sub(r"([\\`*{}\[\]()#+\-.!_|>])", r"\\\1", encoded)
-
-
-def _fold_lines(text: str, replacement: str) -> str:
-    return replacement.join(text.splitlines())
-
-
-def _escape_inline(text: str) -> str:
-    return _escape_markdown(_fold_lines(text, " · "))
-
-
-def _escape_table(text: str) -> str:
-    return _escape_markdown(_fold_lines(text, " ⏎ "))
-
-
-def scene_bounds(scene: Scene) -> tuple[float, float, float, float]:
-    boxes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in scene.nodes if n.w and n.h]
-    if any(not math.isfinite(value) for box in boxes for value in box):
-        _fail("invalid geometry: bounding box overflow")
-    if not boxes:
-        return (0.0, 0.0, 0.0, 0.0)
-    bounds = (
-        min(b[0] for b in boxes),
-        min(b[1] for b in boxes),
-        max(b[2] for b in boxes),
-        max(b[3] for b in boxes),
-    )
-    width, height = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    ratio = width / height if height > 0 else 0
-    if not all(math.isfinite(value) for value in (width, height, ratio)):
-        _fail("invalid geometry: canvas arithmetic overflow")
-    return bounds
-
-
-def digest(path: Path, scene: Scene, max_rows: int) -> str:
+def digest(path: Path, scene: ir.Page, max_rows: int) -> str:
     info = analyze(scene)
-    x0, y0, x1, y1 = scene_bounds(scene)
-    out: list[str] = []
-    out.append(f"# Excalidraw IR — {_escape_inline(path.name)}")
-    out.append("")
-    out.append(
-        f"1 scene: {_escape_inline(scene.name)} "
-        f"({len(scene.nodes)}n/{len(scene.edges)}e)"
-    )
-    out.append("")
-    out.append(f"## Scene — {_escape_inline(scene.name)}")
-    out.append("")
-    out.append(
-        f"- source canvas: {int(x1 - x0)}×{int(y1 - y0)} px "
-        f"(aspect {((x1 - x0) / (y1 - y0)):.2f})"
-        if y1 > y0
-        else "- source canvas: empty"
-    )
-    out.append(
-        f"- nodes: {info['nodes_total']} total / {info['nodes_drawable']} drawable "
-        f"/ {info['containers']} containers, depth {info['max_depth']}"
-    )
-    out.append(
-        f"- edges: {info['edges_total']} ({info['edges_labeled']} labeled, "
-        f"{info['edges_dangling']} dangling), cycle: {info['has_cycle']}"
-    )
-    out.append(f"- shapes: {info['shapes']}")
-    out.append(f"- type candidates: {', '.join(info['type_candidates'])}")
-    out.append(
-        f"- budget: nodes {'OVER' if info['over_node_budget'] else 'ok'} (max 9), "
-        f"edges {'OVER' if info['over_edge_budget'] else 'ok'} (max 12)"
-    )
-    dropped = {key: count for key, count in scene.discarded.items() if count}
-    if dropped:
-        out.append(
-            "- discarded: "
-            + ", ".join(
-                f"{count} {key.replace('_', ' ')}" for key, count in dropped.items()
-            )
-        )
-    if info["hubs"]:
-        hubs = ", ".join(
-            f"{_escape_inline(h['label'] or h['id'])}({h['degree']})"
-            for h in info["hubs"]
-        )
-        out.append(f"- hubs (focal candidates): {hubs}")
-    if info["entry_points"]:
-        out.append(
-            f"- entry points: {', '.join(_escape_inline(label) for label in info['entry_points'])}"
-        )
-    if info["terminals"]:
-        out.append(
-            f"- terminals: {', '.join(_escape_inline(label) for label in info['terminals'])}"
-        )
-    if info["orphans"]:
-        out.append(
-            f"- unconnected: {', '.join(_escape_inline(label) for label in info['orphans'])}"
-        )
-    if info["collapsible_groups"]:
-        out.append("- collapsible groups (simplify here first):")
-        for group in info["collapsible_groups"]:
-            kids = ", ".join(_escape_inline(label) for label in group["child_labels"])
-            out.append(
-                f"  - {_escape_inline(group['label'])} — "
-                f"{group['children']} children: {kids}"
-            )
-
-    out.append("")
-    out.append("### Nodes")
-    out.append("")
-    out.append("| id | label | shape | depth | parent | deg | box |")
-    out.append("|---|---|---|---|---|---|---|")
-    listed = [n for n in scene.nodes if n.label or n.children]
-    for node in listed[:max_rows]:
-        out.append(
-            f"| {_escape_table(node.id)} | {_escape_table(node.label)} | "
-            f"{_escape_table(node.shape)} | {node.depth} | "
-            f"{_escape_table(node.parent or '-')} | {node.in_degree}/{node.out_degree} | "
-            f"{int(node.x)},{int(node.y)} {int(node.w)}×{int(node.h)} |"
-        )
-    if len(listed) > max_rows:
-        out.append(f"| … | +{len(listed) - max_rows} more (use --json) | | | | | |")
-
-    out.append("")
-    out.append("### Edges")
-    out.append("")
-    out.append("| source | target | label | style |")
-    out.append("|---|---|---|---|")
-    names = {n.id: (n.label.split("\n")[0] or n.id) for n in scene.nodes}
-    for edge in scene.edges[:max_rows]:
-        marks = []
-        if edge.dashed:
-            marks.append("dashed")
-        if edge.bidirectional:
-            marks.append("bidir")
-        if edge.undirected:
-            marks.append("undirected")
-        out.append(
-            f"| {_escape_table(names.get(edge.source or '', '?'))} | "
-            f"{_escape_table(names.get(edge.target or '', '?'))} | "
-            f"{_escape_table(edge.label) or '-'} | {' '.join(marks) or '-'} |"
-        )
-    if len(scene.edges) > max_rows:
-        out.append(f"| … | +{len(scene.edges) - max_rows} more (use --json) | | |")
-    out.append("")
-    return "\n".join(out)
+    name = ir.escape_inline(scene.name)
+    return "\n".join([
+        f"# Excalidraw IR — {ir.escape_inline(path.name)}",
+        "",
+        f"1 scene: {name} ({len(scene.nodes)}n/{len(scene.edges)}e)",
+        "",
+        *ir.report(f"## Scene — {name}", scene, info, ir.page_bounds(scene), max_rows,
+                   after_budget=ir.discarded_lines(scene.discarded.items())),
+        "",
+    ])
 
 
-def to_json(path: Path, scene: Scene) -> str:
-    payload = {
+def to_json(path: Path, scene: ir.Page) -> str:
+    return ir.dumps({
         "source": str(path),
-        "scene": {
-            "name": scene.name,
-            "bounds": dict(zip(("x0", "y0", "x1", "y1"), scene_bounds(scene))),
-            "analysis": analyze(scene),
-            "discarded": scene.discarded,
-            "nodes": [asdict(node) for node in scene.nodes],
-            "edges": [asdict(edge) for edge in scene.edges],
-        },
-    }
-    return json.dumps(payload, indent=2, ensure_ascii=False)
+        "scene": {"name": scene.name,
+                  **ir.page_payload(scene, ir.page_bounds(scene), analyze(scene))},
+    })
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(
+        description="Extract a normalized intermediate representation (IR) from an Excalidraw scene.")
     parser.add_argument("file", help=".excalidraw / .excalidraw.json scene")
     parser.add_argument("--json", action="store_true", help="emit the full IR as JSON")
-    parser.add_argument(
-        "--max-rows",
-        type=int,
-        default=40,
-        help="rows per table in the Markdown digest (default 40)",
-    )
+    parser.add_argument("--max-rows", type=int, default=40,
+                        help="rows per table in the Markdown digest (default 40)")
     parser.add_argument("--out", help="write to this path instead of stdout")
     args = parser.parse_args(argv)
-
     if args.max_rows < 1:
         _fail("--max-rows must be at least 1")
 
     path = Path(args.file)
     if not path.is_file():
         _fail(f"{path}: no such file")
-
-    scene = parse_scene(path, load_scene_data(path))
-    text = to_json(path, scene) if args.json else digest(path, scene, args.max_rows)
-    if args.out:
-        try:
-            Path(args.out).write_text(text, encoding="utf-8")
-        except OSError as error:
-            _fail(f"cannot write {args.out}: {error}")
-        print(f"wrote {args.out} ({len(text)} bytes)")
-    else:
-        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    try:
+        scene = parse_scene(path, load_scene_data(path))
+        text = to_json(path, scene) if args.json else digest(path, scene, args.max_rows)
+        ir.write_output(text, args.out, reason=str)
+    except ir.BoardError as error:
+        _fail(str(error))
     return 0
 
 
 if __name__ == "__main__":
-    _configure_stdout_utf8()
+    ir.configure_stdout_utf8()
     raise SystemExit(main())

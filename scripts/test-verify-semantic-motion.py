@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
-"""Regression tests for verify-semantic-motion.py.
-
-Covers the two entry points (verify_markdown, verify_example) against the
-shipped skill docs / animated example, plus a handful of adversarial cases
-that mirror the pattern used by test-verify-docs-sync.py and
-test-verify-motion.py for the other verifiers in this repo.
-"""
-
+"""Cases for verify-semantic-motion.py: honest documents and an honest figure,
+each spoiled one way at a time."""
 from __future__ import annotations
 
-import importlib.util
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -17,385 +12,281 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-VERIFIER = ROOT / "scripts/verify-semantic-motion.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import casekit
+
+t = casekit.Cases("verify-semantic-motion")
+v = t.checker
+COUNT, NAMES = v.VISUAL_TYPE_COUNT, v.PATTERN_NAMES
 
 
-def load_verifier():
-    sys.dont_write_bytecode = True
-    spec = importlib.util.spec_from_file_location(
-        "diagram_design_verify_semantic_motion", VERIFIER
-    )
-    if spec is None or spec.loader is None:
-        raise AssertionError("could not load verify-semantic-motion.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+# --- honest documents -------------------------------------------------------
+
+
+def skill() -> str:
+    routes = "\n".join(f"- **{name}**" for name in NAMES)
+    return ("Selection: semantic pattern, then visual type\nSee semantic-patterns.md, scripts/pick_type.py and\n"
+            f"references/catalog.md.\n{routes}\n### Visual-type guide ({COUNT})\n" + "\n" * 100)
+
+
+def patterns() -> str:
+    fields = "\n".join(f"**{field}:** text" for field in v.PATTERN_FIELDS)
+    sections = "".join(f"## {n}. {name}\n\n{fields}\n\n" for n, name in enumerate(NAMES, 1))
+    return f"# Patterns\n\nThey sit on the {COUNT} visual types.\n\n{sections}## Composition rules\n"
+
+
+def animation() -> str:
+    words = [f"`{m}`" for m in v.motion.MODES] + [f"**{p}**" for p in v.MOTION_PRIMITIVES]
+    return "\n".join(words + list(v.ANIMATION_TERMS))
+
+
+def amendment(date: str, title: str) -> str:
+    return f"**{date} — {title}.** Why.\n\n"
+
+
+ADR = amendment("2026-01-02", f"the count is {COUNT - 1}") + amendment("2026-02-03", "the pattern count is nine") \
+    + amendment("2026-03-04", f"the count is {COUNT}")
+DOCS = {"SKILL": skill(), "PATTERNS": patterns(), "ANIMATION": animation(),
+        "CATALOG": "| Row | [type-a.md](type-a.md) |\n" * COUNT, "ADR_0002": ADR}
+
+
+# --- the honest figure ------------------------------------------------------
+
+
+def figure() -> str:
+    items = "".join(f'<g data-motion-item data-step="{n}" aria-label="Rule {n}"></g>' for n in v.EXAMPLE_STEPS)
+    states = "".join(f"<text>{state}</text>" for state in v.TRACE_STATES)
+    buttons = "".join(f'<button data-motion-action="{a}">{a}</button>' for a in v.motion.ACTIONS)
+    css = ("[data-motion-controls][hidden], html[data-motion] [data-motion-controls] { display: none !important; }\n"
+           'html[data-motion="static"] [data-motion-item] { opacity: 1 !important; }\n'
+           "@media (prefers-reduced-motion: reduce) { [data-motion-controls] { display: none !important; } }\n"
+           "@media print { [data-motion-item] { opacity: 1 !important; } }")
+    return f"""<!DOCTYPE html><html><head><style>{css}</style></head><body>
+<main data-motion-root data-motion-mode="step" data-step-count="5" data-static-frame="complete" data-frame="static">
+<svg role="img" aria-labelledby="a b"><title id="a">Two traces</title><desc id="b">One is denied.</desc>
+<line data-trace-connector="trace-b" x1="900" y1="100" x2="900" y2="336"/>
+<rect data-trace-b-terminal="fail" y="284" height="52"/><rect data-trace-b-state="not-reached" y="372"/>
+<rect data-trace-b-state="not-reached" y="448"/><rect data-trace-b-outcome="denied" y="528"/>
+{items}{states}</svg>
+<div data-motion-controls>{buttons}</div>
+<p data-motion-status role="status" aria-live="polite" aria-atomic="true"></p>
+<noscript>Playback needs JavaScript.</noscript></main>
+<script data-diagram-controls>
+{v.motion.controller()}
+</script></body></html>"""
+
+
+# --- running ----------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def patched(**names):
+    saved = {name: getattr(v, name) for name in names}
+    vars(v).update(names)
+    try:
+        yield
+    finally:
+        vars(v).update(saved)
+
+
+def documents(folder: Path, **changed) -> list[str]:
+    """verify_markdown() over the honest documents, some of them replaced."""
+    paths = {}
+    for key, text in {**DOCS, **changed}.items():
+        paths[key] = folder / f"{key}.md"
+        paths[key].write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
+    with patched(GIT_ROOT=v.cc.ROOT, **paths):
+        return v.verify_markdown()
+
+
+def one_finding(case: str, found: list[str], phrase: str | None) -> None:
+    ok = found == [] if phrase is None else any(phrase in line for line in found)
+    t.holds(case, ok, f"wanted {phrase or 'no finding'}, got {found}")
+
+
+def markdown_cases(folder: Path) -> None:
+    one_finding("honest documents", documents(folder), None)
+    s, p, a = DOCS["SKILL"], DOCS["PATTERNS"], DOCS["ANIMATION"]
+    first, ninth = NAMES[0], NAMES[8]
+    stale = p.replace(f"the {COUNT} visual", f"the {COUNT - 1} visual")
+    guide = f"### Visual-type guide ({COUNT})"
+    for case, changed, phrase in (
+        ("no router link", {"SKILL": s.replace("semantic-patterns.md", "patterns.md")}, "must link to"),
+        ("no selection order", {"SKILL": s.replace("Selection:", "Choice:")}, "before visual type"),
+        ("no guide heading", {"SKILL": s.replace(guide, "")}, "-row visual-type guide"),
+        ("router after the guide", {"SKILL": guide + "\n" + s.replace(guide, "")}, "must precede"),
+        ("no picker", {"SKILL": s.replace("scripts/pick_type.py", "")}, "through scripts/pick_type.py"),
+        ("a pattern not routed", {"SKILL": s.replace(first, "Gone")}, f"not route semantic pattern: {first}"),
+        ("a later pattern not routed", {"SKILL": s.replace(ninth, "Gone")}, f"pattern: {ninth}"),
+        ("a pattern without a section", {"PATTERNS": p.replace(f"## 1. {first}", "## Gone")}, "missing section 1"),
+        ("a section without a field", {"PATTERNS": p.replace("**Static fallback:**", "", 1)},
+         f"{first} is missing required field Static fallback:"),
+        ("stale count in the opening", {"PATTERNS": stale}, "semantic-patterns.md must name"),
+        ("a later paragraph cannot stand in", {"PATTERNS": stale + f"\nThe {COUNT} visual types.\n"},
+         "semantic-patterns.md must name"),
+        ("a catalog row short", {"CATALOG": DOCS["CATALOG"].split("\n", 1)[1]}, f"found {COUNT - 1}"),
+        ("no mode", {"ANIMATION": a.replace("`loop`", "loop")}, "missing mode loop"),
+        ("no primitive", {"ANIMATION": a.replace("**Containment**", "")}, "missing primitive Containment"),
+        ("no contract term", {"ANIMATION": a.replace("screenshot", "")}, "contract term 'screenshot'"),
+        ("stale ADR count", {"ADR_0002": ADR.replace(amendment("2026-03-04", f"the count is {COUNT}"), "")},
+         "latest amendment records"),
+        ("no ADR count", {"ADR_0002": ""}, "records no visual-type count"),
+        ("amendments out of order", {"ADR_0002": ADR.replace("2026-01-02", "2027-01-02")}, "not in date order"),
+        ("unreadable title", {"ADR_0002": ADR.replace(f"the count is {COUNT}", "New type, 2")},
+         "title it 'the count is N'"),
+        ("short date", {"ADR_0002": ADR.replace("2026-03-04", "2026-3-4")}, "not a YYYY-MM-DD date"),
+        ("impossible date", {"ADR_0002": ADR.replace("2026-03-04", "2026-13-01")}, "not a real date"),
+        ("pattern count in nonsense", {"ADR_0002": ADR.replace("count is nine", "count is banana")},
+         "title it 'the count is N'"),
+    ):
+        one_finding(case, documents(folder, **changed), phrase)
+
+
+def byte_cap_cases(folder: Path) -> None:
+    """The cap is inclusive and counts LF bytes, whatever the checkout wrote."""
+    lf = DOCS["SKILL"].encode("utf-8")
+    for size in (v.MAX_SKILL_BYTES, v.MAX_SKILL_BYTES + 1):
+        padded = lf + b" " * (size - len(lf))
+        half = len(padded) // 2
+        wanted = [] if size <= v.MAX_SKILL_BYTES else [f"SKILL.md exceeds 40000 bytes: {size} bytes"]
+        for label, content in (("LF", padded), ("CRLF", padded.replace(b"\n", b"\r\n")),
+                               ("mixed", padded[:half].replace(b"\n", b"\r\n") + padded[half:])):
+            found = documents(folder, SKILL=content)
+            t.holds(f"{size} bytes, {label}", found == wanted, str(found))
+
+
+@contextlib.contextmanager
+def environment(name: str, value: str):
+    saved = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        os.environ.pop(name) if saved is None else os.environ.update({name: saved})
+
+
+def repository(folder: Path, attributes: str) -> Path:
+    repo = Path(tempfile.mkdtemp(dir=folder))
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / ".gitattributes").write_text(attributes, encoding="utf-8")
+    return repo
+
+
+def pin_cases(folder: Path) -> None:
+    if shutil.which("git") is None:
+        print("SKIP git not found: the SKILL.md LF pin cases did not run")
+        return
+    pin = "skills/inkline/SKILL.md text eol=lf\n"
+    for case, attributes, pinned in (
+        ("no pin", "*.png binary\n", False),
+        ("exact pin", pin, True),
+        ("glob pin", "*.md text eol=lf\n", True),
+        ("unrelated later rule", pin + "docs/*.md eol=crlf\n", True),
+        ("later eol=crlf", pin + "*.md eol=crlf\n", False),
+        ("later -text", pin + "skills/**/SKILL.md -text\n", False),
+        ("later binary", pin + "SKILL.md binary\n", False),
+        ("later unset eol", pin + "SKILL.md !eol\n", False),
+        ("later character class", pin + "SKILL.[m]d eol=crlf\n", False),
+        ("negated class that misses", pin + "SKILL.[!m]d eol=crlf\n", True),
+        ("class with an escaped bracket", pin + "SKILL.[m\\]]d eol=crlf\n", False),
+    ):
+        problem = v.skill_lf_pin_problem(repository(folder, attributes))
+        t.holds(f".gitattributes: {case}", (problem is None) == pinned, str(problem))
+
+    # A contributor's own rules, global or per clone, must not stand in for the pin.
+    masked = repository(folder, "*.png binary\n")
+    (masked / ".git/info").mkdir(exist_ok=True)
+    (masked / ".git/info/attributes").write_text("*.md text eol=lf\n", encoding="utf-8")
+    config = folder / "global-config"
+    config.write_text(f"[core]\n\tattributesFile = {(masked / '.git/info/attributes').as_posix()}\n",
+                      encoding="utf-8")
+    before = (masked / ".git/config").read_bytes()
+    for case, name, value in (("global and local attributes", "GIT_CONFIG_GLOBAL", config),
+                              ("an inherited GIT_DIR", "GIT_DIR", masked / ".git")):
+        with environment(name, str(value)):
+            problem = v.skill_lf_pin_problem(masked)
+        t.holds(f"{case} cannot mask a missing pin", problem and ".gitattributes must pin" in problem, str(problem))
+    t.holds("the check leaves the repository GIT_DIR names alone", (masked / ".git/config").read_bytes() == before)
+
+    with patched(GIT_ROOT=masked):
+        found = v._skill_rules()
+    t.holds("a missing pin is a finding", any("must pin" in line for line in found), str(found))
+
+
+def example_cases(folder: Path) -> None:
+    good = figure()
+    path = folder / "example-case.html"
+
+    def found(source: str) -> list[str]:
+        path.write_text(source, encoding="utf-8")
+        return v.verify_example(path)
+
+    def swap(old: str, new: str) -> str:
+        assert old in good, old
+        return good.replace(old, new, 1)
+
+    icon = '<svg aria-hidden="true" focusable="false"><title>Icon</title><desc>Icon only</desc></svg>'
+    desc = '<desc id="b">One is denied.</desc>'
+    font = "https://fonts.googleapis.com/css2?family=Fraunces"
+    token = '<circle data-motion-item data-motion-decorative data-step="1" aria-hidden="true" focusable="false"/>'
+    for case, source, phrase in (
+        ("honest figure", good, None),
+        ("a decorative icon beside it", swap("<body>", "<body>" + icon), None),
+        ("a decorative moving token", swap("</svg>", token + "</svg>"), None),
+        ("an approved font stylesheet", swap("<head>", f'<head><link rel="stylesheet" href="{font}">'), None),
+        ("a late outer desc", swap(desc, "").replace("</svg>", icon + desc + "</svg>"), None),
+        ("no outer desc", swap(desc, icon), "<desc> of its own"),
+        ("only a hidden svg", swap('<svg role', '<svg aria-hidden="true" role'), "one accessible SVG; found 0"),
+        ("a second accessible svg", swap("<body>", "<body><svg></svg>"), "one accessible SVG; found 2"),
+        ("a duplicate id", swap("</body>", '<div id="a"></div></body>'), "duplicate HTML/SVG IDs: a"),
+        ("a remote image", swap("<body>", '<body><img src="https://example.com/a.png">'), "remote src"),
+        ("a remote link to read", swap("<body>", '<body><a href="//example.com/">x</a>'), "remote href"),
+        ("a remote script", swap("<body>", '<body><script src="https://example.com/a.js"></script>'),
+         "inline control script; found 2"),
+        ("an edited controller", swap("</script>", "setInterval(tick, 1);</script>"), "differs from the controller"),
+        ("a timer that repeats", swap("</script>", "setInterval(tick, 1);</script>"), "setInterval"),
+        ("not step mode", swap('mode="step"', 'mode="reveal"'), "must use step mode"),
+        ("no static fallback", swap('frame="complete"', 'frame="none"'), "complete static fallback"),
+        ("a source frame that moves", swap('data-frame="static"', 'data-frame="1"'), "first frame must be static"),
+        ("no noscript", swap("<noscript>Playback needs JavaScript.</noscript>", ""), "fallback; found 0"),
+        ("four steps", swap('<g data-motion-item data-step="5" aria-label="Rule 5"></g>', ""), "must be exactly"),
+        ("steps out of order", swap('data-step="1"', 'data-step="2"').replace(
+            'data-step="2" aria-label="Rule 2"', 'data-step="1" aria-label="Rule 2"'), "must be exactly"),
+        ("a state not written out", swap("<text>SKIPPED</text>", "<!-- SKIPPED -->"), "says SKIPPED"),
+        ("the connector runs on", swap('y2="336"', 'y2="576"'), "must terminate at the first FAIL"),
+        ("a second line runs on", swap("</svg>", '<line x1="900" y1="336" x2="900" y2="500"/></svg>'),
+         "1 other line(s) carry on"),
+        ("one NOT REACHED row", swap('<rect data-trace-b-state="not-reached" y="448"/>', ""), "it has 1, 1, 1 and 1"),
+        ("a coordinate in words", swap('y2="336"', 'y2="low"'), "must be numeric"),
+    ):
+        one_finding(case, found(source), phrase)
+
+
+def command_cases(folder: Path) -> None:
+    def run(*args: str) -> int:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                return v.main(list(args))
+            except SystemExit as stop:
+                return stop.code
+
+    path = folder / "example-exit.html"
+    path.write_text("<p></p>", encoding="utf-8")
+    with patched(EXAMPLE=path):
+        t.holds("findings exit 1", run("--example-only") == 1)
+    with patched(EXAMPLE=folder / "absent.html"):
+        t.holds("a missing file exits 2", run("--example-only") == 2)
+    t.holds("both --only flags exit 2", run("--example-only", "--markdown-only") == 2)
 
 
 def main() -> int:
-    module = load_verifier()
-
-    # Shipped docs and example must pass as-is.
-    markdown_errors = module.verify_markdown()
-    if markdown_errors:
-        raise AssertionError(f"shipped skill docs failed verify_markdown: {markdown_errors}")
-    print("OK: shipped SKILL.md / semantic-patterns.md / animation.md pass verify_markdown")
-
-    example_errors = module.verify_example()
-    if example_errors:
-        raise AssertionError(f"shipped example failed verify_example: {example_errors}")
-    print("OK: shipped policy-trace example passes verify_example")
-
-    original_skill = module.SKILL
-    try:
-        with tempfile.TemporaryDirectory(prefix="verify-semantic-motion-") as temp_dir:
-            scratch = Path(temp_dir)
-
-            # Missing semantic-pattern router link must be rejected.
-            missing_router = scratch / "missing-router.md"
-            missing_router.write_text(
-                original_skill.read_text(encoding="utf-8").replace(
-                    "semantic-patterns.md", "patterns.md"
-                ),
-                encoding="utf-8",
-            )
-            module.SKILL = missing_router
-            errors = module.verify_markdown()
-            if not any("must link to semantic-patterns.md" in error for error in errors):
-                raise AssertionError(f"missing semantic router was accepted: {errors}")
-            print("OK: missing semantic-pattern router link is rejected")
-
-            # Dropping one of the nine named patterns must be rejected.
-            missing_pattern = scratch / "missing-pattern.md"
-            missing_pattern.write_text(
-                original_skill.read_text(encoding="utf-8").replace(
-                    "Fan-in queue / bottleneck", "Fan-in queue removed"
-                ),
-                encoding="utf-8",
-            )
-            module.SKILL = missing_pattern
-            errors = module.verify_markdown()
-            if not any(
-                "does not route semantic pattern: Fan-in queue / bottleneck" in error
-                for error in errors
-            ):
-                raise AssertionError(f"missing semantic pattern was accepted: {errors}")
-            print("OK: missing semantic-pattern name is rejected")
-
-            # The new lifecycle route must remain discoverable from SKILL.md.
-            missing_lifecycle = scratch / "missing-lifecycle.md"
-            missing_lifecycle.write_text(
-                original_skill.read_text(encoding="utf-8").replace(
-                    "**Lifecycle phase map** → State Machine",
-                    "**Generic lifecycle** → State Machine",
-                ),
-                encoding="utf-8",
-            )
-            module.SKILL = missing_lifecycle
-            errors = module.verify_markdown()
-            if not any(
-                "does not route semantic pattern: Lifecycle phase map" in error
-                for error in errors
-            ):
-                raise AssertionError(f"missing lifecycle route was accepted: {errors}")
-            print("OK: missing lifecycle phase-map route is rejected")
-
-            # The byte cap is inclusive and measures LF-normalized bytes, so a
-            # checkout with core.autocrlf=true measures the same as the
-            # committed file (#246). Pad the real SKILL.md after its final
-            # newline so every other check still reads the shipped content,
-            # and run each boundary with LF and CRLF line endings.
-            skill_bytes = original_skill.read_bytes().replace(b"\r\n", b"\n")
-            if len(skill_bytes) > 40_000:
-                raise AssertionError(
-                    f"shipped SKILL.md is already {len(skill_bytes)} bytes; "
-                    "the boundary cases need it at or under 40000"
-                )
-            if skill_bytes.count(b"\n") < 100:
-                raise AssertionError("shipped SKILL.md has too few lines to test CRLF")
-            for size, expected in (
-                (None, []),
-                (40_000, []),
-                (40_001, ["SKILL.md exceeds 40000 bytes: 40001 bytes"]),
-            ):
-                lf = skill_bytes if size is None else skill_bytes + b" " * (size - len(skill_bytes))
-                for label, content in (("LF", lf), ("CRLF", lf.replace(b"\n", b"\r\n"))):
-                    padded = scratch / f"skill-{size}-{label}.md"
-                    padded.write_bytes(content)
-                    module.SKILL = padded
-                    errors = module.verify_markdown()
-                    if errors != expected:
-                        raise AssertionError(
-                            f"SKILL.md byte cap, {label}, "
-                            f"{size or 'shipped'} normalized bytes: expected {expected}, got {errors}"
-                        )
-            # Mixed endings normalize the same way and still fail past the cap.
-            over = skill_bytes + b" " * (40_001 - len(skill_bytes))
-            head, tail = over[: len(over) // 2], over[len(over) // 2 :]
-            mixed = scratch / "skill-mixed.md"
-            mixed.write_bytes(head.replace(b"\n", b"\r\n") + tail)
-            module.SKILL = mixed
-            if module.verify_markdown() != ["SKILL.md exceeds 40000 bytes: 40001 bytes"]:
-                raise AssertionError(f"mixed line endings loosened the cap: {module.verify_markdown()}")
-            print(
-                "OK: SKILL.md passes at 40000 LF-normalized bytes and is rejected at "
-                "40001, with LF, CRLF, and mixed line endings alike"
-            )
-
-            # The repository pins SKILL.md to LF, so the committed file is what
-            # the cap measures. The gate asks git, so every rule form counts the
-            # way git counts it; each case runs in a scratch repository.
-            module.SKILL = original_skill
-            if shutil.which("git") is None:
-                print("SKIP: git not found; the SKILL.md LF pin cases were not run")
-            else:
-                pin = "skills/inkline/SKILL.md text eol=lf\n"
-                original_root = module.GIT_ROOT
-                for label, attributes, pinned in (
-                    ("no pin", "*.png binary\n", False),
-                    ("exact pin", pin, True),
-                    ("glob pin", "*.md text eol=lf\n", True),
-                    ("unrelated later rule", pin + "docs/*.md eol=crlf\n", True),
-                    ("later eol=crlf", pin + "*.md eol=crlf\n", False),
-                    ("later -text", pin + "skills/**/SKILL.md -text\n", False),
-                    ("later binary", pin + "SKILL.md binary\n", False),
-                    ("later unset eol", pin + "SKILL.md !eol\n", False),
-                    ("later character class", pin + "SKILL.[m]d eol=crlf\n", False),
-                    ("later negated class that misses", pin + "SKILL.[!m]d eol=crlf\n", True),
-                    ("later class with an escaped bracket", pin + "SKILL.[m\\]]d eol=crlf\n", False),
-                ):
-                    repo = scratch / f"repo-{label.replace(' ', '-')}"
-                    repo.mkdir()
-                    subprocess.run(["git", "init", "-q", str(repo)], check=True)
-                    (repo / ".gitattributes").write_text(attributes, encoding="utf-8")
-                    module.GIT_ROOT = repo
-                    try:
-                        errors = module.verify_markdown()
-                    finally:
-                        module.GIT_ROOT = original_root
-                    flagged = any(".gitattributes must pin" in error for error in errors)
-                    if flagged == pinned:
-                        raise AssertionError(f".gitattributes {label}: pinned={pinned}, got {errors}")
-                # A contributor's own git configuration must not stand in for
-                # the repository pin: a global `*.md text eol=lf` rule, and a
-                # repo-local info/attributes rule, are both ignored.
-                masked = scratch / "repo-masked-by-global-attributes"
-                masked.mkdir()
-                subprocess.run(["git", "init", "-q", str(masked)], check=True)
-                (masked / ".gitattributes").write_text("*.png binary\n", encoding="utf-8")
-                (masked / ".git" / "info").mkdir(parents=True, exist_ok=True)
-                (masked / ".git" / "info" / "attributes").write_text("*.md text eol=lf\n", encoding="utf-8")
-                global_attributes = scratch / "global-attributes"
-                global_attributes.write_text("*.md text eol=lf\n", encoding="utf-8")
-                global_config = scratch / "global-gitconfig"
-                global_config.write_text(
-                    f"[core]\n\tattributesFile = {global_attributes.as_posix()}\n", encoding="utf-8"
-                )
-                saved = os.environ.get("GIT_CONFIG_GLOBAL")
-                os.environ["GIT_CONFIG_GLOBAL"] = str(global_config)
-                module.GIT_ROOT = masked
-                try:
-                    errors = module.verify_markdown()
-                finally:
-                    module.GIT_ROOT = original_root
-                    if saved is None:
-                        os.environ.pop("GIT_CONFIG_GLOBAL", None)
-                    else:
-                        os.environ["GIT_CONFIG_GLOBAL"] = saved
-                if not any(".gitattributes must pin" in error for error in errors):
-                    raise AssertionError(f"global or local attributes masked a missing pin: {errors}")
-                # Git hooks export GIT_DIR. An inherited repository location must
-                # neither redirect the scratch repository nor let that
-                # repository's local attributes mask the missing pin.
-                masked_config = (masked / ".git" / "config").read_bytes()
-                saved_dir = os.environ.get("GIT_DIR")
-                os.environ["GIT_DIR"] = str(masked / ".git")
-                module.GIT_ROOT = masked
-                try:
-                    errors = module.verify_markdown()
-                finally:
-                    module.GIT_ROOT = original_root
-                    if saved_dir is None:
-                        os.environ.pop("GIT_DIR", None)
-                    else:
-                        os.environ["GIT_DIR"] = saved_dir
-                if not any(".gitattributes must pin" in error for error in errors):
-                    raise AssertionError(f"an inherited GIT_DIR masked a missing pin: {errors}")
-                if (masked / ".git" / "config").read_bytes() != masked_config:
-                    raise AssertionError("the pin check modified the repository named by GIT_DIR")
-                print("OK: .gitattributes must pin SKILL.md to LF, as git resolves it")
-    finally:
-        module.SKILL = original_skill
-
-
-    # semantic-patterns.md states the visual-type count in its opening line; it
-    # must agree with the counters.
-    original_patterns = module.PATTERNS
-    try:
-        with tempfile.TemporaryDirectory(prefix="verify-semantic-motion-patterns-") as temp_dir:
-            stale_patterns = Path(temp_dir) / "semantic-patterns.md"
-            count = module.VISUAL_TYPE_COUNT
-            stale_patterns.write_text(
-                original_patterns.read_text(encoding="utf-8").replace(
-                    f"the {count} visual types", f"the {count - 1} visual types", 1
-                ),
-                encoding="utf-8",
-            )
-            module.PATTERNS = stale_patterns
-            errors = module.verify_markdown()
-            if not any("semantic-patterns.md must name" in e for e in errors):
-                raise AssertionError(f"a stale type count in semantic-patterns.md was accepted: {errors}")
-            # A later paragraph that still names the right count must not
-            # stand in for a stale opening paragraph.
-            stale_opening = Path(temp_dir) / "semantic-patterns-stale-opening.md"
-            stale_opening.write_text(
-                stale_patterns.read_text(encoding="utf-8")
-                + f"\nThe {count} visual types each have a reference; the {count} visual types count.\n",
-                encoding="utf-8",
-            )
-            module.PATTERNS = stale_opening
-            errors = module.verify_markdown()
-            if not any("semantic-patterns.md must name" in e for e in errors):
-                raise AssertionError(f"a stale opening paragraph was accepted: {errors}")
-        print("OK: semantic-patterns.md must state the enforced visual-type count")
-    finally:
-        module.PATTERNS = original_patterns
-
-    # ADR 0002 must record the visual-type count the counters enforce, in date order.
-    original_adr = module.ADR_0002
-    try:
-        with tempfile.TemporaryDirectory(prefix="verify-semantic-motion-adr-") as temp_dir:
-            adr_text = original_adr.read_text(encoding="utf-8")
-            if module.verify_type_count_record():
-                raise AssertionError(
-                    f"shipped ADR 0002 failed: {module.verify_type_count_record()}"
-                )
-            amendments = [
-                line for line in adr_text.splitlines()
-                if line.startswith("**") and " the count is " in line
-            ]
-            stale = Path(temp_dir) / "adr-stale.md"
-            stale.write_text(adr_text.replace(amendments[-1], ""), encoding="utf-8")
-            module.ADR_0002 = stale
-            errors = module.verify_type_count_record()
-            if not any("latest amendment records the visual-type count" in e for e in errors):
-                raise AssertionError(f"stale ADR 0002 count was accepted: {errors}")
-            out_of_order = Path(temp_dir) / "adr-order.md"
-            out_of_order.write_text(
-                adr_text.replace(amendments[0], amendments[0].replace("**2026-", "**2027-", 1)),
-                encoding="utf-8",
-            )
-            module.ADR_0002 = out_of_order
-            errors = module.verify_type_count_record()
-            if not any("not in date order" in e for e in errors):
-                raise AssertionError(f"out-of-order ADR 0002 amendments were accepted: {errors}")
-            untitled = Path(temp_dir) / "adr-untitled.md"
-            untitled.write_text(
-                adr_text.replace(
-                    amendments[-1],
-                    amendments[-1].replace("the count is ", "New type admitted, ", 1),
-                ),
-                encoding="utf-8",
-            )
-            module.ADR_0002 = untitled
-            errors = module.verify_type_count_record()
-            if not any("title it 'the count is N'" in e for e in errors):
-                raise AssertionError(f"an unreadable amendment title was accepted: {errors}")
-            last = amendments[-1]
-            last_date = last[2:12]
-            for label, replacement, needle in (
-                ("short date", last.replace(last_date, "2026-10-1", 1), "not a YYYY-MM-DD date"),
-                ("impossible date", last.replace(last_date, "2026-13-01", 1), "not a real date"),
-                (
-                    "nonsense pattern count",
-                    last.replace("the count is", "the pattern count is", 1).replace(
-                        "is " + str(module.VISUAL_TYPE_COUNT), "is banana", 1
-                    ),
-                    "title it 'the count is N'",
-                ),
-            ):
-                broken = Path(temp_dir) / f"adr-{label.replace(' ', '-')}.md"
-                broken.write_text(adr_text.replace(last, replacement), encoding="utf-8")
-                module.ADR_0002 = broken
-                errors = module.verify_type_count_record()
-                if not any(needle in e for e in errors):
-                    raise AssertionError(f"ADR 0002 {label} was accepted: {errors}")
-        print(
-            "OK: ADR 0002 must record the enforced visual-type count, in date order, "
-            "with readable amendment titles"
-        )
-    finally:
-        module.ADR_0002 = original_adr
-
-    # A duplicated HTML/SVG id in the animated example must be rejected.
-    with tempfile.TemporaryDirectory(prefix="verify-semantic-motion-example-") as temp_dir:
-        source = module.EXAMPLE.read_text(encoding="utf-8")
-        first_id_start = source.find(' id="')
-        if first_id_start < 0:
-            raise AssertionError("shipped example unexpectedly has no id attributes to duplicate")
-        # Re-use an existing id value on a second, unrelated element to force a collision.
-        quote_start = first_id_start + len(' id="')
-        quote_end = source.find('"', quote_start)
-        duplicated_id = source[quote_start:quote_end]
-        insertion_point = source.rfind("</body>")
-        if insertion_point < 0:
-            raise AssertionError("shipped example unexpectedly has no </body> to anchor the test")
-        broken = (
-            source[:insertion_point]
-            + f'<div id="{duplicated_id}"></div>'
-            + source[insertion_point:]
-        )
-        broken_path = Path(temp_dir) / "duplicate-id.html"
-        broken_path.write_text(broken, encoding="utf-8")
-        errors = module.verify_example(broken_path)
-        if not any("duplicate HTML/SVG IDs" in error for error in errors):
-            raise AssertionError(f"duplicate id was accepted: {errors}")
-        print("OK: duplicate HTML/SVG id in the animated example is rejected")
-
-    with tempfile.TemporaryDirectory(prefix="verify-semantic-motion-decorative-") as temp_dir:
-        source = module.EXAMPLE.read_text(encoding="utf-8")
-        icon = ('<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12">'
-                '<path d="M2 2 L10 2 L10 10 L2 10 Z"/></svg>')
-        for label, html, expected in (
-            ("decorative icon", source.replace("<body>", "<body>" + icon, 1), None),
-            ("only decorative SVG", source.replace('<svg ', '<svg aria-hidden="true" ', 1),
-             "expected one accessible SVG"),
-            ("extra accessible icon", source.replace("<body>",
-             "<body>" + icon.replace(' aria-hidden="true"', ''), 1),
-             "expected one accessible SVG"),
-        ):
-            candidate = Path(temp_dir) / "candidate.html"
-            candidate.write_text(html, encoding="utf-8")
-            errors = module.verify_example(candidate)
-            if (expected is None and errors) or (expected and not any(expected in e for e in errors)):
-                raise AssertionError(f"{label}: unexpected result {errors}")
-            print(f"OK: {label}")
-
-    # A nested decorative viewport must not replace its outer naming record.
-    with tempfile.TemporaryDirectory(prefix="verify-semantic-motion-nested-") as temp_dir:
-        source = module.EXAMPLE.read_text(encoding="utf-8")
-        start = source.index("<desc ")
-        end = source.index("</desc>", start) + len("</desc>")
-        description = source[start:end]
-        without_desc = source[:start] + source[end:]
-        icon = ('<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12">'
-                '<title>Decorative icon</title><desc>Icon only</desc>'
-                '<path d="M2 2 L10 2 L10 10 L2 10 Z"/></svg>')
-        for label, html, expected in (
-            ("late outer description", without_desc.replace("</svg>", icon + description + "</svg>", 1), None),
-            ("missing outer description", without_desc.replace("</svg>", icon + "</svg>", 1),
-             "description must be non-empty"),
-        ):
-            candidate = Path(temp_dir) / "candidate.html"
-            candidate.write_text(html, encoding="utf-8")
-            errors = module.verify_example(candidate)
-            if (expected is None and errors) or (expected and not any(expected in e for e in errors)):
-                raise AssertionError(f"{label}: unexpected result {errors}")
-            print(f"OK: {label}")
-
-    print("All semantic-motion verifier tests passed.")
-    return 0
+    for name, check in (("documents", v.verify_markdown), ("example", v.verify_example),
+                        ("ADR 0002", v.verify_type_count_record)):
+        one_finding(f"the shipped {name} passes", check(), None)
+    with tempfile.TemporaryDirectory() as folder:
+        for group in (markdown_cases, byte_cap_cases, pin_cases, example_cases, command_cases):
+            group(Path(folder))
+    return t.done()
 
 
 if __name__ == "__main__":

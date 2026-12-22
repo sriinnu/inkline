@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
 """Extract a normalized intermediate representation (IR) from Graphviz DOT text.
 
-Trust boundary: this program parses bounded text. It never runs `dot` or any
-Graphviz tool, never lays out or renders the graph, and never fetches, opens,
-or executes anything a URL, image, or include-like attribute names. Every ID,
-label, and attribute value is untrusted data and is emitted only as inert
-text. Coordinates, colors, fonts, and links are counted and discarded.
+Trust boundary: this reads bounded text and nothing else. No Graphviz tool is
+run, nothing a URL or image attribute names is opened, and every ID and label
+stays inert data. Positions, colors, fonts and links are counted and dropped.
 
-The grammar is DOT as Graphviz documents it: `[strict] graph|digraph [ID] {}`,
-node, edge, and attribute statements, `ID = ID` assignments, subgraphs, edge
-chains (`a -> b -> c`), subgraph endpoints, quoted and HTML IDs, `+` string
-concatenation, ports (collapsed to their node), and C/C++/`#` comments.
-Subgraphs named `cluster*` become containers. HTML labels are flattened to
-text; record labels become a title plus fields. Inputs may be .dot or .gv
-files, several graphs per file, or Markdown with fenced ``dot``/``graphviz``
-blocks.
+It reads the documented DOT grammar from .dot and .gv files, or from fenced
+``dot``/``graphviz``/``gv`` blocks in Markdown. Subgraphs named `cluster*`
+become containers, ports collapse to their node, HTML labels become plain text
+and record labels become a title plus fields.
 
 Usage:
     python3 dot_extract.py <file> [--diagram N|all] [--json]
@@ -25,14 +19,19 @@ Exit codes: 0 success, 2 unreadable, malformed, or over limits.
 
 from __future__ import annotations
 
-import argparse
 import html
-import json
 import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from board_ir import (BoardError as ExtractError, TextEdge, TextNode, block_list,  # noqa: E402
+                      cell, configure_stdout_utf8, count_lines, count_links, finding_lines,
+                      graph_facts, graph_json, graph_tables, link_count, listed, loops,
+                      read_text, run_text_import, text_name)
 
 
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
@@ -41,88 +40,193 @@ MAX_NESTING = 40
 MAX_NODES = 2000
 MAX_EDGES = 5000
 MAX_LABEL_CHARS = 2000
+MAX_END_NOTES = 200
 MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdown", ".mkd"}
 FENCE_LANGUAGES = {"dot", "graphviz", "gv"}
-DEFAULT_BUDGET = (9, 12)
-BUDGETS = {"dependency graph": (9, 14)}
+FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([\w-]*)")
 
 KEYWORDS = {"strict", "graph", "digraph", "subgraph", "node", "edge"}
-# Attributes that carry content. Everything else is layout or styling and is
-# counted, never interpreted.
+ID_KINDS = {"id", "str", "html"}
+# Attributes that carry content; anything else is layout or styling.
 NODE_CONTENT = {"label", "shape", "xlabel", "style"}
-EDGE_CONTENT = {
-    "label", "xlabel", "headlabel", "taillabel", "style", "dir", "arrowhead", "arrowtail",
-}
-LINK_ATTRIBUTES = {
-    "url", "href", "target", "tooltip", "edgeurl", "edgehref", "edgetarget", "edgetooltip",
-    "headurl", "headhref", "headtarget", "headtooltip", "tailurl", "tailhref", "tailtarget",
-    "tailtooltip", "labelurl", "labelhref", "labeltarget", "labeltooltip", "image", "imagepath",
-    "fontpath", "stylesheet", "id",
-}
-SHAPES = {
-    "box": "rect", "rect": "rect", "rectangle": "rect", "square": "rect", "plain": "text",
-    "plaintext": "text", "none": "text", "underline": "text", "ellipse": "ellipse", "oval": "ellipse",
-    "circle": "circle", "doublecircle": "circle", "point": "point", "egg": "ellipse",
-    "diamond": "rhombus", "mdiamond": "rhombus", "cylinder": "cylinder", "note": "note",
-    "tab": "folder", "folder": "folder", "box3d": "cube", "component": "component",
-    "hexagon": "hexagon", "octagon": "hexagon", "doubleoctagon": "hexagon",
-    "tripleoctagon": "hexagon", "parallelogram": "parallelogram", "trapezium": "trapezoid",
-    "invtrapezium": "trapezoid", "house": "pentagon", "invhouse": "pentagon",
-    "pentagon": "pentagon", "septagon": "hexagon", "triangle": "triangle",
-    "invtriangle": "triangle", "msquare": "rect", "mcircle": "circle", "record": "record",
-    "mrecord": "record", "star": "star", "cds": "asymmetric", "larrow": "asymmetric",
-    "rarrow": "asymmetric", "lpromoter": "asymmetric", "rpromoter": "asymmetric",
-}
-ARROWHEADS = {
-    "normal": "arrow", "vee": "arrow", "open": "arrow", "inv": "arrow", "crow": "arrow",
-    "empty": "inheritance", "onormal": "inheritance", "diamond": "composition",
-    "odiamond": "aggregation", "ediamond": "aggregation", "dot": "circle", "odot": "circle",
-    "invdot": "circle", "invodot": "circle", "tee": "cross", "box": "arrow", "obox": "arrow",
-    "none": "none", "halfopen": "arrow",
-}
+EDGE_CONTENT = {"label", "xlabel", "headlabel", "taillabel", "style", "dir",
+                "arrowhead", "arrowtail"}
+LINK_ATTRIBUTES = {"url", "href", "target", "tooltip", "image", "imagepath",
+                   "fontpath", "stylesheet", "id"} | {
+    end + name for end in ("edge", "head", "tail", "label")
+    for name in ("url", "href", "target", "tooltip")}
+
+SHAPES = {name: shape for shape, names in {
+    "rect": "box rect rectangle square msquare",
+    "text": "plain plaintext none underline",
+    "ellipse": "ellipse oval egg",
+    "circle": "circle doublecircle mcircle",
+    "point": "point",
+    "rhombus": "diamond mdiamond",
+    "cylinder": "cylinder",
+    "note": "note",
+    "folder": "tab folder",
+    "cube": "box3d",
+    "component": "component",
+    "hexagon": "hexagon octagon doubleoctagon tripleoctagon septagon",
+    "parallelogram": "parallelogram",
+    "trapezoid": "trapezium invtrapezium",
+    "pentagon": "house invhouse pentagon",
+    "triangle": "triangle invtriangle",
+    "record": "record mrecord",
+    "star": "star",
+    "asymmetric": "cds larrow rarrow lpromoter rpromoter",
+}.items() for name in names.split()}
+ARROWHEADS = {name: head for head, names in {
+    "arrow": "normal vee open inv crow box obox halfopen",
+    "inheritance": "empty onormal",
+    "composition": "diamond",
+    "aggregation": "odiamond ediamond",
+    "circle": "dot odot invdot invodot",
+    "cross": "tee",
+    "none": "none",
+}.items() for name in names.split()}
 EDGE_STYLES = {"dashed": "dashed", "dotted": "dotted", "bold": "thick", "solid": "solid"}
+DIRECTIONS = {"TB": "TD", "LR": "LR", "RL": "RL", "BT": "BT"}
 
 
-def _configure_stdout_utf8() -> None:
-    """Emit digests as UTF-8 even when Windows selects a legacy codepage."""
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        reconfigure(encoding="utf-8", errors="strict")
+# --- tokens ------------------------------------------------------------------
 
 
-class ExtractError(Exception):
-    """An input the extractor refuses. `main()` reports it and exits 2."""
+class Token(NamedTuple):
+    kind: str  # id, str, html, punct, edgeop
+    value: str
+    line: int
 
 
-def _fail(message: str) -> NoReturn:
-    raise ExtractError(message)
+LEXEME = re.compile(
+    r"(?P<newline>\n)|(?P<space>[ \t\r\f\v\ufeff]+)|(?P<hash>#[^\n]*)|(?P<remark>//[^\n]*)"
+    r"|(?P<block>/\*)|(?P<edgeop>->|--)|(?P<punct>[{}\[\];,=:+])"
+    r'|(?P<str>")|(?P<html><)'
+    r"|(?P<id>-?(?:\.\d+|\d+(?:\.\d*)?)|[^\W\d]\w*)")
+QUOTED = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"', re.S)
+ANGLE = re.compile(r"[<>]")
 
 
-@dataclass
-class Node:
-    id: str
-    label: str = ""
-    shape: str = "rect"
-    parent: str | None = None
-    depth: int = 0
-    container: bool = False
-    children: list[str] = field(default_factory=list)
-    fields: list[str] = field(default_factory=list)
-    in_degree: int = 0
-    out_degree: int = 0
+def _unquote(match: re.Match[str]) -> str:
+    """Only an escaped quote or line break is resolved here; labels keep the rest."""
+    code = match.group(1)
+    if code == '"':
+        return code
+    return "" if code in ("\n", "\r\n") else match.group(0)
 
 
-@dataclass
-class Edge:
-    id: str
-    source: str
-    target: str
-    label: str = ""
-    style: str = "solid"
-    arrowhead: str = "arrow"
-    bidirectional: bool = False
-    undirected: bool = False
-    order: int = 0
+def _html_end(text: str, start: int) -> int | None:
+    depth = 0
+    for bracket in ANGLE.finditer(text, start):
+        depth += 1 if bracket.group() == "<" else -1
+        if depth == 0:
+            return bracket.end()
+    return None
+
+
+def _unexpected(char: str, line: int) -> ExtractError:
+    shown = repr(char) if char.isprintable() and ord(char) < 128 else f"U+{ord(char):04X}"
+    return ExtractError(f"line {line}: unexpected character {shown}")
+
+
+def tokenize(text: str, first_line: int = 1) -> list[Token]:
+    tokens: list[Token] = []
+    position, line, at_line_start = 0, first_line, True
+    while position < len(text):
+        match = LEXEME.match(text, position)
+        kind = match.lastgroup if match else None
+        # '#' is a preprocessor line only when nothing precedes it on the line.
+        if kind is None or (kind == "hash" and not at_line_start):
+            raise _unexpected(text[position], line)
+        value, end = match.group(), match.end()
+        if kind == "newline":
+            line, at_line_start, position = line + 1, True, end
+            continue
+        if kind != "space":
+            at_line_start = False
+        began = line
+        if kind == "block":
+            close = text.find("*/", end)
+            if close < 0:
+                raise ExtractError(f"line {line}: unterminated comment")
+            line += text.count("\n", position, close)
+            end = close + 2
+        elif kind == "str":
+            quoted = QUOTED.match(text, position)
+            if not quoted:
+                raise ExtractError(f"line {line}: unterminated string")
+            value = re.sub(r"\\(\r\n|.)", _unquote, quoted.group(1), flags=re.S)
+            end = quoted.end()
+            line += quoted.group().count("\n")
+        elif kind == "html":
+            end = _html_end(text, position)
+            if end is None:
+                raise ExtractError(f"line {line}: unterminated HTML label")
+            value = text[position + 1:end - 1]
+            line += value.count("\n")
+        if kind in ("edgeop", "punct", "str", "html", "id"):
+            if len(tokens) >= MAX_TOKENS:
+                raise ExtractError(f"token limit exceeded (max {MAX_TOKENS})")
+            tokens.append(Token(kind, value, began))
+        position = end
+    return tokens
+
+
+# --- labels ------------------------------------------------------------------
+
+
+def _squeeze(text: str) -> list[str]:
+    return [" ".join(line.split()) for line in text.splitlines()]
+
+
+def _flatten_html(value: str) -> str:
+    for pattern, replacement in ((r"<br\s*/?>|</(?:tr|p|div)\s*>", "\n"),
+                                 (r"</t[dh]\s*>", " "), (r"<[^>]*>", "")):
+        value = re.sub(pattern, replacement, value, flags=re.I)
+    return "\n".join(filter(None, _squeeze(html.unescape(value))))
+
+
+def _escaped_text(value: str, names: dict[str, str]) -> str:
+    """Expand the DOT escString codes; any other escaped character stands for itself."""
+
+    def expand(match: re.Match[str]) -> str:
+        code = match.group(1)
+        return "\n" if code in "nlr" else names.get(code, code)
+
+    text = html.unescape(re.sub(r"\\(.)", expand, value, flags=re.S))
+    return "\n".join(_squeeze(text)).strip()
+
+
+def _bounded(text: str) -> str:
+    return text if len(text) <= MAX_LABEL_CHARS else text[:MAX_LABEL_CHARS] + "…"
+
+
+def _label(token: Token, names: dict[str, str]) -> str:
+    if token.kind == "html":
+        return _bounded(_flatten_html(token.value))
+    return _bounded(_escaped_text(token.value, names))
+
+
+def _record_fields(value: str) -> list[str]:
+    """Cells of a record label, without braces or `<port>` anchors."""
+    cells = [""]
+    for piece in re.findall(r"\\.|[{}|]|[^{}|\\]+|\\", value, flags=re.S):
+        if piece in ("{", "}", "|"):
+            cells.append("")
+        elif len(piece) == 2 and piece[0] == "\\" and piece[1] in "{}|<> ":
+            cells[-1] += piece[1]
+        else:
+            cells[-1] += piece
+    cleaned = []
+    for item in cells:
+        item = re.sub(r"\\[nlr]", " ", re.sub(r"^\s*<[^>]*>", "", item))
+        if item := " ".join(html.unescape(item).split()):
+            cleaned.append(item)
+    return cleaned
+
+
+# --- the graph ---------------------------------------------------------------
 
 
 @dataclass
@@ -133,267 +237,46 @@ class Diagram:
     name: str = ""
     strict: bool = False
     direction: str = "TD"
-    nodes: list[Node] = field(default_factory=list)
-    edges: list[Edge] = field(default_factory=list)
+    nodes: list[TextNode] = field(default_factory=list)
+    edges: list[TextEdge] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     meta: dict[str, str] = field(default_factory=dict)
     unsupported_lines: list[int] = field(default_factory=list)
-    discarded: dict[str, int] = field(
-        default_factory=lambda: {
-            "style_directives": 0,
-            "click_handlers": 0,
-            "unsupported_statements": 0,
-            "layout_edges": 0,
-            "ports": 0,
-        }
-    )
-    _nodes_by_id: dict[str, Node] = field(default_factory=dict, init=False, repr=False)
-    _explicit_labels: set[str] = field(default_factory=set, init=False, repr=False)
+    discarded: dict[str, int] = field(default_factory=lambda: dict.fromkeys(
+        ("style_directives", "click_handlers", "unsupported_statements",
+         "layout_edges", "ports"), 0))
+    node_map: dict[str, TextNode] = field(default_factory=dict)
 
-    @property
-    def node_map(self) -> dict[str, Node]:
-        return self._nodes_by_id
-
-    def add_node(self, node_id: str, parent: str | None = None, container: bool = False) -> Node:
-        existing = self._nodes_by_id.get(node_id)
-        if existing is not None:
-            # Graphviz moves a node into the most recent cluster that names it.
-            if parent is not None and existing.parent is None and parent != node_id:
-                existing.parent = parent
-                existing.depth = self._depth_for(parent)
-                self._attach(parent, node_id)
-            existing.container = existing.container or container
-            return existing
-        if len(self.nodes) >= MAX_NODES:
-            _fail(f"node limit exceeded (max {MAX_NODES})")
-        node = Node(
-            id=node_id,
-            label=node_id,
-            shape="container" if container else "ellipse",
-            parent=parent,
-            depth=self._depth_for(parent),
-            container=container,
-        )
-        self.nodes.append(node)
-        self._nodes_by_id[node_id] = node
+    def add_node(self, node_id: str, parent: str | None, container: bool = False) -> TextNode:
+        node = self.node_map.get(node_id)
+        if node is None:
+            if len(self.nodes) >= MAX_NODES:
+                raise ExtractError(f"node limit exceeded (max {MAX_NODES})")
+            node = TextNode(node_id, node_id, "container" if container else "ellipse",
+                            container=container)
+            self.nodes.append(node)
+            self.node_map[node_id] = node
+        else:
+            node.container = node.container or container
+            # Graphviz moves a loose node into the first cluster that names it.
+            if node.parent is not None or parent == node_id:
+                return node
         if parent is not None:
-            self._attach(parent, node_id)
+            owner = self.node_map[parent]
+            node.parent, node.depth = parent, owner.depth + 1
+            if node_id not in owner.children:
+                owner.children.append(node_id)
+                owner.container = True
         return node
 
-    def _depth_for(self, parent: str | None) -> int:
-        if parent is None:
-            return 0
-        parent_node = self._nodes_by_id.get(parent)
-        return (parent_node.depth + 1) if parent_node is not None else 1
-
-    def _attach(self, parent: str, child: str) -> None:
-        parent_node = self._nodes_by_id.get(parent)
-        if parent_node is not None and child not in parent_node.children:
-            parent_node.children.append(child)
-            parent_node.container = True
-
-    def add_edge(self, source: str, target: str, **values: Any) -> Edge:
+    def add_edge(self, source: str, target: str, **values: Any) -> None:
         if len(self.edges) >= MAX_EDGES:
-            _fail(f"edge limit exceeded (max {MAX_EDGES})")
-        edge = Edge(id=f"e{len(self.edges) + 1}", source=source, target=target,
-                    order=len(self.edges) + 1, **values)
-        self.edges.append(edge)
-        return edge
+            raise ExtractError(f"edge limit exceeded (max {MAX_EDGES})")
+        order = len(self.edges) + 1
+        self.edges.append(TextEdge(f"e{order}", source, target, order=order, **values))
 
 
-# --------------------------------------------------------------------------- #
-# Lexer
-# --------------------------------------------------------------------------- #
-
-
-@dataclass
-class Token:
-    kind: str  # id, str, html, punct, edgeop
-    value: str
-    line: int
-
-
-BARE_ID = re.compile(r"[^\W\d]\w*")
-NUMERAL = re.compile(r"-?(?:\.\d+|\d+(?:\.\d*)?)")
-
-
-def tokenize(text: str, first_line: int = 1) -> list[Token]:
-    tokens: list[Token] = []
-    position, line, length = 0, first_line, len(text)
-    line_start = True
-
-    def push(kind: str, value: str, at: int) -> None:
-        if len(tokens) >= MAX_TOKENS:
-            _fail(f"token limit exceeded (max {MAX_TOKENS})")
-        tokens.append(Token(kind, value, at))
-
-    while position < length:
-        char = text[position]
-        if char == "\n":
-            line += 1
-            position += 1
-            line_start = True
-            continue
-        if char in " \t\r\f\v﻿":
-            position += 1
-            continue
-        if char == "#" and line_start:
-            # Preprocessor output lines; Graphviz discards them.
-            end = text.find("\n", position)
-            position = length if end < 0 else end
-            continue
-        line_start = False
-        if text.startswith("//", position):
-            end = text.find("\n", position)
-            position = length if end < 0 else end
-            continue
-        if text.startswith("/*", position):
-            end = text.find("*/", position + 2)
-            if end < 0:
-                _fail(f"line {line}: unterminated comment")
-            line += text.count("\n", position, end)
-            position = end + 2
-            continue
-        if text.startswith("->", position) or text.startswith("--", position):
-            push("edgeop", text[position : position + 2], line)
-            position += 2
-            continue
-        if char in "{}[];,=:+":
-            push("punct", char, line)
-            position += 1
-            continue
-        if char == '"':
-            start_line = line
-            cursor = position + 1
-            parts: list[str] = []
-            while True:
-                if cursor >= length:
-                    _fail(f"line {start_line}: unterminated string")
-                current = text[cursor]
-                if current == "\\" and cursor + 1 < length:
-                    following = text[cursor + 1]
-                    if following == '"':
-                        parts.append('"')
-                    elif following == "\n":
-                        line += 1  # line continuation
-                    elif following == "\r" and text.startswith("\n", cursor + 2):
-                        line += 1
-                        cursor += 1
-                    else:
-                        parts.append("\\" + following)
-                    cursor += 2
-                    continue
-                if current == '"':
-                    break
-                if current == "\n":
-                    line += 1
-                parts.append(current)
-                cursor += 1
-            push("str", "".join(parts), start_line)
-            position = cursor + 1
-            continue
-        if char == "<":
-            start_line = line
-            depth, cursor = 0, position
-            while True:
-                if cursor >= length:
-                    _fail(f"line {start_line}: unterminated HTML label")
-                current = text[cursor]
-                if current == "<":
-                    depth += 1
-                elif current == ">":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                elif current == "\n":
-                    line += 1
-                cursor += 1
-            push("html", text[position + 1 : cursor], start_line)
-            position = cursor + 1
-            continue
-        number = NUMERAL.match(text, position)
-        if number and (char.isdigit() or char in ".-"):
-            push("id", number.group(0), line)
-            position = number.end()
-            continue
-        bare = BARE_ID.match(text, position)
-        if bare:
-            push("id", bare.group(0), line)
-            position = bare.end()
-            continue
-        _fail(f"line {line}: unexpected character {char!r}" if char.isprintable() and ord(char) < 128
-              else f"line {line}: unexpected character U+{ord(char):04X}")
-    return tokens
-
-
-# --------------------------------------------------------------------------- #
-# Labels
-# --------------------------------------------------------------------------- #
-
-
-def _flatten_html(value: str) -> str:
-    text = re.sub(r"<br\s*/?>", "\n", value, flags=re.I)
-    text = re.sub(r"</(?:tr|p|div)\s*>", "\n", text, flags=re.I)
-    text = re.sub(r"</t[dh]\s*>", " ", text, flags=re.I)
-    text = re.sub(r"<[^>]*>", "", text)
-    text = html.unescape(text)
-    lines = [" ".join(part.split()) for part in text.splitlines()]
-    return "\n".join(part for part in lines if part)
-
-
-def _escaped_text(value: str, names: dict[str, str]) -> str:
-    """Expand DOT escString sequences without interpreting anything else."""
-
-    def replace(match: re.Match[str]) -> str:
-        code = match.group(1)
-        if code in "nlr":
-            return "\n"
-        if code in names:
-            return names[code]
-        if code == "\\":
-            return "\\"
-        return code
-
-    text = re.sub(r"\\(.)", replace, value, flags=re.S)
-    text = html.unescape(text)
-    return "\n".join(" ".join(part.split()) for part in text.splitlines()).strip()
-
-
-def _bounded(text: str) -> str:
-    return text if len(text) <= MAX_LABEL_CHARS else text[:MAX_LABEL_CHARS] + "…"
-
-
-def _record_fields(value: str) -> list[str]:
-    """Split a record label on `|`, dropping braces and `<port>` anchors."""
-    fields: list[str] = []
-    current: list[str] = []
-    index = 0
-    while index < len(value):
-        char = value[index]
-        if char == "\\" and index + 1 < len(value):
-            current.append(value[index + 1] if value[index + 1] in "{}|<> " else value[index : index + 2])
-            index += 2
-            continue
-        if char in "{}|":
-            fields.append("".join(current))
-            current = []
-        else:
-            current.append(char)
-        index += 1
-    fields.append("".join(current))
-    cleaned = []
-    for item in fields:
-        item = re.sub(r"^\s*<[^>]*>", "", item)
-        item = item.replace("\\n", " ").replace("\\l", " ").replace("\\r", " ")
-        item = " ".join(html.unescape(item).split())
-        if item:
-            cleaned.append(item)
-    return cleaned
-
-
-# --------------------------------------------------------------------------- #
-# Parser
-# --------------------------------------------------------------------------- #
+# --- the grammar -------------------------------------------------------------
 
 
 @dataclass
@@ -406,11 +289,12 @@ class SourceBlock:
     strict: bool
 
 
-@dataclass
-class Scope:
+class Scope(NamedTuple):
+    """Defaults and containment in force between one pair of braces."""
+
     node: dict[str, Token]
     edge: dict[str, Token]
-    cluster: str | None
+    cluster: str | None = None
     # True only directly inside the cluster's braces, where `label=` names it.
     owns_cluster: bool = False
 
@@ -421,542 +305,439 @@ class Parser:
         self.tokens = tokens
         self.position = 0
         self.directed = diagram.kind == "digraph"
-        self.seen_edges: set[tuple[str, str]] = set()
+        self.seen_edges: set[tuple[str, ...]] = set()
         self.invisible_nodes: set[str] = set()
+        self.named: set[str] = set()  # nodes whose label the source chose
 
-    # -- token helpers ---------------------------------------------------- #
+    # tokens
 
     def peek(self, offset: int = 0) -> Token | None:
         index = self.position + offset
         return self.tokens[index] if index < len(self.tokens) else None
 
     def line(self) -> int:
-        token = self.peek() or (self.tokens[-1] if self.tokens else None)
-        return token.line if token else self.diagram.source_line
+        return (self.peek() or self.tokens[-1]).line
+
+    def at(self, value: str, offset: int = 0) -> bool:
+        token = self.peek(offset)
+        return token is not None and token.kind == "punct" and token.value == value
+
+    def at_keyword(self, *words: str) -> bool:
+        token = self.peek()
+        return token is not None and token.kind == "id" and token.value.casefold() in words
+
+    def at_edge(self) -> bool:
+        token = self.peek()
+        return token is not None and token.kind == "edgeop"
+
+    def accept(self, *values: str) -> bool:
+        if any(self.at(value) for value in values):
+            self.position += 1
+            return True
+        return False
 
     def take(self) -> Token:
         token = self.peek()
         if token is None:
-            _fail(f"line {self.line()}: unexpected end of graph")
+            raise ExtractError(f"line {self.line()}: unexpected end of graph")
         self.position += 1
         return token
 
-    def is_punct(self, value: str, offset: int = 0) -> bool:
-        token = self.peek(offset)
-        return token is not None and token.kind == "punct" and token.value == value
-
-    def is_keyword(self, value: str, offset: int = 0) -> bool:
-        token = self.peek(offset)
-        return token is not None and token.kind == "id" and token.value.casefold() == value
-
-    def expect(self, value: str) -> Token:
+    def expect(self, value: str) -> None:
         token = self.take()
         if token.kind != "punct" or token.value != value:
-            _fail(f"line {token.line}: expected '{value}'")
-        return token
+            raise ExtractError(f"line {token.line}: expected '{value}'")
 
     def take_id(self) -> Token:
         token = self.take()
-        if token.kind not in {"id", "str", "html"} or (
-            token.kind == "id" and token.value.casefold() in KEYWORDS
-        ):
-            _fail(f"line {token.line}: expected an ID")
-        if token.kind == "str":
-            parts = [token.value]
-            while self.is_punct("+"):
-                self.position += 1
-                following = self.take()
-                if following.kind != "str":
-                    _fail(f"line {following.line}: '+' must join two quoted strings")
-                parts.append(following.value)
-            return Token("str", "".join(parts), token.line)
-        return token
+        if token.kind not in ID_KINDS or (
+                token.kind == "id" and token.value.casefold() in KEYWORDS):
+            raise ExtractError(f"line {token.line}: expected an ID")
+        if token.kind != "str":
+            return token
+        parts = [token.value]
+        while self.accept("+"):
+            following = self.take()
+            if following.kind != "str":
+                raise ExtractError(
+                    f"line {following.line}: '+' must join two quoted strings")
+            parts.append(following.value)
+        return Token("str", "".join(parts), token.line)
 
-    # -- grammar ---------------------------------------------------------- #
+    # statements
 
     def parse(self) -> None:
-        while self.is_keyword("strict") or self.is_keyword("graph") or self.is_keyword("digraph"):
+        while self.at_keyword("strict", "graph", "digraph"):
             self.position += 1
-            if self.is_punct("{"):
+            if self.at("{"):
                 break
-        if not self.is_punct("{"):
-            self.take_id()  # graph name, already recorded on the block
+        if not self.at("{"):
+            self.take_id()  # the graph's name is already on the block
         self.expect("{")
-        self.statements(Scope({}, {}, None), 1)
-        self.expect("}")
+        self.body(Scope({}, {}), 1)
 
-    def statements(self, scope: Scope, depth: int) -> set[str]:
+    def body(self, scope: Scope, depth: int) -> set[str]:
+        """Statements up to and including the closing brace; returns the nodes named."""
         if depth > MAX_NESTING:
-            _fail(f"line {self.line()}: subgraphs nested deeper than {MAX_NESTING}")
+            raise ExtractError(
+                f"line {self.line()}: subgraphs nested deeper than {MAX_NESTING}")
         members: set[str] = set()
-        while not self.is_punct("}"):
+        while not self.accept("}"):
             if self.peek() is None:
-                _fail(f"line {self.line()}: missing '}}'")
-            if self.is_punct(";"):
-                self.position += 1
+                raise ExtractError(f"line {self.line()}: missing '}}'")
+            if self.accept(";"):
                 continue
             members |= self.statement(scope, depth)
-            if self.is_punct(";"):
-                self.position += 1
+            self.accept(";")
         return members
 
     def statement(self, scope: Scope, depth: int) -> set[str]:
-        token = self.peek()
-        assert token is not None
-        lowered = token.value.casefold() if token.kind == "id" else ""
-        if lowered in {"graph", "node", "edge"} and self.is_punct("[", 1):
-            self.position += 1
-            attributes = self.attribute_lists()
-            if lowered == "graph":
-                self.graph_attributes(attributes, scope)
-            else:
-                target = scope.node if lowered == "node" else scope.edge
-                target.update(attributes)
-                self.count_discarded(attributes, NODE_CONTENT if lowered == "node" else EDGE_CONTENT)
+        token = self.tokens[self.position]
+        word = token.value.casefold() if token.kind == "id" else ""
+        if word in ("graph", "node", "edge"):
+            self.defaults(word, scope)
             return set()
-        if lowered in {"graph", "node", "edge"}:
-            _fail(f"line {token.line}: '{lowered}' must be followed by an attribute list")
-        if lowered in {"digraph", "strict"}:
-            _fail(f"line {token.line}: nested '{lowered}' is not allowed")
-        if lowered == "subgraph" or self.is_punct("{"):
+        if word in ("digraph", "strict"):
+            raise ExtractError(f"line {token.line}: nested '{word}' is not allowed")
+        if word == "subgraph" or self.at("{"):
             members = self.subgraph(scope, depth)
-            if self.peek() is not None and self.peek().kind == "edgeop":
-                self.edge_chain([members], token.line, scope, depth)
+            if self.at_edge():
+                self.edge_chain(members, scope, depth)
             return members
-        if token.kind in {"id", "str", "html"} and self.is_punct("=", 1):
+        if token.kind in ID_KINDS and self.at("=", 1):
             key = self.take_id()
             self.position += 1
-            value = self.take_id()
-            self.graph_attributes({key.value.casefold(): value}, scope)
+            self.graph_attributes({key.value.casefold(): self.take_id()}, scope)
             return set()
         node_id = self.node_reference()
-        if self.peek() is not None and self.peek().kind == "edgeop":
-            self.ensure_node(node_id, scope)
-            return self.edge_chain([{node_id}], token.line, scope, depth)
+        if self.at_edge():
+            self.mention(node_id, scope)
+            return self.edge_chain({node_id}, scope, depth)
         created = node_id not in self.diagram.node_map
         node = self.diagram.add_node(node_id, scope.cluster)
         attributes = dict(scope.node) if created else {}
-        if self.is_punct("["):
-            attributes.update(self.attribute_lists())
+        attributes.update(self.attribute_lists())
         self.apply_node(node, attributes)
         return {node_id}
 
-    def ensure_node(self, node_id: str, scope: Scope) -> None:
-        """Create a node with the scope's defaults, as Graphviz does on first mention."""
+    def defaults(self, word: str, scope: Scope) -> None:
+        line = self.take().line
+        if not self.at("["):
+            raise ExtractError(
+                f"line {line}: '{word}' must be followed by an attribute list")
+        attributes = self.attribute_lists()
+        if word == "graph":
+            self.graph_attributes(attributes, scope)
+            return
+        getattr(scope, word).update(attributes)
+        self.count_discarded(attributes, NODE_CONTENT if word == "node" else EDGE_CONTENT)
+
+    def mention(self, node_id: str, scope: Scope) -> None:
+        """An edge endpoint takes the scope's node defaults when it first appears."""
         created = node_id not in self.diagram.node_map
         node = self.diagram.add_node(node_id, scope.cluster)
-        if created and scope.node:
-            self.apply_node(node, dict(scope.node), count=False)
+        if created:
+            self.apply_node(node, scope.node, count=False)
 
     def node_reference(self) -> str:
         token = self.take_id()
-        node_id = token.value if token.kind != "html" else _flatten_html(token.value)
-        if self.is_punct(":"):
+        node_id = _flatten_html(token.value) if token.kind == "html" else token.value
+        if self.accept(":"):
             self.diagram.discarded["ports"] += 1
-            self.position += 1
             self.take_id()
-            if self.is_punct(":"):
-                self.position += 1
+            if self.accept(":"):
                 self.take_id()
         return node_id
 
     def subgraph(self, scope: Scope, depth: int) -> set[str]:
         name = ""
-        if self.is_keyword("subgraph"):
+        if self.at_keyword("subgraph"):
             self.position += 1
-            if not self.is_punct("{"):
-                name_token = self.take_id()
-                name = name_token.value
+            if not self.at("{"):
+                name = self.take_id().value
         self.expect("{")
         cluster = scope.cluster
         if name.casefold().startswith("cluster"):
             node = self.diagram.add_node(name, scope.cluster, container=True)
             node.shape = "container"
-            if name not in self.diagram._explicit_labels:
+            if name not in self.named:
                 node.label = re.sub(r"^cluster[_\-\s]*", "", name, flags=re.I) or name
             cluster = name
         inner = Scope(dict(scope.node), dict(scope.edge), cluster, cluster != scope.cluster)
-        members = self.statements(inner, depth + 1)
-        self.expect("}")
-        return members
+        return self.body(inner, depth + 1)
 
     def attribute_lists(self) -> dict[str, Token]:
         attributes: dict[str, Token] = {}
-        while self.is_punct("["):
-            self.position += 1
-            while not self.is_punct("]"):
+        while self.accept("["):
+            while not self.accept("]"):
                 if self.peek() is None:
-                    _fail(f"line {self.line()}: missing ']'")
+                    raise ExtractError(f"line {self.line()}: missing ']'")
                 key = self.take_id()
-                if self.is_punct("="):
-                    self.position += 1
-                    value = self.take_id()
-                else:
-                    value = Token("id", "true", key.line)
+                value = self.take_id() if self.accept("=") else Token("id", "true", key.line)
                 attributes[key.value.casefold()] = value
-                if self.is_punct(",") or self.is_punct(";"):
-                    self.position += 1
-            self.expect("]")
+                self.accept(",", ";")
         return attributes
 
+    # attributes
+
     def count_discarded(self, attributes: dict[str, Token], content: set[str]) -> None:
-        if any(key in LINK_ATTRIBUTES for key in attributes):
+        keys = set(attributes)
+        if keys & LINK_ATTRIBUTES:
             self.diagram.discarded["click_handlers"] += 1
-        if any(key not in content and key not in LINK_ATTRIBUTES for key in attributes):
+        if keys - content - LINK_ATTRIBUTES:
             self.diagram.discarded["style_directives"] += 1
 
     def graph_attributes(self, attributes: dict[str, Token], scope: Scope) -> None:
         for key, token in attributes.items():
             if key == "label":
-                text = self.label_text(token, {"G": self.diagram.name})
-                if scope.cluster is None:
-                    if text:
-                        self.diagram.meta["title"] = text
-                elif not scope.owns_cluster:
-                    self.diagram.discarded["style_directives"] += 1
-                else:
-                    cluster = self.diagram.node_map[scope.cluster]
-                    if text:
-                        cluster.label = text
-                        self.diagram._explicit_labels.add(scope.cluster)
+                self.graph_label(token, scope)
             elif key == "rankdir" and scope.cluster is None:
-                value = token.value.upper()
-                self.diagram.direction = {"TB": "TD", "LR": "LR", "RL": "RL", "BT": "BT"}.get(value, "TD")
+                self.diagram.direction = DIRECTIONS.get(token.value.upper(), "TD")
             elif key in LINK_ATTRIBUTES:
                 self.diagram.discarded["click_handlers"] += 1
             else:
                 self.diagram.discarded["style_directives"] += 1
 
-    def label_text(self, token: Token, names: dict[str, str]) -> str:
-        if token.kind == "html":
-            return _bounded(_flatten_html(token.value))
-        return _bounded(_escaped_text(token.value, names))
+    def graph_label(self, token: Token, scope: Scope) -> None:
+        """It titles the graph or names a cluster; in a plain subgraph it is styling."""
+        text = _label(token, {"G": self.diagram.name})
+        if scope.cluster is None:
+            if text:
+                self.diagram.meta["title"] = text
+        elif not scope.owns_cluster:
+            self.diagram.discarded["style_directives"] += 1
+        elif text:
+            self.diagram.node_map[scope.cluster].label = text
+            self.named.add(scope.cluster)
 
-    def apply_node(self, node: Node, attributes: dict[str, Token], count: bool = True) -> None:
-        if not attributes:
-            return
+    def apply_node(self, node: TextNode, attributes: dict[str, Token],
+                   count: bool = True) -> None:
         if count:
             self.count_discarded(attributes, NODE_CONTENT)
-        shape_token = attributes.get("shape")
-        shape_name = shape_token.value.casefold() if shape_token else ""
-        if shape_token is not None and not node.container:
-            node.shape = SHAPES.get(shape_name, "rect")
-        style = attributes.get("style")
-        if style is not None and "invis" in style.value.casefold():
+        shape = attributes["shape"].value.casefold() if "shape" in attributes else None
+        if shape is not None and not node.container:
+            node.shape = SHAPES.get(shape, "rect")
+        if "style" in attributes and "invis" in attributes["style"].value.casefold():
             self.invisible_nodes.add(node.id)
             node.shape = "invisible"
-        label = attributes.get("label")
-        if label is not None and not node.container:
-            if shape_name in {"record", "mrecord"} and label.kind != "html":
-                fields = _record_fields(label.value.replace("\\N", node.id))
-                if fields:
-                    node.label = _bounded(fields[0])
-                    node.fields = [_bounded(item) for item in fields[1:]]
+        names = {"N": node.id, "G": self.diagram.name}
+        if "label" in attributes and not node.container:
+            label = attributes["label"]
+            if shape in ("record", "mrecord") and label.kind != "html":
+                if cells := _record_fields(label.value.replace("\\N", node.id)):
+                    node.label, *node.fields = map(_bounded, cells)
             else:
-                text = self.label_text(label, {"N": node.id, "G": self.diagram.name})
-                node.label = text
-            self.diagram._explicit_labels.add(node.id)
-        xlabel = attributes.get("xlabel")
-        if xlabel is not None:
-            text = self.label_text(xlabel, {"N": node.id, "G": self.diagram.name})
+                node.label = _label(label, names)
+            self.named.add(node.id)
+        if "xlabel" in attributes:
+            text = _label(attributes["xlabel"], names)
             if text and f"xlabel: {text}" not in node.fields:
                 node.fields.append(f"xlabel: {text}")
 
-    def edge_chain(self, first: list[set[str]], line: int, scope: Scope, depth: int) -> set[str]:
-        groups = list(first)
-        while self.peek() is not None and self.peek().kind == "edgeop":
+    # edges
+
+    def edge_chain(self, first: set[str], scope: Scope, depth: int) -> set[str]:
+        groups = [first]
+        while self.at_edge():
             operator = self.take()
-            if self.directed and operator.value == "--":
-                _fail(f"line {operator.line}: '--' edge in a digraph")
-            if not self.directed and operator.value == "->":
-                _fail(f"line {operator.line}: '->' edge in an undirected graph")
-            if self.is_keyword("subgraph") or self.is_punct("{"):
+            if operator.value != ("->" if self.directed else "--"):
+                graph = "a digraph" if self.directed else "an undirected graph"
+                raise ExtractError(
+                    f"line {operator.line}: '{operator.value}' edge in {graph}")
+            if self.at_keyword("subgraph") or self.at("{"):
                 groups.append(self.subgraph(scope, depth))
             else:
                 node_id = self.node_reference()
-                self.ensure_node(node_id, scope)
+                self.mention(node_id, scope)
                 groups.append({node_id})
-        attributes = dict(scope.edge)
-        if self.is_punct("["):
-            attributes.update(self.attribute_lists())
-        if attributes:
-            self.count_discarded(attributes, EDGE_CONTENT)
+        attributes = {**scope.edge, **self.attribute_lists()}
+        self.count_discarded(attributes, EDGE_CONTENT)
         order = {node.id: index for index, node in enumerate(self.diagram.nodes)}
         for sources, targets in zip(groups, groups[1:]):
-            for source in sorted(sources, key=order.get):
-                for target in sorted(targets, key=order.get):
-                    self.add_edge(source, target, attributes)
-        members: set[str] = set()
-        for group in groups:
-            members |= group
-        return members
+            targets = sorted(targets, key=order.__getitem__)
+            for source in sorted(sources, key=order.__getitem__):
+                for target in targets:
+                    self.connect(source, target, attributes)
+        return set().union(*groups)
 
-    def add_edge(self, source: str, target: str, attributes: dict[str, Token]) -> None:
-        style_token = attributes.get("style")
-        style_value = style_token.value.casefold() if style_token else ""
-        if "invis" in style_value:
+    def connect(self, source: str, target: str, attributes: dict[str, Token]) -> None:
+        def value(key: str, default: str) -> str:
+            return attributes[key].value.casefold() if key in attributes else default
+
+        styles = value("style", "")
+        if "invis" in styles:
             self.diagram.discarded["layout_edges"] += 1
             return
         if self.diagram.strict:
-            key = (source, target) if self.directed else tuple(sorted((source, target)))
-            if key in self.seen_edges:
+            pair = (source, target) if self.directed else tuple(sorted((source, target)))
+            if pair in self.seen_edges:
                 return
-            self.seen_edges.add(key)
+            self.seen_edges.add(pair)
+        joint = "->" if self.directed else "--"
         names = {"T": source, "H": target, "G": self.diagram.name,
-                 "E": f"{source}{'->' if self.directed else '--'}{target}"}
-        label = ""
-        for key in ("label", "xlabel"):
-            if key in attributes:
-                label = self.label_text(attributes[key], names)
-                if label:
-                    break
-        ends = [
-            f"{key[:-5]} '{self.label_text(attributes[key], names)}'"
-            for key in ("taillabel", "headlabel")
-            if key in attributes and self.label_text(attributes[key], names)
-        ]
-        if ends and len(self.diagram.notes) < 200:
+                 "E": f"{source}{joint}{target}"}
+        text = {key: _label(attributes[key], names)
+                for key in ("label", "xlabel", "taillabel", "headlabel") if key in attributes}
+        ends = [f"{end} '{text[end + 'label']}'" for end in ("tail", "head")
+                if text.get(end + "label")]
+        if ends and len(self.diagram.notes) < MAX_END_NOTES:
             self.diagram.notes.append(f"edge {source} → {target} ends: {', '.join(ends)}")
-        style = next((EDGE_STYLES[part] for part in re.split(r"[\s,]+", style_value) if part in EDGE_STYLES), "solid")
-        direction = attributes["dir"].value.casefold() if "dir" in attributes else ("forward" if self.directed else "none")
-        head = attributes["arrowhead"].value.casefold() if "arrowhead" in attributes else "normal"
-        tail = attributes["arrowtail"].value.casefold() if "arrowtail" in attributes else "normal"
+        direction = value("dir", "forward" if self.directed else "none")
+        head = value("arrowhead", "normal")
         if direction == "back":
-            source, target = target, source
-            head = tail
+            source, target, head = target, source, value("arrowtail", "normal")
         arrowhead = ARROWHEADS.get(re.sub(r"^[lr]", "", head), "arrow")
-        undirected = direction == "none"
-        if undirected:
-            arrowhead = "none"
         self.diagram.add_edge(
-            source,
-            target,
-            label=label,
-            style=style,
-            arrowhead=arrowhead,
+            source, target,
+            label=text.get("label") or text.get("xlabel") or "",
+            style=next((EDGE_STYLES[part] for part in re.split(r"[\s,]+", styles)
+                        if part in EDGE_STYLES), "solid"),
+            arrowhead="none" if direction == "none" else arrowhead,
             bidirectional=direction == "both",
-            undirected=undirected,
+            undirected=direction == "none",
         )
 
 
-def split_blocks(tokens: list[Token], start_index: int, source_line: int) -> list[SourceBlock]:
+# --- files -------------------------------------------------------------------
+
+
+def split_blocks(tokens: list[Token], start_index: int = 0) -> list[SourceBlock]:
+    """Cut the token stream into graphs by matching each one's braces."""
     blocks: list[SourceBlock] = []
-    position = 0
-    while position < len(tokens):
-        start = position
-        strict = False
-        token = tokens[position]
-        if token.kind == "id" and token.value.casefold() == "strict":
-            strict = True
-            position += 1
-        if position >= len(tokens) or tokens[position].kind != "id" or tokens[position].value.casefold() not in {"graph", "digraph"}:
-            line = tokens[position].line if position < len(tokens) else token.line
-            _fail(f"line {line}: expected 'graph' or 'digraph'")
-        kind = tokens[position].value.casefold()
+    position, total = 0, len(tokens)
+
+    def word(at: int) -> str:
+        return tokens[at].value.casefold() if at < total and tokens[at].kind == "id" else ""
+
+    while position < total:
+        start, first = position, tokens[position]
+        strict = word(position) == "strict"
+        position += strict
+        kind = word(position)
+        if kind not in ("graph", "digraph"):
+            line = tokens[position].line if position < total else first.line
+            raise ExtractError(f"line {line}: expected 'graph' or 'digraph'")
         position += 1
         name = ""
-        if position < len(tokens) and tokens[position].kind in {"id", "str", "html"}:
-            name = tokens[position].value if tokens[position].kind != "html" else _flatten_html(tokens[position].value)
+        if position < total and tokens[position].kind in ID_KINDS:
+            token = tokens[position]
+            name = _flatten_html(token.value) if token.kind == "html" else token.value
             position += 1
-        if position >= len(tokens) or tokens[position].kind != "punct" or tokens[position].value != "{":
-            _fail(f"line {token.line}: expected '{{' after the graph header")
+        if not (position < total and tokens[position][:2] == ("punct", "{")):
+            raise ExtractError(f"line {first.line}: expected '{{' after the graph header")
         depth = 0
-        while position < len(tokens):
-            current = tokens[position]
-            if current.kind == "punct" and current.value == "{":
-                depth += 1
-                if depth > MAX_NESTING + 1:
-                    _fail(f"line {current.line}: subgraphs nested deeper than {MAX_NESTING}")
-            elif current.kind == "punct" and current.value == "}":
-                depth -= 1
-                if depth == 0:
-                    position += 1
-                    break
-            position += 1
+        for position in range(position, total):
+            token = tokens[position]
+            if token.kind != "punct" or token.value not in "{}":
+                continue
+            depth += 1 if token.value == "{" else -1
+            if depth > MAX_NESTING + 1:
+                raise ExtractError(
+                    f"line {token.line}: subgraphs nested deeper than {MAX_NESTING}")
+            if depth == 0:
+                break
         else:
-            _fail(f"line {token.line}: graph is missing its closing '}}'")
-        blocks.append(
-            SourceBlock(start_index + len(blocks), tokens[start:position], token.line, kind, name, strict)
-        )
+            raise ExtractError(f"line {first.line}: graph is missing its closing '}}'")
+        position += 1
+        blocks.append(SourceBlock(start_index + len(blocks), tokens[start:position],
+                                  first.line, kind, name, strict))
     return blocks
 
 
-def _read_bounded(path: Path) -> str:
-    try:
-        with path.open("rb") as source:
-            data = source.read(MAX_SOURCE_BYTES + 1)
-    except OSError as error:
-        _fail(f"{path}: {error.strerror or 'cannot read'}")
-    if len(data) > MAX_SOURCE_BYTES:
-        _fail(f"source exceeds the {MAX_SOURCE_BYTES // (1024 * 1024)} MiB limit")
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        _fail(f"{path.name}: source is not valid UTF-8 text")
-
-
-FENCE = re.compile(r"^(\s{0,3})(`{3,}|~{3,})\s*([\w-]*)[^\n]*$")
+def _markdown_blocks(text: str) -> list[SourceBlock]:
+    blocks: list[SourceBlock] = []
+    lines = iter(enumerate(text.splitlines(), 1))
+    for number, line in lines:
+        fence = FENCE.match(line)
+        if not fence:
+            continue
+        marker, language = fence.group(1), fence.group(2).casefold()
+        body: list[str] = []
+        for _, inner in lines:  # consumes the closing fence too
+            if inner.strip().startswith(marker):
+                break
+            body.append(inner)
+        if language in FENCE_LANGUAGES:
+            blocks += split_blocks(tokenize("\n".join(body), number + 1), len(blocks))
+    return blocks
 
 
 def load_blocks(path: Path) -> list[SourceBlock]:
-    text = _read_bounded(path)
-    if path.suffix.casefold() not in MARKDOWN_SUFFIXES:
-        blocks = split_blocks(tokenize(text), 0, 1)
+    text = read_text(path, MAX_SOURCE_BYTES, lambda error: error.strerror or "cannot read")
+    if path.suffix.casefold() in MARKDOWN_SUFFIXES:
+        blocks = _markdown_blocks(text)
     else:
-        blocks = []
-        lines = text.splitlines()
-        index = 0
-        while index < len(lines):
-            match = FENCE.match(lines[index])
-            if not match:
-                index += 1
-                continue
-            marker, language = match.group(2), match.group(3).casefold()
-            body_start = index + 1
-            end = body_start
-            while end < len(lines) and not lines[end].strip().startswith(marker):
-                end += 1
-            if language in FENCE_LANGUAGES:
-                body = "\n".join(lines[body_start:end])
-                blocks.extend(split_blocks(tokenize(body, body_start + 1), len(blocks), body_start + 1))
-            index = end + 1
+        blocks = split_blocks(tokenize(text))
     if not blocks:
-        _fail("no DOT graph found (expected 'graph' or 'digraph', or a ```dot fence in Markdown)")
+        raise ExtractError("no DOT graph found (expected 'graph' or 'digraph', "
+                           "or a ```dot fence in Markdown)")
     return blocks
 
 
 def parse_block(block: SourceBlock) -> Diagram:
-    diagram = Diagram(block.index, block.kind, block.source_line, name=block.name, strict=block.strict)
+    diagram = Diagram(block.index, block.kind, block.source_line,
+                      name=block.name, strict=block.strict)
     if block.name:
         diagram.meta["graph id"] = _bounded(block.name)
     parser = Parser(diagram, block.tokens)
     parser.parse()
-    if parser.invisible_nodes:
-        diagram.notes.append(
-            f"{len(parser.invisible_nodes)} invisible node(s) (style=invis) are layout spacers; drop them unless an edge needs them"
-        )
-    if diagram.discarded["layout_edges"]:
-        diagram.notes.append(f"{diagram.discarded['layout_edges']} invisible edge(s) dropped as layout-only")
-    if diagram.discarded["ports"]:
-        diagram.notes.append(f"{diagram.discarded['ports']} port reference(s) collapsed to their node")
-    _finalize_degrees(diagram)
+    dropped = diagram.discarded
+    for count, note in (
+        (len(parser.invisible_nodes), "invisible node(s) (style=invis) are layout spacers; "
+                                      "drop them unless an edge needs them"),
+        (dropped["layout_edges"], "invisible edge(s) dropped as layout-only"),
+        (dropped["ports"], "port reference(s) collapsed to their node"),
+    ):
+        if count:
+            diagram.notes.append(f"{count} {note}")
+    count_links(diagram.node_map, diagram.edges)
     return diagram
 
 
-# --------------------------------------------------------------------------- #
-# Analysis and output (same shape as mermaid_extract.py)
-# --------------------------------------------------------------------------- #
+# --- analysis and output -----------------------------------------------------
 
 
-def _finalize_degrees(diagram: Diagram) -> None:
-    nodes = diagram.node_map
-    for edge in diagram.edges:
-        if edge.source in nodes:
-            nodes[edge.source].out_degree += 1
-        if edge.target in nodes:
-            nodes[edge.target].in_degree += 1
-
-
-def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
-    adjacency: dict[str, list[str]] = {node.id: [] for node in nodes}
-    for edge in edges:
-        if edge.source in adjacency and edge.target in adjacency and not edge.undirected:
-            adjacency[edge.source].append(edge.target)
-    WHITE, GREY, BLACK = 0, 1, 2
-    colors = {node.id: WHITE for node in nodes}
-
-    def visit(start: str) -> bool:
-        stack: list[tuple[str, Any]] = [(start, iter(adjacency[start]))]
-        colors[start] = GREY
-        while stack:
-            node_id, targets = stack[-1]
-            for target in targets:
-                if colors.get(target, BLACK) == GREY:
-                    return True
-                if colors.get(target, BLACK) == WHITE:
-                    colors[target] = GREY
-                    stack.append((target, iter(adjacency.get(target, []))))
-                    break
-            else:
-                colors[node_id] = BLACK
-                stack.pop()
-        return False
-
-    return any(colors[node.id] == WHITE and visit(node.id) for node in nodes)
-
-
-def _type_candidates(diagram: Diagram, shapes: dict[str, int], clusters: int) -> list[str]:
+def _type_candidates(diagram: Diagram, shapes: dict[str, int], groups: int) -> list[str]:
     records = shapes.get("record", 0)
-    leaves = sum(count for shape, count in shapes.items() if shape != "container")
-    if records and records * 2 >= leaves:
-        uml = any(edge.arrowhead in {"inheritance", "realization"} for edge in diagram.edges) or any(
-            "(" in item for node in diagram.nodes for item in node.fields
-        )
-        return ["UML class", "ER / data model"] if uml else ["ER / data model", "UML class"]
+    if records and records * 2 >= len(diagram.nodes) - shapes.get("container", 0):
+        uml = (any(edge.arrowhead == "inheritance" for edge in diagram.edges)
+               or any("(" in item for node in diagram.nodes for item in node.fields))
+        both = ["UML class", "ER / data model"]
+        return both if uml else both[::-1]
     if diagram.kind == "graph":
         return ["architecture", "dependency graph"]
-    candidates: list[str] = []
-    if shapes.get("rhombus"):
-        candidates.append("flowchart")
-    if clusters:
-        candidates.append("architecture")
-    candidates += ["dependency graph", "flowchart", "architecture"]
-    return list(dict.fromkeys(candidates))
+    hints = ["flowchart"] if shapes.get("rhombus") else []
+    hints += ["architecture"] if groups else []
+    return list(dict.fromkeys([*hints, "dependency graph", "flowchart", "architecture"]))
 
 
 def analyze(diagram: Diagram) -> dict[str, Any]:
-    containers = [node for node in diagram.nodes if node.container or node.children]
-    leaves = [node for node in diagram.nodes if not (node.container or node.children)]
-    shapes: dict[str, int] = {}
-    for node in diagram.nodes:
-        shapes[node.shape] = shapes.get(node.shape, 0) + 1
-
-    def name(node: Node) -> str:
-        return node.label.replace("\n", " · ") or node.id
-
-    hubs = [
-        {"id": node.id, "label": name(node), "degree": node.in_degree + node.out_degree}
-        for node in sorted(leaves, key=lambda item: (item.in_degree + item.out_degree, item.id), reverse=True)[:5]
-        if node.in_degree + node.out_degree > 0
-    ]
-    directed = diagram.kind == "digraph"
-    entry_points = [name(node) for node in leaves if directed and node.out_degree and not node.in_degree]
-    terminals = [name(node) for node in leaves if directed and node.in_degree and not node.out_degree]
-    orphans = [
-        name(node) for node in leaves
-        if not node.in_degree and not node.out_degree and node.shape != "invisible"
-    ]
-    candidates = _type_candidates(diagram, shapes, len(containers))
-    node_budget, edge_budget = BUDGETS.get(candidates[0], DEFAULT_BUDGET)
-    collapsible = [
-        {
-            "id": node.id,
-            "label": name(node),
-            "children": len(node.children),
-            "child_labels": [name(diagram.node_map[child]) for child in node.children if child in diagram.node_map][:8],
-        }
-        for node in containers
-        if node.children
-    ]
-    collapsible.sort(key=lambda item: item["children"], reverse=True)
-    drawable = sum(1 for node in leaves if node.shape != "invisible")
+    facts = graph_facts(diagram.nodes, diagram.edges)
+    leaves = facts["leaves"]
+    drawable = sum(node.shape != "invisible" for node in leaves)
+    # Only a digraph says which way things flow.
+    flowing = leaves if diagram.kind == "digraph" else []
+    candidates = _type_candidates(diagram, facts["shapes"], facts["containers"])
+    node_budget, edge_budget = (9, 14) if candidates[0] == "dependency graph" else (9, 12)
     return {
         "nodes_total": len(diagram.nodes),
         "nodes_drawable": drawable,
-        "containers": len(containers),
+        "containers": facts["containers"],
         "leaves": len(leaves),
         "edges_total": len(diagram.edges),
-        "edges_labeled": sum(bool(edge.label) for edge in diagram.edges),
+        "edges_labeled": facts["edges_labeled"],
         "edges_dangling": 0,
-        "max_depth": max((node.depth for node in diagram.nodes), default=0),
-        "shapes": dict(sorted(shapes.items(), key=lambda item: (-item[1], item[0]))),
-        "has_cycle": _has_cycle(diagram.nodes, diagram.edges),
-        "hubs": hubs,
-        "entry_points": entry_points[:6],
-        "terminals": terminals[:6],
-        "orphans": orphans[:6],
+        "max_depth": facts["max_depth"],
+        "shapes": facts["shape_order"],
+        "has_cycle": loops((edge.source, edge.target) for edge in diagram.edges
+                           if not edge.undirected),
+        "hubs": facts["hubs"],
+        "entry_points": [text_name(n) for n in flowing if n.out_degree and not n.in_degree][:6],
+        "terminals": [text_name(n) for n in flowing if n.in_degree and not n.out_degree][:6],
+        "orphans": [text_name(n) for n in leaves
+                    if not link_count(n) and n.shape != "invisible"][:6],
         "type_candidates": candidates,
-        "collapsible_groups": collapsible[:8],
+        "collapsible_groups": facts["collapsible_groups"],
         "node_budget": node_budget,
         "edge_budget": edge_budget,
         "over_node_budget": drawable > node_budget,
@@ -964,183 +745,69 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
     }
 
 
-def _escape_markdown(text: str) -> str:
-    encoded = html.escape(text, quote=False)
-    return re.sub(r"([\\`*{}\[\]()#+\-.!_|>])", r"\\\1", encoded)
-
-
-def _escape_table(text: str) -> str:
-    return _escape_markdown(text.replace("\n", " ⏎ "))
-
-
-def _block_summary(block: SourceBlock, selected: list[Diagram]) -> str:
-    diagram = next((item for item in selected if item.index == block.index), None)
-    if diagram is None:
-        try:
-            diagram = parse_block(block)
-        except ExtractError as error:
-            return f"[{block.index}] unparsed: {_escape_markdown(str(error))}"
-    return f"[{diagram.index}] {diagram.kind} ({len(diagram.nodes)}n/{len(diagram.edges)}e)"
+def _summary(diagram: Diagram) -> list[str]:
+    info = analyze(diagram)
+    out = [
+        "",
+        f"## Diagram {diagram.index} — {diagram.kind}" + (" (strict)" if diagram.strict else ""),
+        "",
+        "- source layout: discarded (positions, sizes, ranks ignored); "
+        f"direction: {diagram.direction}",
+        *count_lines(info),
+    ]
+    if diagram.meta:
+        out.append("- meta: " + "; ".join(f"{k}: {cell(v)}" for k, v in diagram.meta.items()))
+    styles, links = (diagram.discarded[key] for key in ("style_directives", "click_handlers"))
+    if styles or links:
+        out.append(f"- discarded: {styles} style/layout attribute list(s), "
+                   f"{links} link/tooltip attribute list(s)")
+    if diagram.notes:
+        out.append(f"- notes: {listed(diagram.notes[:8], '; ')}")
+    return out + finding_lines(info)
 
 
 def digest(path: Path, blocks: list[SourceBlock], selected: list[Diagram], max_rows: int) -> str:
-    output = [f"# DOT IR — {path.name}", ""]
-    output.append(f"{len(blocks)} diagram(s): " + ", ".join(_block_summary(block, selected) for block in blocks))
+    out = [f"# DOT IR — {path.name}", "", block_list(blocks, selected, parse_block)]
     for diagram in selected:
-        info = analyze(diagram)
-        output.extend(
-            [
-                "",
-                f"## Diagram {diagram.index} — {diagram.kind}" + (" (strict)" if diagram.strict else ""),
-                "",
-                f"- source layout: discarded (positions, sizes, ranks ignored); direction: {diagram.direction}",
-                f"- nodes: {info['nodes_total']} total / {info['nodes_drawable']} drawable / "
-                f"{info['containers']} containers, depth {info['max_depth']}",
-                f"- edges: {info['edges_total']} ({info['edges_labeled']} labeled, "
-                f"{info['edges_dangling']} dangling), cycle: {info['has_cycle']}",
-                f"- shapes: {info['shapes']}",
-                f"- type candidates: {', '.join(info['type_candidates'])}",
-                f"- budget: nodes {'OVER' if info['over_node_budget'] else 'ok'} (max {info['node_budget']}), "
-                f"edges {'OVER' if info['over_edge_budget'] else 'ok'} (max {info['edge_budget']})",
-            ]
-        )
-        if diagram.meta:
-            output.append("- meta: " + "; ".join(f"{key}: {_escape_table(value)}" for key, value in diagram.meta.items()))
-        if diagram.discarded["style_directives"] or diagram.discarded["click_handlers"]:
-            output.append(
-                f"- discarded: {diagram.discarded['style_directives']} style/layout attribute list(s), "
-                f"{diagram.discarded['click_handlers']} link/tooltip attribute list(s)"
-            )
-        if diagram.notes:
-            output.append(f"- notes: {'; '.join(_escape_markdown(note) for note in diagram.notes[:8])}")
-        if info["hubs"]:
-            output.append(
-                "- hubs (focal candidates): "
-                + ", ".join(f"{_escape_markdown(hub['label'])}({hub['degree']})" for hub in info["hubs"])
-            )
-        if info["entry_points"]:
-            output.append(f"- entry points: {', '.join(_escape_markdown(label) for label in info['entry_points'])}")
-        if info["terminals"]:
-            output.append(f"- terminals: {', '.join(_escape_markdown(label) for label in info['terminals'])}")
-        if info["orphans"]:
-            output.append(f"- unconnected: {', '.join(_escape_markdown(label) for label in info['orphans'])}")
-        if info["collapsible_groups"]:
-            output.append("- collapsible groups (simplify here first):")
-            for group in info["collapsible_groups"]:
-                output.append(
-                    f"  - {_escape_markdown(group['label'])} — {group['children']} children: "
-                    + ", ".join(_escape_markdown(label) for label in group["child_labels"])
-                )
-        output.extend(["", "### Nodes", "", "| id | label | shape | depth | parent | deg | fields |",
-                       "|---|---|---|---|---|---|---|"])
-        for node in diagram.nodes[:max_rows]:
-            output.append(
-                f"| {_escape_table(node.id)} | {_escape_table(node.label)} | {node.shape} | "
-                f"{node.depth} | {_escape_table(node.parent) if node.parent else '-'} | "
-                f"{node.in_degree}/{node.out_degree} | {_escape_table('; '.join(node.fields)) or '-'} |"
-            )
-        if len(diagram.nodes) > max_rows:
-            output.append(f"| … | +{len(diagram.nodes) - max_rows} more (use --json) | | | | | |")
-        output.extend(["", "### Edges", "", "| source | target | label | style |", "|---|---|---|---|"])
-        names = {node.id: node.label.split("\n")[0] for node in diagram.nodes}
-        for edge in diagram.edges[:max_rows]:
-            marks = [edge.style, edge.arrowhead]
-            if edge.bidirectional:
-                marks.append("bidir")
-            if edge.undirected:
-                marks.append("undirected")
-            output.append(
-                f"| {_escape_table(names.get(edge.source, edge.source))} | "
-                f"{_escape_table(names.get(edge.target, edge.target))} | "
-                f"{_escape_table(edge.label) or '-'} | {' '.join(marks)} |"
-            )
-        if len(diagram.edges) > max_rows:
-            output.append(f"| … | +{len(diagram.edges) - max_rows} more (use --json) | | |")
-    output.append("")
-    return "\n".join(output)
+        out += _summary(diagram)
+        out += graph_tables(diagram.nodes, diagram.edges, max_rows, parent=cell)
+    out.append("")
+    return "\n".join(out)
+
+
+def _record(diagram: Diagram) -> dict[str, Any]:
+    head = ("index", "kind", "strict", "source_line", "direction")
+    body = ("meta", "discarded", "unsupported_lines")
+    return {
+        **{key: getattr(diagram, key) for key in head},
+        "analysis": analyze(diagram),
+        **{key: getattr(diagram, key) for key in body},
+        "fragments": [],
+        "notes": diagram.notes,
+        "nodes": [asdict(node) for node in diagram.nodes],
+        "edges": [asdict(edge) for edge in diagram.edges],
+    }
 
 
 def to_json(path: Path, blocks: list[SourceBlock], selected: list[Diagram]) -> str:
-    return json.dumps(
-        {
-            "source": str(path),
-            "diagrams_total": len(blocks),
-            "diagrams": [
-                {
-                    "index": diagram.index,
-                    "kind": diagram.kind,
-                    "strict": diagram.strict,
-                    "source_line": diagram.source_line,
-                    "direction": diagram.direction,
-                    "analysis": analyze(diagram),
-                    "meta": diagram.meta,
-                    "discarded": diagram.discarded,
-                    "unsupported_lines": diagram.unsupported_lines,
-                    "fragments": [],
-                    "notes": diagram.notes,
-                    "nodes": [asdict(node) for node in diagram.nodes],
-                    "edges": [asdict(edge) for edge in diagram.edges],
-                }
-                for diagram in selected
-            ],
-        },
-        indent=2,
-        ensure_ascii=False,
-    )
-
-
-def select_blocks(blocks: list[SourceBlock], selector: str | None) -> list[SourceBlock]:
-    if selector is None:
-        return blocks[:1]
-    if selector == "all":
-        return blocks
-    if selector.isdigit():
-        index = int(selector)
-        selected = [block for block in blocks if block.index == index]
-        if not selected:
-            _fail(f"no diagram with index {index} (have 0..{len(blocks) - 1})")
-        return selected
-    _fail("--diagram must be an index or 'all'")
+    return graph_json(path, len(blocks), [_record(diagram) for diagram in selected])
 
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        return _run(argv)
-    except ExtractError as error:
-        print(f"dot_extract: {error}", file=sys.stderr)
+        run_text_import(
+            argv,
+            description=__doc__.split("\n")[0],
+            file_help=".dot or .gv file, or Markdown with dot/graphviz fences",
+            load=load_blocks, parse=parse_block, digest=digest, to_json=to_json,
+            reason=lambda error: error.strerror or "write failed")
+    except (ExtractError, RecursionError) as error:
+        reason = "input nests too deeply" if isinstance(error, RecursionError) else error
+        print(f"dot_extract: {reason}", file=sys.stderr)
         raise SystemExit(2) from None
-    except RecursionError:
-        print("dot_extract: input nests too deeply", file=sys.stderr)
-        raise SystemExit(2) from None
-
-
-def _run(argv: list[str] | None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("file", help=".dot or .gv file, or Markdown with dot/graphviz fences")
-    parser.add_argument("--diagram", help="diagram index or 'all' (default: first diagram)")
-    parser.add_argument("--json", action="store_true", help="emit the full IR as JSON")
-    parser.add_argument("--max-rows", type=int, default=40, help="rows per table in the Markdown digest (default 40)")
-    parser.add_argument("--out", help="write to this path instead of stdout")
-    args = parser.parse_args(argv)
-    if args.max_rows < 1:
-        _fail("--max-rows must be at least 1")
-    path = Path(args.file)
-    if not path.is_file():
-        _fail(f"{path}: no such file")
-    blocks = load_blocks(path)
-    selected = [parse_block(block) for block in select_blocks(blocks, args.diagram)]
-    output = to_json(path, blocks, selected) if args.json else digest(path, blocks, selected, args.max_rows)
-    if args.out:
-        try:
-            Path(args.out).write_text(output, encoding="utf-8")
-        except OSError as error:
-            _fail(f"cannot write {args.out}: {error.strerror or 'write failed'}")
-        print(f"wrote {args.out} ({len(output)} bytes)")
-    else:
-        sys.stdout.write(output if output.endswith("\n") else output + "\n")
     return 0
 
 
 if __name__ == "__main__":
-    _configure_stdout_utf8()
+    configure_stdout_utf8()
     raise SystemExit(main())

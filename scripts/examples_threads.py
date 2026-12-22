@@ -46,6 +46,6 @@ def requests(g):
 SPECS = [
     Spec("flowchart-threads", "Flowchart, counted", "One request in eight needs a manager", "Of 32 requests, the assistant answers 19 with a known answer, support answers 9, and 4 refunds over 50 euros go to a manager.",
          548, requests, "Each thread is one request. The questions split the bundle, so you see how many go each way.",
-         [("Slowest path", "coral", "4 wait for a manager", "Refunds over 50 euros take up to a day."), ("Assistant", "ink", "19 answered in a minute", "They have a known answer and never reach a person."),
+         [("Slowest path", "accent", "4 wait for a manager", "Refunds over 50 euros take up to a day."), ("Assistant", "ink", "19 answered in a minute", "They have a known answer and never reach a person."),
           ("Support", "muted", "9 need a person", "No known answer, and no large refund.")], "Sample data, 32 requests"),
 ]

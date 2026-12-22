@@ -105,19 +105,19 @@ def check_infra() -> None:
 
 def check_html(tmp: Path) -> None:
     same = delta(str(ARCH_HTML), str(ARCH_HTML))
-    require(len(same["components"]) == 5 and len(same["relationships"]) == 5, f"HTML read: {same['before']}")
+    require(len(same["components"]) == 6 and len(same["relationships"]) == 5, f"HTML read: {same['before']}")
     require(not same["ledger"] and any("no structural change" in n for n in same["notes"]), "identical HTML")
     labels = {r["id"]: r["label"] for r in same["relationships"]}
-    require(labels.get("rel-astro-origin-content-cms") == "QUERY", f"edge label through a group: {labels}")
+    require(labels.get("rel-locker-service-locker-panel") == "MQTT", f"edge label through a group: {labels}")
     require(all(r["evidence"] == "inferred" for r in same["relationships"]), "HTML edges are inferred")
     after = tmp / "after.html"
     after.write_text(ARCH_HTML.read_text(encoding="utf-8")
-                     .replace(">Cloudflare<", ">Fastly<").replace("assets · og images", "assets only"),
+                     .replace(">Text sender<", ">Mail sender<").replace("postgres 16", "postgres 18"),
                      encoding="utf-8")
     result = delta(str(ARCH_HTML), str(after))
     comps = by_id(result["components"])
-    require(comps["fastly"]["changes"] == ['label "Cloudflare" → "Fastly"'], "rename in place matches by bounds")
-    require(comps["content-cms"]["status"] == ["changed"], "sublabel change")
+    require(comps["mail-sender"]["changes"] == ['label "Text sender" → "Mail sender"'], "rename in place matches by bounds")
+    require(comps["bookings"]["status"] == ["changed"], "sublabel change")
     require(all(r["status"] == ["unchanged"] for r in result["relationships"]), "renamed box keeps its edges")
     expect_error([str(ARCH_HTML), str(DELTA_HTML)], "already an architecture-delta diagram")
     blank = tmp / "blank.html"

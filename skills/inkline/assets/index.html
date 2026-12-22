@@ -1,641 +1,264 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Inkline · Gallery</title>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <style>
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      :root {
-        --paper: #f5f4ed;
-        --paper-2: #efeee5;
-        --ink: #0b0d0b;
-        --muted: #52534e;
-        --soft: #65655c;
-        --rule: rgba(11, 13, 11, 0.12);
-        --rule-strong: rgba(11, 13, 11, 0.25);
-        --accent: #13a08b;
-        --sans: "IBM Plex Sans", system-ui, sans-serif;
-        --serif: "Fraunces", serif;
-        --mono: "IBM Plex Mono", ui-monospace, monospace;
-      }
-      html,
-      body {
-        height: 100%;
-      }
-      body {
-        font-family: var(--sans);
-        background: var(--paper);
-        color: var(--ink);
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-      }
-
-      .topbar {
-        padding: 1rem 1.25rem 0.625rem;
-        border-bottom: 1px solid var(--rule);
-        flex: 0 0 auto;
-      }
-      .title-row {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        margin-bottom: 0.75rem;
-        gap: 1rem;
-      }
-      .title-row h1 {
-        font-family: var(--serif);
-        font-size: 1.5rem;
-        font-weight: 400;
-        letter-spacing: -0.01em;
-        line-height: 1;
-      }
-      .title-row .meta {
-        font-family: var(--mono);
-        font-size: 0.66rem;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        color: var(--muted);
-      }
-      .title-row .open-raw {
-        font-family: var(--mono);
-        font-size: 0.66rem;
-        letter-spacing: 0.06em;
-        color: var(--muted);
-        text-decoration: none;
-        padding: 0.3rem 0.625rem;
-        border: 1px solid var(--rule);
-        border-radius: 4px;
-        transition:
-          color 0.15s,
-          border-color 0.15s;
-      }
-      .open-raw:hover {
-        color: var(--accent);
-        border-color: var(--accent);
-      }
-
-      .tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.375rem;
-        margin-bottom: 0.5rem;
-      }
-      .tabs.variants {
-        margin-bottom: 0;
-        padding-top: 0.5rem;
-        border-top: 1px solid var(--rule);
-      }
-      .tab {
-        font-family: var(--sans);
-        font-size: 0.8125rem;
-        font-weight: 500;
-        padding: 0.375rem 0.75rem;
-        background: transparent;
-        color: var(--muted);
-        border: 1px solid var(--rule);
-        border-radius: 4px;
-        cursor: pointer;
-        transition: all 0.12s;
-        letter-spacing: -0.005em;
-      }
-      .tab:hover {
-        color: var(--ink);
-        border-color: var(--rule-strong);
-      }
-      .tab:disabled {
-        opacity: 0.35;
-        cursor: not-allowed;
-      }
-      .tab.active {
-        background: var(--ink);
-        color: var(--paper);
-        border-color: var(--ink);
-      }
-      .tab .eyebrow {
-        display: inline-block;
-        margin-right: 0.25rem;
-        font-family: var(--mono);
-        font-size: 0.56rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: inherit;
-        opacity: 0.5;
-      }
-      .tab.new::after {
-        content: "NEW";
-        display: inline-block;
-        margin-left: 0.35rem;
-        font-family: var(--mono);
-        font-size: 0.54rem;
-        letter-spacing: 0.12em;
-        color: var(--accent);
-        vertical-align: 1px;
-      }
-      .tab.active.new::after {
-        color: var(--paper);
-      }
-
-      main {
-        flex: 1 1 auto;
-        position: relative;
-        background: var(--paper-2);
-        overflow: hidden;
-      }
-      iframe {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        border: 0;
-        background: var(--paper);
-        display: block;
-      }
-
-      @media (max-width: 640px) {
-        #type-tabs {
-          flex-wrap: nowrap;
-          overflow-x: auto;
-          overscroll-behavior-inline: contain;
-          padding-bottom: 0.25rem;
-          scrollbar-width: thin;
-        }
-        #type-tabs .tab {
-          flex: 0 0 auto;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header class="topbar">
-      <div class="title-row">
-        <h1>
-          Inkline
-          <span
-            class="meta"
-            style="
-              font-family: var(--mono);
-              font-size: 0.66rem;
-              margin-left: 0.5rem;
-            "
-            >· gallery</span
-          >
-        </h1>
-        <div style="display: flex; gap: 0.5rem">
-          <a class="open-raw" href="icons.html" target="_blank" rel="noopener"
-            >icon library ↗</a
-          >
-          <a
-            class="open-raw"
-            id="open-raw"
-            href="#"
-            target="_blank"
-            rel="noopener"
-            >open in new tab ↗</a
-          >
-        </div>
-      </div>
-
-      <div class="tabs" id="type-tabs" role="radiogroup" aria-label="Diagram type">
-        <button class="tab active" data-type="architecture">
-          <span class="eyebrow">01</span>Architecture
-        </button>
-        <button class="tab" data-type="datalake" data-parent-type="architecture">
-          <span class="eyebrow">01a</span>Architecture · data lake
-        </button>
-        <button class="tab" data-type="import-drawio" data-parent-type="architecture" data-single>
-          <span class="eyebrow">01b</span>Import · draw.io
-        </button>
-        <button class="tab" data-type="paved-road-animated" data-parent-type="architecture" data-single>
-          <span class="eyebrow">01c</span>Secure paved road · animated
-        </button>
-        <button class="tab" data-type="pattern-multi-agent" data-parent-type="architecture" data-single>
-          <span class="eyebrow">01d</span>Multi-agent topology
-        </button>
-        <button class="tab" data-type="pattern-ai-dossier" data-parent-type="architecture" data-single>
-          <span class="eyebrow">01e</span>AI system dossier
-        </button>
-        <button class="tab" data-type="architecture-delta">
-          <span class="eyebrow">02</span>Architecture delta
-        </button>
-        <button class="tab" data-type="it-state">
-          <span class="eyebrow">03</span>IT current-state
-        </button>
-        <button class="tab" data-type="flowchart">
-          <span class="eyebrow">04</span>Flowchart
-        </button>
-        <button class="tab" data-type="import-mermaid" data-parent-type="flowchart" data-single>
-          <span class="eyebrow">04a</span>Import · Mermaid
-        </button>
-        <button class="tab" data-type="import-excalidraw" data-parent-type="flowchart" data-single>
-          <span class="eyebrow">04b</span>Import · Excalidraw
-        </button>
-        <button class="tab" data-type="policy-trace-animated" data-parent-type="flowchart" data-single>
-          <span class="eyebrow">04c</span>Policy trace · animated
-        </button>
-        <button class="tab" data-type="flowchart-threads" data-parent-type="flowchart">
-          <span class="eyebrow">04d</span>Flowchart · counted
-        </button>
-        <button class="tab" data-type="sequence">
-          <span class="eyebrow">05</span>Sequence
-        </button>
-        <button class="tab" data-type="sequence-oauth" data-parent-type="sequence">
-          <span class="eyebrow">05a</span>Sequence · OAuth
-        </button>
-        <button class="tab" data-type="state">
-          <span class="eyebrow">06</span>State
-        </button>
-        <button class="tab" data-type="state-lifecycle" data-parent-type="state">
-          <span class="eyebrow">06a</span>State · lifecycle
-        </button>
-        <button class="tab" data-type="er">
-          <span class="eyebrow">07</span>ER
-        </button>
-        <button class="tab" data-type="timeline">
-          <span class="eyebrow">08</span>Timeline
-        </button>
-        <button class="tab" data-type="swimlane">
-          <span class="eyebrow">09</span>Swimlane
-        </button>
-        <button class="tab" data-type="pattern-product-passport" data-parent-type="swimlane" data-single>
-          <span class="eyebrow">09a</span>Digital product passport
-        </button>
-        <button class="tab" data-type="quadrant">
-          <span class="eyebrow">10</span>Quadrant
-        </button>
-        <button class="tab" data-type="quadrant-consultant" data-parent-type="quadrant" data-single>
-          <span class="eyebrow">10a</span>Quadrant · consultant
-        </button>
-        <button class="tab" data-type="radar">
-          <span class="eyebrow">11</span>Radar
-        </button>
-        <button class="tab" data-type="polar">
-          <span class="eyebrow">12</span>Polar
-        </button>
-        <button class="tab" data-type="loop">
-          <span class="eyebrow">13</span>Loop
-        </button>
-        <button class="tab" data-type="loop-terminal" data-parent-type="loop" data-single>
-          <span class="eyebrow">13a</span>Loop · terminal
-        </button>
-        <button class="tab" data-type="nested">
-          <span class="eyebrow">14</span>Nested
-        </button>
-        <button class="tab" data-type="tree">
-          <span class="eyebrow">15</span>Tree
-        </button>
-        <button class="tab" data-type="tree-block-decomposition" data-parent-type="tree">
-          <span class="eyebrow">15a</span>Tree · block decomposition
-        </button>
-        <button class="tab" data-type="pattern-fault-tree" data-parent-type="tree" data-single>
-          <span class="eyebrow">15b</span>Attack tree / fault tree
-        </button>
-        <button class="tab" data-type="pattern-safety-case" data-parent-type="tree" data-single>
-          <span class="eyebrow">15c</span>Safety case (GSN)
-        </button>
-        <button class="tab" data-type="org-chart">
-          <span class="eyebrow">16</span>Org chart
-        </button>
-        <button class="tab" data-type="layers">
-          <span class="eyebrow">17</span>Layers
-        </button>
-        <button class="tab" data-type="pattern-autonomy-ladder" data-parent-type="layers" data-single>
-          <span class="eyebrow">17a</span>Autonomy ladder
-        </button>
-        <button class="tab" data-type="exploded">
-          <span class="eyebrow">18</span>Exploded axonometric
-        </button>
-        <button class="tab" data-type="exploded-phone" data-parent-type="exploded">
-          <span class="eyebrow">18a</span>Exploded · phone
-        </button>
-        <button class="tab" data-type="exploded-unboxing" data-parent-type="exploded">
-          <span class="eyebrow">18b</span>Exploded · unboxing
-        </button>
-        <button class="tab" data-type="exploded-ai-stack" data-parent-type="exploded">
-          <span class="eyebrow">18c</span>Exploded · AI agent stack
-        </button>
-        <button class="tab" data-type="exploded-keyboard" data-parent-type="exploded">
-          <span class="eyebrow">18d</span>Exploded · keyboard
-        </button>
-        <button class="tab" data-type="exploded-phone-animated" data-parent-type="exploded" data-single>
-          <span class="eyebrow">18e</span>Exploded · phone, animated
-        </button>
-        <button class="tab" data-type="exploded-unboxing-animated" data-parent-type="exploded" data-single>
-          <span class="eyebrow">18f</span>Exploded · unboxing, animated
-        </button>
-        <button class="tab" data-type="exploded-ai-stack-animated" data-parent-type="exploded" data-single>
-          <span class="eyebrow">18g</span>Exploded · AI agent stack, animated
-        </button>
-        <button class="tab" data-type="exploded-keyboard-animated" data-parent-type="exploded" data-single>
-          <span class="eyebrow">18h</span>Exploded · keyboard, animated
-        </button>
-        <button class="tab" data-type="axonometric-plan">
-          <span class="eyebrow">19</span>Axonometric plan
-        </button>
-        <button class="tab" data-type="axonometric-plan-campus" data-parent-type="axonometric-plan">
-          <span class="eyebrow">19a</span>Axonometric plan · campus
-        </button>
-        <button class="tab" data-type="axonometric-plan-coffee-shop" data-parent-type="axonometric-plan">
-          <span class="eyebrow">19b</span>Axonometric plan · coffee shop
-        </button>
-        <button class="tab" data-type="axonometric-plan-warehouse" data-parent-type="axonometric-plan">
-          <span class="eyebrow">19c</span>Axonometric plan · warehouse
-        </button>
-        <button class="tab" data-type="axonometric-plan-campus-animated" data-parent-type="axonometric-plan" data-single>
-          <span class="eyebrow">19d</span>Axonometric plan · campus, animated
-        </button>
-        <button class="tab" data-type="axonometric-plan-coffee-shop-animated" data-parent-type="axonometric-plan" data-single>
-          <span class="eyebrow">19e</span>Axonometric plan · coffee shop, animated
-        </button>
-        <button class="tab" data-type="axonometric-plan-warehouse-animated" data-parent-type="axonometric-plan" data-single>
-          <span class="eyebrow">19f</span>Axonometric plan · warehouse, animated
-        </button>
-        <button class="tab" data-type="pattern-robot-cell" data-parent-type="axonometric-plan" data-single>
-          <span class="eyebrow">19g</span>Robot cell layout
-        </button>
-        <button class="tab" data-type="venn">
-          <span class="eyebrow">20</span>Venn
-        </button>
-        <button class="tab" data-type="pyramid">
-          <span class="eyebrow">21</span>Pyramid
-        </button>
-        <button class="tab" data-type="bar">
-          <span class="eyebrow">22</span>Bar
-        </button>
-        <button class="tab" data-type="pattern-context-window" data-parent-type="bar" data-single>
-          <span class="eyebrow">22a</span>Context window budget
-        </button>
-        <button class="tab" data-type="waterfall">
-          <span class="eyebrow">23</span>Waterfall
-        </button>
-        <button class="tab" data-type="treemap">
-          <span class="eyebrow">24</span>Treemap
-        </button>
-        <button class="tab" data-type="marimekko" data-parent-type="treemap">
-          <span class="eyebrow">24a</span>Marimekko
-        </button>
-        <button class="tab" data-type="heatmap">
-          <span class="eyebrow">25</span>Heatmap
-        </button>
-        <button class="tab" data-type="pattern-post-quantum" data-parent-type="heatmap" data-single>
-          <span class="eyebrow">25a</span>Post-quantum migration
-        </button>
-        <button class="tab" data-type="line">
-          <span class="eyebrow">26</span>Line
-        </button>
-        <button class="tab" data-type="slopegraph" data-parent-type="line">
-          <span class="eyebrow">26a</span>Line · slopegraph
-        </button>
-        <button class="tab" data-type="ridgeline" data-parent-type="line">
-          <span class="eyebrow">26b</span>Line · ridgeline
-        </button>
-        <button class="tab" data-type="streamgraph" data-parent-type="line">
-          <span class="eyebrow">26c</span>Line · streamgraph
-        </button>
-        <button class="tab" data-type="bump" data-parent-type="line">
-          <span class="eyebrow">26d</span>Line · bump
-        </button>
-        <button class="tab" data-type="gantt">
-          <span class="eyebrow">27</span>Gantt
-        </button>
-        <button class="tab" data-type="scatter">
-          <span class="eyebrow">28</span>Scatter
-        </button>
-        <button class="tab" data-type="bubble" data-parent-type="scatter">
-          <span class="eyebrow">28a</span>Scatter · bubble
-        </button>
-        <button class="tab" data-type="beeswarm" data-parent-type="scatter">
-          <span class="eyebrow">28b</span>Scatter · beeswarm
-        </button>
-        <button class="tab" data-type="pattern-eval-frontier" data-parent-type="scatter" data-single>
-          <span class="eyebrow">28c</span>Eval frontier
-        </button>
-        <button class="tab" data-type="high-level">
-          <span class="eyebrow">29</span>High-Level
-        </button>
-        <button class="tab" data-type="high-level-vertical" data-parent-type="high-level">
-          <span class="eyebrow">29a</span>High-Level / Parametric
-        </button>
-        <button class="tab" data-type="process">
-          <span class="eyebrow">30</span>Process
-        </button>
-        <button class="tab" data-type="medallion">
-          <span class="eyebrow">31</span>Medallion
-        </button>
-        <button class="tab" data-type="data-flow">
-          <span class="eyebrow">32</span>Data flow
-        </button>
-        <button class="tab" data-type="queue-animated" data-parent-type="data-flow" data-single>
-          <span class="eyebrow">32a</span>Fan-in queue · animated
-        </button>
-        <button class="tab" data-type="pattern-agent-attack-path" data-parent-type="data-flow" data-single>
-          <span class="eyebrow">32b</span>Agent attack path
-        </button>
-        <button class="tab" data-type="pattern-digital-twin" data-parent-type="data-flow" data-single>
-          <span class="eyebrow">32c</span>Digital twin sync
-        </button>
-        <button class="tab" data-type="dp-integration">
-          <span class="eyebrow">33</span>DP integration
-        </button>
-        <button class="tab" data-type="dp-security-matrix">
-          <span class="eyebrow">34</span>DP security matrix
-        </button>
-        <button class="tab" data-type="pattern-agent-permissions" data-parent-type="dp-security-matrix" data-single>
-          <span class="eyebrow">34a</span>Agent tool and permission map
-        </button>
-        <button class="tab" data-type="sankey">
-          <span class="eyebrow">35</span>Sankey
-        </button>
-        <button class="tab" data-type="fishbone">
-          <span class="eyebrow">36</span>Fishbone
-        </button>
-        <button class="tab" data-type="wardley">
-          <span class="eyebrow">37</span>Wardley map
-        </button>
-        <button class="tab" data-type="kanban">
-          <span class="eyebrow">38</span>Kanban
-        </button>
-        <button class="tab" data-type="journey">
-          <span class="eyebrow">39</span>User journey
-        </button>
-        <button class="tab" data-type="deployment">
-          <span class="eyebrow">40</span>Deployment
-        </button>
-        <button class="tab" data-type="dependency">
-          <span class="eyebrow">41</span>Dependency graph
-        </button>
-        <button class="tab" data-type="pattern-causal-dag" data-parent-type="dependency" data-single>
-          <span class="eyebrow">41a</span>Causal DAG
-        </button>
-        <button class="tab" data-type="pattern-supply-chain" data-parent-type="dependency" data-single>
-          <span class="eyebrow">41b</span>Supply chain / SBOM exposure
-        </button>
-        <button class="tab" data-type="pattern-content-provenance" data-parent-type="dependency" data-single>
-          <span class="eyebrow">41c</span>Content provenance (C2PA)
-        </button>
-        <button class="tab" data-type="uml-class">
-          <span class="eyebrow">42</span>UML class
-        </button>
-        <button class="tab" data-type="story-map">
-          <span class="eyebrow">43</span>Story map
-        </button>
-        <button class="tab" data-type="db-schema">
-          <span class="eyebrow">44</span>Database schema
-        </button>
-        <button class="tab" data-type="service-blueprint">
-          <span class="eyebrow">45</span>Service blueprint
-        </button>
-        <button class="tab" data-type="section">
-          <span class="eyebrow">46</span>Section
-        </button>
-        <button class="tab" data-type="trace">
-          <span class="eyebrow">47</span>Trace waterfall
-        </button>
-        <button class="tab" data-type="event-model">
-          <span class="eyebrow">48</span>Event model
-        </button>
-        <button class="tab" data-type="bowtie">
-          <span class="eyebrow">49</span>Bowtie
-        </button>
-        <button class="tab" data-type="distribution">
-          <span class="eyebrow">50</span>Distribution
-        </button>
-        <button class="tab" data-type="causal-loop">
-          <span class="eyebrow">51</span>Causal loop
-        </button>
-        <button class="tab" data-type="flame">
-          <span class="eyebrow">52</span>Flame graph
-        </button>
-        <button class="tab" data-type="schematic-map">
-          <span class="eyebrow">53</span>Schematic map
-        </button>
-        <button class="tab" data-type="value-stream">
-          <span class="eyebrow">54</span>Value stream map
-        </button>
-        <button class="tab" data-type="pid">
-          <span class="eyebrow">55</span>P&amp;ID
-        </button>
-        <button class="tab" data-type="single-line">
-          <span class="eyebrow">56</span>Electrical single-line
-        </button>
-        <button class="tab" data-type="fan-chart">
-          <span class="eyebrow">57</span>Fan chart
-        </button>
-        <button class="tab" data-type="quantum-circuit">
-          <span class="eyebrow">58</span>Quantum circuit
-        </button>
-      </div>
-
-      <div
-        class="tabs variants"
-        id="variant-tabs"
-        role="radiogroup"
-        aria-label="Variant"
-      >
-        <button class="tab active" data-variant="">Minimal light</button>
-        <button class="tab" data-variant="-dark">Minimal dark</button>
-        <button class="tab" data-variant="-full">Full editorial</button>
-      </div>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inkline gallery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; margin: 0; }
+    :root {
+      --paper: #f7f5f0; --shade: #ebe8e0; --ink: #1b2733; --muted: #475a6b; --rule: rgba(27,39,51,0.14); --accent: #0d7a6a;
+      --sans: 'IBM Plex Sans', system-ui, sans-serif; --serif: 'Fraunces', serif; --mono: 'Paper Mono', ui-monospace, monospace;
+    }
+    body { display: grid; grid-template: 100dvh / 272px minmax(0, 1fr); background: var(--paper); color: var(--ink); font: 400 14px/1.45 var(--sans); }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    [hidden] { display: none !important; }
+    .index { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rule); }
+    .index header { padding: 20px 20px 12px; }
+    h1 { font: 400 26px/1.2 var(--serif); }
+    #find { width: 100%; height: 40px; margin-top: 12px; padding: 0 12px; border: 1px solid var(--muted); border-radius: 0; background: #ffffff; }
+    #find::placeholder { color: var(--muted); }
+    #type-tabs { flex: 1; min-height: 0; padding: 0 0 24px; overflow-y: auto; }
+    #type-tabs h2 { position: sticky; top: 0; padding: 12px 20px 4px; background: var(--paper); font: 600 13px/1.4 var(--sans); }
+    #type-tabs .tab { display: block; width: 100%; min-height: 30px; padding: 4px 20px; border: 0; background: none; color: var(--muted); text-align: left; cursor: pointer; }
+    #type-tabs .tab[data-parent-type] { padding-left: 36px; font-size: 13px; }
+    #type-tabs .tab:hover { background: var(--shade); color: var(--ink); }
+    #type-tabs .tab[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    #none { padding: 12px 20px; color: var(--muted); }
+    main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 64px; padding: 10px 24px; border-bottom: 1px solid var(--rule); }
+    #purpose { flex: 1 1 320px; max-width: 72ch; color: var(--muted); }
+    #purpose b { color: var(--ink); font-weight: 600; }
+    #variant-tabs { display: flex; }
+    #variant-tabs .tab { min-width: 56px; height: 36px; margin-left: -1px; padding: 0 14px; border: 1px solid var(--muted); background: none; cursor: pointer; }
+    #variant-tabs .tab[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .bar a { color: var(--accent); text-underline-offset: 3px; }
+    .side { display: flex; align-items: center; gap: 20px; }
+    #preview { flex: 1; width: 100%; min-height: 0; border: 0; }
+    @media (max-width: 760px) {
+      body { grid-template: 228px minmax(0, 1fr) / minmax(0, 1fr); height: 100dvh; }
+      .index { border-right: 0; border-bottom: 2px solid var(--ink); }
+      .index header { display: flex; align-items: center; gap: 16px; padding: 12px 16px 8px; }
+      #find { margin: 0; }
+      #type-tabs .tab { min-height: 40px; }
+      .bar { padding: 8px 16px; }
+      #purpose { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="index" aria-label="Drawings">
+    <header>
+      <h1>Inkline</h1>
+      <input id="find" type="search" placeholder="Find a drawing" aria-label="Find a drawing">
     </header>
+    <div id="type-tabs">
+        <section>
+          <h2>Systems</h2>
+          <button type="button" class="tab" data-type="architecture" data-has="light -dark -full" title="Components + connections in one system snapshot" data-words="architecture system overview components services microservices integration map how it fits together infra topology backend frontend database plc to end data path talks boxes and lines they connect connects hang of the diagram komponenten zusammenhängen aufbau setup big picture context c4 container architekturdiagramm systemarchitektur" aria-pressed="false">Architecture</button>
+          <button type="button" class="tab" data-type="datalake" data-parent-type="architecture" data-has="light -dark -full" aria-pressed="false">Data lake</button>
+          <button type="button" class="tab" data-type="import-drawio" data-parent-type="architecture" data-has="light" aria-pressed="false">Import · draw.io</button>
+          <button type="button" class="tab" data-type="paved-road-animated" data-parent-type="architecture" data-has="light" aria-pressed="false">Secure paved road · animated</button>
+          <button type="button" class="tab" data-type="pattern-multi-agent" data-parent-type="architecture" data-has="light" aria-pressed="false">Multi-agent topology</button>
+          <button type="button" class="tab" data-type="pattern-ai-dossier" data-parent-type="architecture" data-has="light" aria-pressed="false">AI system dossier</button>
+          <button type="button" class="tab" data-type="architecture-delta" data-has="light -dark -full" title="Structural change between Before / After topologies, with a Changes ledger" data-words="before and after before/after migration re-architecture service extraction what changes target architecture current vs future delta old new as-is to-be changed from point to replaced by vorher nachher" aria-pressed="false">Architecture delta</button>
+          <button type="button" class="tab" data-type="it-state" data-has="light -dark -full" title="Legacy IT landscape by phase or department; the before picture" data-words="current state as-is legacy landscape it department systems modernization application inventory shadow as is today per system ist-zustand which each" aria-pressed="false">IT current-state</button>
+          <button type="button" class="tab" data-type="high-level" data-has="light -dark -full" title="End-to-end data stack on a container cluster" data-words="data stack platform overview ingestion storage query kubernetes lakehouse analytics aks cluster on the at a glance" aria-pressed="false">High-Level</button>
+          <button type="button" class="tab" data-type="high-level-vertical" data-parent-type="high-level" data-has="light -dark -full" aria-pressed="false">High-Level / Parametric</button>
+          <button type="button" class="tab" data-type="deployment" data-has="light -dark -full" title="Where software runs — zones, hosts, artifacts, replicas, ports" data-words="deployment where it runs hosts servers pods kubernetes k8s docker containers vms on-prem cloud regions ports infrastructure does everything run what on which line pc edge box server nodes vm azure aws prem diagram network topology terraform netzwerkplan" aria-pressed="false">Deployment</button>
+          <button type="button" class="tab" data-type="dependency" data-has="light -dark -full" title="What depends on what, with fan-in and cycles" data-words="dependency dependencies graph depends on imports package module cycles blast radius depend which deps of import modules use" aria-pressed="false">Dependency graph</button>
+          <button type="button" class="tab" data-type="pattern-causal-dag" data-parent-type="dependency" data-has="light" aria-pressed="false">Causal DAG</button>
+          <button type="button" class="tab" data-type="pattern-supply-chain" data-parent-type="dependency" data-has="light" aria-pressed="false">Supply chain / SBOM exposure</button>
+          <button type="button" class="tab" data-type="pattern-content-provenance" data-parent-type="dependency" data-has="light" aria-pressed="false">Content provenance (C2PA)</button>
+          <button type="button" class="tab" data-type="data-flow" data-has="light -dark -full" title="Role-scoped data flow: who does what at each pipeline step" data-words="data flow pipeline etl elt ingestion transform dataflow mqtt to database stream processing how does get sensor into the lake staging extract load node-red who owns each step datenfluss" aria-pressed="false">Data flow</button>
+          <button type="button" class="tab" data-type="queue-animated" data-parent-type="data-flow" data-has="light" aria-pressed="false">Fan-in queue · animated</button>
+          <button type="button" class="tab" data-type="pattern-agent-attack-path" data-parent-type="data-flow" data-has="light" aria-pressed="false">Agent attack path</button>
+          <button type="button" class="tab" data-type="pattern-digital-twin" data-parent-type="data-flow" data-has="light" aria-pressed="false">Digital twin sync</button>
+          <button type="button" class="tab" data-type="dp-integration" data-has="light -dark -full" title="Integration topology of a data platform — sources → core → consumers" data-words="data platform integration source systems consumers topology sources and sinks connectors feeding the lakehouse consuming it feed" aria-pressed="false">DP integration</button>
+          <button type="button" class="tab" data-type="medallion" data-has="light -dark -full" title="Multi-tier data storage with quality levels and access policies" data-words="medallion bronze silver gold data tiers raw curated lakehouse layers quality layer" aria-pressed="false">Medallion</button>
+          <button type="button" class="tab" data-type="db-schema" data-has="light -dark -full" title="Physical tables: SQL types, constraints, indexes, column-level FKs" data-words="database schema db tables sql columns foreign keys indexes postgres migrations create table column types pks fks primary key on physical" aria-pressed="false">Database schema</button>
+          <button type="button" class="tab" data-type="er" data-has="light -dark -full" title="Entities + fields + relationships (conceptual/logical)" data-words="er diagram entity relationship data model domain entities relationships cardinality conceptual how they relate cardinalit one to many no sql details er-diagramm" aria-pressed="false">ER</button>
+          <button type="button" class="tab" data-type="uml-class" data-has="light -dark -full" title="Classes with operations, inheritance, composition" data-words="uml class diagram classes inheritance interfaces composition object model oop abstraction implements composes extends klassendiagramm" aria-pressed="false">UML class</button>
+          <button type="button" class="tab" data-type="dp-security-matrix" data-has="light -dark -full" title="Per-role / per-component access permissions matrix" data-words="permissions access matrix rbac who can role security acl read/write read write which roles permission grid rights berechtigungen" aria-pressed="false">DP security matrix</button>
+          <button type="button" class="tab" data-type="pattern-agent-permissions" data-parent-type="dp-security-matrix" data-has="light" aria-pressed="false">Agent tool and permission map</button>
+        </section>
+        <section>
+          <h2>Behaviour</h2>
+          <button type="button" class="tab" data-type="flowchart" data-has="light -dark -full" title="Decision logic with branches" data-words="flowchart flow chart decision if else branching algorithm should i tree logic approval yes no for yes/no then otherwise route accordingly decide entscheidung ablaufdiagramm what to do when flussdiagramm programmablaufplan" aria-pressed="false">Flowchart</button>
+          <button type="button" class="tab" data-type="import-mermaid" data-parent-type="flowchart" data-has="light" aria-pressed="false">Import · Mermaid</button>
+          <button type="button" class="tab" data-type="import-excalidraw" data-parent-type="flowchart" data-has="light" aria-pressed="false">Import · Excalidraw</button>
+          <button type="button" class="tab" data-type="policy-trace-animated" data-parent-type="flowchart" data-has="light" aria-pressed="false">Policy trace · animated</button>
+          <button type="button" class="tab" data-type="flowchart-threads" data-parent-type="flowchart" data-has="light -dark -full" aria-pressed="false">Counted</button>
+          <button type="button" class="tab" data-type="sequence" data-has="light -dark -full" title="Time-ordered messages between actors" data-words="sequence diagram request response message flow api calls handshake protocol login oauth auth token refresh who whom call trace messages between client and server broker publish subscribe exchange by back forth in order acknowledges requests callback round trip the sequenzdiagramm ablauf der nachrichten rpc" aria-pressed="false">Sequence</button>
+          <button type="button" class="tab" data-type="sequence-oauth" data-parent-type="sequence" data-has="light -dark -full" aria-pressed="false">OAuth</button>
+          <button type="button" class="tab" data-type="state" data-has="light -dark -full" title="States + transitions + guards" data-words="state machine states transitions status statuses fsm connection order mode switching alarm what triggers moving moves from goes lifecycle of packml zustand zustände transition zustandsdiagramm zustandsautomat" aria-pressed="false">State</button>
+          <button type="button" class="tab" data-type="state-lifecycle" data-parent-type="state" data-has="light -dark -full" aria-pressed="false">Lifecycle</button>
+          <button type="button" class="tab" data-type="alarm-lifecycle" data-parent-type="state" data-has="light" aria-pressed="false">Alarm lifecycle</button>
+          <button type="button" class="tab" data-type="swimlane" data-has="light -dark -full" title="Cross-functional process with handoffs" data-words="swimlane swim lane handoff cross-functional raci who does what teams vendor lanes hands off cross-team between departments verantwortlich each team" aria-pressed="false">Swimlane</button>
+          <button type="button" class="tab" data-type="pattern-product-passport" data-parent-type="swimlane" data-has="light" aria-pressed="false">Digital product passport</button>
+          <button type="button" class="tab" data-type="process" data-has="light -dark -full" title="Multi-actor sequential process with data handoffs" data-words="process business workflow procedure steps approval onboarding sop order to cash step by documents passed procure pay prozess" aria-pressed="false">Process</button>
+          <button type="button" class="tab" data-type="service-blueprint" data-has="light -dark -full" title="What the customer sees vs what staff and systems do behind it, stage by stage, split by a line of visibility" data-words="service blueprint frontstage backstage line of visibility onstage offstage support processes customer actions physical evidence behind the scenes design interaction" aria-pressed="false">Service blueprint</button>
+          <button type="button" class="tab" data-type="event-model" data-has="light -dark -full" title="Screens, commands, events and views on one left-to-right strip" data-words="event model modeling modelling storming sourcing sourced cqrs commands and events read models domain" aria-pressed="false">Event model</button>
+          <button type="button" class="tab" data-type="trace" data-has="light -dark -full" title="One request or agent run as nested spans on a clock, with the critical path" data-words="trace distributed waterfall spans slow request critical path of a opentelemetry agent run timing tool call durations which was latency breakdown by" aria-pressed="false">Trace waterfall</button>
+          <button type="button" class="tab" data-type="loop" data-has="light -dark -full" title="Reinforcing cycle; the last step feeds the first" data-words="loop flywheel feedback cycle virtuous operating pdca ooda continuous improvement the more feeds back reinforces vicious circle kreislauf" aria-pressed="false">Loop</button>
+          <button type="button" class="tab" data-type="loop-terminal" data-parent-type="loop" data-has="light" aria-pressed="false">Terminal</button>
+          <button type="button" class="tab" data-type="causal-loop" data-has="light -dark -full" title="Variables with signed links that close into reinforcing and balancing loops" data-words="causal loop diagram feedback loops reinforcing balancing stock and flow systems thinking system dynamics vicious circle cycle unintended consequences" aria-pressed="false">Causal loop</button>
+          <button type="button" class="tab" data-type="schematic-map" data-has="light -dark -full" title="Regions, sites and routes, when place matters and distance does not" data-words="schematic map metro tube subway data residency cloud regions and routes cross-region cross border which region network backbone sovereignty" aria-pressed="false">Schematic map</button>
+        </section>
+        <section>
+          <h2>Planning and people</h2>
+          <button type="button" class="tab" data-type="timeline" data-has="light -dark -full" title="Events positioned in time" data-words="timeline history milestones release incident changelog chronology what happened when time axis on a since 19 20 key dates zeitstrahl of" aria-pressed="false">Timeline</button>
+          <button type="button" class="tab" data-type="gantt" data-has="light -dark -full" title="Tasks and phases on a timeline" data-words="gantt roadmap project plan schedule phases and tasks q1 q2 milestones with durations sprint calendar weeks kalenderwochen zeitplan inbetriebnahme bars over gantt-diagramm" aria-pressed="false">Gantt</button>
+          <button type="button" class="tab" data-type="kanban" data-has="light -dark -full" title="Work-in-progress by state, with WIP limits and blocked items" data-words="kanban board wip work in progress todo doing done blocked items backlog columns sprint limits stuck review" aria-pressed="false">Kanban</button>
+          <button type="button" class="tab" data-type="story-map" data-has="light -dark -full" title="Narrative backbone sliced into releases, with the cut line" data-words="story map user mvp slice release slices backbone walking skeleton stories by activity 2" aria-pressed="false">Story map</button>
+          <button type="button" class="tab" data-type="journey" data-has="light -dark -full" title="What a person does across stages of an experience, and how it feels" data-words="user journey customer map experience pain points touchpoints emotions goes through from getting the call frustrated of touchpoint" aria-pressed="false">User journey</button>
+          <button type="button" class="tab" data-type="org-chart" data-has="light -dark -full" title="Human/agent/team ownership, reporting, routing, escalation" data-words="org chart organization reporting line team structure who reports escalation agent ownership roles to on call leads organigramm path" aria-pressed="false">Org chart</button>
+          <button type="button" class="tab" data-type="quadrant" data-has="light -dark -full" title="Two-axis positioning / prioritization" data-words="quadrant 2x2 matrix impact effort prioritization positioning magic scenario eisenhower vs quick wins two axes 2 plot by value and risk" aria-pressed="false">Quadrant</button>
+          <button type="button" class="tab" data-type="quadrant-consultant" data-parent-type="quadrant" data-has="light" aria-pressed="false">Consultant</button>
+          <button type="button" class="tab" data-type="wardley" data-has="light -dark -full" title="Value chain against evolution — build, buy, what is moving" data-words="wardley value chain evolution build vs buy commodity strategy map ourselves commoditized make or axis" aria-pressed="false">Wardley map</button>
+          <button type="button" class="tab" data-type="value-stream" data-has="light -dark -full" title="Work time and waiting time for each step, with the lead time" data-words="value stream map mapping vsm lead time waiting wait between steps cycle per step lean waste process efficiency ticket to release" aria-pressed="false">Value stream map</button>
+          <button type="button" class="tab" data-type="fishbone" data-has="light -dark -full" title="Causes of one observed effect, grouped by category" data-words="fishbone ishikawa root cause rca causes of why did it fail 5 whys and effect man machine material does keeps failing cracking ursache" aria-pressed="false">Fishbone</button>
+          <button type="button" class="tab" data-type="bowtie" data-has="light -dark -full" title="One unwanted event with its threats, barriers and consequences" data-words="bowtie bow tie bow-tie top event threats and consequences preventive barriers mitigation barrier analysis hazard" aria-pressed="false">Bowtie</button>
+        </section>
+        <section>
+          <h2>Structure</h2>
+          <button type="button" class="tab" data-type="tree" data-has="light -dark -full" title="Parent → children relationships" data-words="tree hierarchy taxonomy file breakdown decomposition topic parent child wbs families series variants structure folder namespace unified mind map mindmap baumdiagramm" aria-pressed="false">Tree</button>
+          <button type="button" class="tab" data-type="tree-block-decomposition" data-parent-type="tree" data-has="light -dark -full" aria-pressed="false">Block decomposition</button>
+          <button type="button" class="tab" data-type="pattern-fault-tree" data-parent-type="tree" data-has="light" aria-pressed="false">Attack tree / fault tree</button>
+          <button type="button" class="tab" data-type="pattern-safety-case" data-parent-type="tree" data-has="light" aria-pressed="false">Safety case (GSN)</button>
+          <button type="button" class="tab" data-type="uns-tree" data-parent-type="tree" data-has="light" aria-pressed="false">MQTT topic tree</button>
+          <button type="button" class="tab" data-type="nested" data-has="light -dark -full" title="Hierarchy through containment / scope" data-words="nested containment scope inside of trust zones boundaries concentric folder nesting boxes contains within encloses" aria-pressed="false">Nested</button>
+          <button type="button" class="tab" data-type="layers" data-has="light -dark -full" title="Stacked abstraction levels" data-words="layers layer stack osi tech abstraction levels tiers purdue isa-95 0 level isa 95 defense in depth of schichten ebenen" aria-pressed="false">Layers</button>
+          <button type="button" class="tab" data-type="pattern-autonomy-ladder" data-parent-type="layers" data-has="light" aria-pressed="false">Autonomy ladder</button>
+          <button type="button" class="tab" data-type="purdue-layers" data-parent-type="layers" data-has="light" aria-pressed="false">Purdue levels</button>
+          <button type="button" class="tab" data-type="pyramid" data-has="light -dark -full" title="Ranked hierarchy or conversion drop-off" data-words="pyramid funnel conversion drop-off hierarchy of needs maslow test sales leads -&gt; drop off" aria-pressed="false">Pyramid</button>
+          <button type="button" class="tab" data-type="venn" data-has="light -dark -full" title="Overlap between sets" data-words="venn overlap intersection sweet spot common between shared by in schnittmenge mengendiagramm" aria-pressed="false">Venn</button>
+          <button type="button" class="tab" data-type="exploded" data-has="light -dark -full" title="Parts of one object pulled apart along one axis: teardown, assembly order" data-words="exploded view teardown assembly parts of unboxing axonometric isometric pulled apart list explosionszeichnung" aria-pressed="false">Exploded axonometric</button>
+          <button type="button" class="tab" data-type="exploded-espresso" data-parent-type="exploded" data-has="light -dark -full" aria-pressed="false">Espresso machine</button>
+          <button type="button" class="tab" data-type="exploded-bike-hub" data-parent-type="exploded" data-has="light -dark -full" aria-pressed="false">Bicycle hub</button>
+          <button type="button" class="tab" data-type="exploded-water-filter" data-parent-type="exploded" data-has="light -dark -full" aria-pressed="false">Water filter</button>
+          <button type="button" class="tab" data-type="exploded-on-device" data-parent-type="exploded" data-has="light -dark -full" aria-pressed="false">On-device assistant</button>
+          <button type="button" class="tab" data-type="exploded-espresso-animated" data-parent-type="exploded" data-has="light" aria-pressed="false">Espresso machine, animated</button>
+          <button type="button" class="tab" data-type="exploded-bike-hub-animated" data-parent-type="exploded" data-has="light" aria-pressed="false">Bicycle hub, animated</button>
+          <button type="button" class="tab" data-type="exploded-water-filter-animated" data-parent-type="exploded" data-has="light" aria-pressed="false">Water filter, animated</button>
+          <button type="button" class="tab" data-type="exploded-on-device-animated" data-parent-type="exploded" data-has="light" aria-pressed="false">On-device assistant, animated</button>
+          <button type="button" class="tab" data-type="axonometric-plan" data-has="light -dark -full" title="One floor or site seen from above at an angle" data-words="floor plan site isometric layout of the plant shop campus warehouse office top-down hall hallenlayout map" aria-pressed="false">Axonometric plan</button>
+          <button type="button" class="tab" data-type="axonometric-plan-bakery" data-parent-type="axonometric-plan" data-has="light -dark -full" aria-pressed="false">Bakery</button>
+          <button type="button" class="tab" data-type="axonometric-plan-repair-workshop" data-parent-type="axonometric-plan" data-has="light -dark -full" aria-pressed="false">Repair workshop</button>
+          <button type="button" class="tab" data-type="axonometric-plan-harbour" data-parent-type="axonometric-plan" data-has="light -dark -full" aria-pressed="false">Harbour</button>
+          <button type="button" class="tab" data-type="axonometric-plan-bakery-animated" data-parent-type="axonometric-plan" data-has="light" aria-pressed="false">Bakery, animated</button>
+          <button type="button" class="tab" data-type="axonometric-plan-repair-workshop-animated" data-parent-type="axonometric-plan" data-has="light" aria-pressed="false">Repair workshop, animated</button>
+          <button type="button" class="tab" data-type="axonometric-plan-harbour-animated" data-parent-type="axonometric-plan" data-has="light" aria-pressed="false">Harbour, animated</button>
+          <button type="button" class="tab" data-type="pattern-robot-cell" data-parent-type="axonometric-plan" data-has="light" aria-pressed="false">Robot cell layout</button>
+          <button type="button" class="tab" data-type="section" data-has="light -dark -full" title="One path cut open like a building section, to scale: a datum line, storeys above and below it sized by a measured value, parallel rooms sharing a floor" data-words="section architectural cross cross-section cut in latency budget where the time goes does go per-request cost above and below datum grade line storeys floors slack blueprint to scale elevation" aria-pressed="false">Section</button>
+        </section>
+        <section>
+          <h2>Numbers</h2>
+          <button type="button" class="tab" data-type="bar" data-has="light -dark -full" title="Quantitative comparison across categories" data-words="bar chart column compare counts by category dumbbell ranking histogram side per line machine team amounts balkendiagramm top 10 pie donut doughnut säulendiagramm tortendiagramm kreisdiagramm" aria-pressed="false">Bar</button>
+          <button type="button" class="tab" data-type="pattern-context-window" data-parent-type="bar" data-has="light" aria-pressed="false">Context window budget</button>
+          <button type="button" class="tab" data-type="waterfall" data-has="light -dark -full" title="A start total bridged to an end total by signed contributions" data-words="waterfall bridge chart budget variance from x to y total headcount delta how did we get overrun saving that contributed contributions" aria-pressed="false">Waterfall</button>
+          <button type="button" class="tab" data-type="treemap" data-has="light -dark -full" title="Part-of-whole where relative sizes are the story" data-words="treemap part of whole share disk usage bundle size marimekko mekko proportions sized by breakdown total what takes the most space" aria-pressed="false">Treemap</button>
+          <button type="button" class="tab" data-type="marimekko" data-parent-type="treemap" data-has="light -dark -full" aria-pressed="false">Marimekko</button>
+          <button type="button" class="tab" data-type="heatmap" data-has="light -dark -full" title="Cross-tabulated data; fill encodes value per cell" data-words="heatmap heat map matrix of values cross tab calendar by day and hour intensity grid colored colour per weekday" aria-pressed="false">Heatmap</button>
+          <button type="button" class="tab" data-type="pattern-post-quantum" data-parent-type="heatmap" data-has="light" aria-pressed="false">Post-quantum migration</button>
+          <button type="button" class="tab" data-type="line" data-has="light -dark -full" title="Trends over time; slopegraph, ridgeline, streamgraph, bump variants" data-words="line chart trend time series slopegraph ridgeline streamgraph bump rank over growth plot metric the last one per day verlauf liniendiagramm" aria-pressed="false">Line</button>
+          <button type="button" class="tab" data-type="slopegraph" data-parent-type="line" data-has="light -dark -full" aria-pressed="false">Slopegraph</button>
+          <button type="button" class="tab" data-type="ridgeline" data-parent-type="line" data-has="light -dark -full" aria-pressed="false">Ridgeline</button>
+          <button type="button" class="tab" data-type="streamgraph" data-parent-type="line" data-has="light -dark -full" aria-pressed="false">Streamgraph</button>
+          <button type="button" class="tab" data-type="bump" data-parent-type="line" data-has="light -dark -full" aria-pressed="false">Bump</button>
+          <button type="button" class="tab" data-type="distribution" data-has="light -dark -full" title="How one measured value is spread: histogram, percentiles, tail" data-words="distribution of histogram percentiles p95 p99 long tail latency box plot boxplot spread values median and quartiles how are skewed" aria-pressed="false">Distribution</button>
+          <button type="button" class="tab" data-type="fan-chart" data-has="light -dark -full" title="A forecast with widening uncertainty bands, or a futures cone" data-words="fan chart forecast with a range uncertainty bands confidence prediction interval futures cone possible plausible probable of best and worst case" aria-pressed="false">Fan chart</button>
+          <button type="button" class="tab" data-type="scatter" data-has="light -dark -full" title="Correlation or distribution; bubble and beeswarm variants" data-words="scatter correlation distribution bubble chart beeswarm x vs y outliers cluster each batch one dot per reject plot against streudiagramm" aria-pressed="false">Scatter</button>
+          <button type="button" class="tab" data-type="bubble" data-parent-type="scatter" data-has="light -dark -full" aria-pressed="false">Bubble</button>
+          <button type="button" class="tab" data-type="beeswarm" data-parent-type="scatter" data-has="light -dark -full" aria-pressed="false">Beeswarm</button>
+          <button type="button" class="tab" data-type="pattern-eval-frontier" data-parent-type="scatter" data-has="light" aria-pressed="false">Eval frontier</button>
+          <button type="button" class="tab" data-type="sankey" data-has="light -dark -full" title="A quantity splitting and merging across stages; band width = amount" data-words="sankey flow of money energy where does it go split and merge budget allocation traffic sources widths proportional into flows" aria-pressed="false">Sankey</button>
+          <button type="button" class="tab" data-type="radar" data-has="light -dark -full" title="Multiple entities scored across 3–5 quantitative criteria" data-words="radar spider chart scorecard compare vendors skill profile criteria scores on score each across" aria-pressed="false">Radar</button>
+          <button type="button" class="tab" data-type="polar" data-has="light -dark -full" title="One series across cyclic categories; angle = category, radius = magnitude" data-words="polar radial rose chart by hour of day month cyclic lollipop clock per the circular layout around year" aria-pressed="false">Polar</button>
+          <button type="button" class="tab" data-type="flame" data-has="light -dark -full" title="Nested cost added up: each box as wide as its share" data-words="flame graph flamegraph icicle profiler cpu profile performance of the build call stack hot path where time goes bundle size by module self" aria-pressed="false">Flame graph</button>
+        </section>
+        <section>
+          <h2>Engineering</h2>
+          <button type="button" class="tab" data-type="pid" data-has="light -dark -full" title="Pipes, vessels, valves, instruments and control loops with tags" data-words="p&amp;id pid piping and instrumentation process plant control loop level controller instrument tags isa-5.1 valves pumps pressure relief valve flow transmitter" aria-pressed="false">P&amp;ID</button>
+          <button type="button" class="tab" data-type="single-line" data-has="light -dark -full" title="Grid, transformer, busbar and feeders with breakers and ratings" data-words="single-line diagram single line one-line electrical supply busbar switchgear transformer and feeders breakers power distribution ev charging solar battery microgrid" aria-pressed="false">Electrical single-line</button>
+          <button type="button" class="tab" data-type="quantum-circuit" data-has="light -dark -full" title="Qubits as wires, gates in time order, measurement and corrections" data-words="quantum circuit qubit qubits gates hadamard cnot entangle teleportation algorithm qiskit" aria-pressed="false">Quantum circuit</button>
+        </section>
+      <p id="none" hidden>No drawing matches. Try a broader word.</p>
+    </div>
+  </nav>
+  <main>
+    <div class="bar">
+      <p id="purpose" aria-live="polite"></p>
+      <div class="side">
+        <div id="variant-tabs" role="group" aria-label="Version">
+          <button type="button" class="tab" data-variant="">Light</button>
+          <button type="button" class="tab" data-variant="-dark">Dark</button>
+          <button type="button" class="tab" data-variant="-full">Full page</button>
+        </div>
+        <a id="open-raw" href="example-architecture.html" target="_blank" rel="noopener">Open file</a>
+        <a href="icons.html" target="_blank" rel="noopener">Icons</a>
+      </div>
+    </div>
+    <iframe id="preview" src="example-architecture.html" title="Architecture"></iframe>
+  </main>
+  <script>
+    const list = document.getElementById("type-tabs");
+    const looks = document.getElementById("variant-tabs");
+    const preview = document.getElementById("preview");
+    const drawings = [...list.querySelectorAll(".tab")];
+    const state = { type: "architecture", variant: "" };
 
-    <main>
-      <iframe
-        id="preview"
-        src="example-architecture.html"
-        title="Preview"
-      ></iframe>
-    </main>
-
-    <script>
-      const state = { type: "architecture", variant: "" };
-      const iframe = document.getElementById("preview");
-      const openRaw = document.getElementById("open-raw");
-
-      function update() {
-        const activeType = [...document.querySelectorAll("#type-tabs .tab")].find(
-          (tab) => tab.dataset.type === state.type,
-        );
-        const single = activeType && activeType.hasAttribute("data-single");
-        const variantTabs = document.querySelectorAll("#variant-tabs .tab");
-        if (single) state.variant = "";
-        variantTabs.forEach((tab) => {
-          tab.disabled = single && tab.dataset.variant !== "";
-        });
-        for (const [containerId, key] of [
-          ["type-tabs", "type"],
-          ["variant-tabs", "variant"],
-        ]) {
-          document.querySelectorAll(`#${containerId} .tab`).forEach((tab) => {
-            const active = tab.dataset[key] === state[key];
-            tab.classList.toggle("active", active);
-            tab.setAttribute("aria-checked", String(active));
-            tab.tabIndex = active ? 0 : -1;
-          });
-        }
-        const src = `example-${state.type}${state.variant}.html`;
-        iframe.src = src;
-        openRaw.href = src;
-        const selectedTabs = document.querySelectorAll('[role="radio"][aria-checked="true"]');
-        iframe.setAttribute(
-          "aria-labelledby",
-          [...selectedTabs].map((tab) => tab.id).join(" "),
-        );
-      }
-
-      function bindTabs(containerId, key) {
-        const container = document.getElementById(containerId);
-        const tabs = [...container.querySelectorAll(".tab")];
-        tabs.forEach((tab, index) => {
-          tab.id = `${containerId}-${index}`;
-          tab.setAttribute("role", "radio");
-          tab.setAttribute("aria-controls", "preview");
-        });
-
-        function activate(tab, focus = false) {
-          state[key] = tab.dataset[key];
-          update();
-          if (focus) tab.focus();
-        }
-
-        container.addEventListener("click", (e) => {
-          const btn = e.target.closest(".tab");
-          if (!btn) return;
-          activate(btn);
-        });
-        container.addEventListener("keydown", (e) => {
-          const current = e.target.closest('[role="radio"]');
-          if (!current || !container.contains(current)) return;
-          const enabledTabs = tabs.filter((tab) => !tab.disabled);
-          const index = enabledTabs.indexOf(current);
-          let next;
-          if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-            next = enabledTabs[(index + 1) % enabledTabs.length];
-          }
-          if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-            next = enabledTabs[(index - 1 + enabledTabs.length) % enabledTabs.length];
-          }
-          if (e.key === "Home") next = enabledTabs[0];
-          if (e.key === "End") next = enabledTabs.at(-1);
-          if (!next) return;
-          e.preventDefault();
-          activate(next, true);
-        });
-      }
-
-      bindTabs("type-tabs", "type");
-      bindTabs("variant-tabs", "variant");
-      update();
-    </script>
-  </body>
+    function show() {
+      const tab = drawings.find((t) => t.dataset.type === state.type);
+      const has = tab.dataset.has.split(" ");
+      if (!has.includes(state.variant || "light")) state.variant = "";
+      drawings.forEach((t) => t.setAttribute("aria-pressed", t === tab));
+      looks.querySelectorAll(".tab").forEach((t) => {
+        t.hidden = !has.includes(t.dataset.variant || "light");
+        t.setAttribute("aria-pressed", t.dataset.variant === state.variant);
+      });
+      looks.hidden = has.length < 2;
+      const src = `example-${state.type}${state.variant}.html`;
+      preview.src = src;
+      preview.title = tab.textContent.trim();
+      document.getElementById("open-raw").href = src;
+      document.getElementById("purpose").replaceChildren(
+        Object.assign(document.createElement("b"), { textContent: tab.textContent.trim() }),
+        tab.title ? ` ${tab.title}` : "");
+    }
+    function pick(change) {
+      Object.assign(state, change);
+      show();
+      history.replaceState(null, "", `#${state.type}${state.variant}`);
+    }
+    function fromHash() {
+      const [, id, look] = location.hash.match(/^#(.+?)(-dark|-full)?$/) || [];
+      if (drawings.some((t) => t.dataset.type === id)) Object.assign(state, { type: id, variant: look || "" });
+      show();
+      drawings.find((t) => t.dataset.type === state.type).scrollIntoView({ block: "center" });
+    }
+    list.addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) pick({ type: t.dataset.type }); });
+    looks.addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) pick({ variant: t.dataset.variant }); });
+    list.addEventListener("keydown", (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      const shown = drawings.filter((t) => !t.hidden);
+      const next = step && shown[shown.indexOf(document.activeElement) + step];
+      if (next) { e.preventDefault(); next.focus(); }
+    });
+    document.getElementById("find").addEventListener("input", (e) => {
+      const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+      drawings.forEach((t) => {
+        const text = `${t.textContent} ${t.title} ${t.dataset.words || ""} ${t.dataset.parentType || ""}`.toLowerCase();
+        t.hidden = !words.every((w) => text.includes(w));
+      });
+      list.querySelectorAll("section").forEach((s) => { s.hidden = !s.querySelector(".tab:not([hidden])"); });
+      document.getElementById("none").hidden = drawings.some((t) => !t.hidden);
+    });
+    addEventListener("hashchange", fromHash);
+    fromHash();
+  </script>
+</body>
 </html>

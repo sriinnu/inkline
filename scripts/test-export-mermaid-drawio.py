@@ -26,15 +26,15 @@ from svg_model import load_model  # noqa: E402
 
 # asset: (kind, nodes or participants, zones or frames, edges or messages)
 EXPECTED = {
-    "example-architecture.html": ("graph", 5, 1, 5),
-    "example-architecture-dark.html": ("graph", 5, 1, 5),
-    "example-flowchart.html": ("graph", 7, 0, 6),
-    "example-state.html": ("graph", 6, 0, 6),
-    "example-dependency.html": ("graph", 9, 0, 12),
-    "example-data-flow.html": ("graph", 5, 0, 4),
-    "example-deployment.html": ("graph", 6, 8, 4),
-    "example-er.html": ("graph", 4, 0, 3),
-    "example-sequence.html": ("sequence", 4, 0, 6),
+    "example-architecture.html": ("graph", 6, 2, 5),
+    "example-architecture-dark.html": ("graph", 6, 2, 5),
+    "example-flowchart.html": ("graph", 6, 0, 5),
+    "example-state.html": ("graph", 6, 0, 7),
+    "example-dependency.html": ("graph", 8, 0, 10),
+    "example-data-flow.html": ("graph", 5, 2, 4),
+    "example-deployment.html": ("graph", 6, 7, 3),
+    "example-er.html": ("graph", 6, 0, 5),
+    "example-sequence.html": ("sequence", 4, 0, 7),
     "example-sequence-oauth.html": ("sequence", 3, 1, 8),
 }
 HOSTILE = [

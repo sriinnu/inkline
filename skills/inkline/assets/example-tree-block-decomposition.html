@@ -1,151 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Payment gateway block decomposition · Tree</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>What a plant waterer is made of</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1100px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Semantic pattern · Traceable block decomposition</p>
-    <h1>Payment gateway block decomposition</h1>
-
-    <svg viewBox="0 0 1000 320" xmlns="http://www.w3.org/2000/svg" role="img"
-         aria-labelledby="tree-block-decomposition-title tree-block-decomposition-desc">
-      <title id="tree-block-decomposition-title">Payment gateway block decomposition</title>
-      <desc id="tree-block-decomposition-desc">Traceable block decomposition of a payment gateway
-        into card authorization, fraud screening, and settlement ledger, with a stable ID, inputs,
-        outputs, constraints, and an implementation path carried as metadata on each block.</desc>
-      <defs>
-        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-        </pattern>
-      </defs>
-
-      <rect width="100%" height="100%" fill="#f7f5f0"/>
-      <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-      <!-- Tier tags (left margin) -->
-      <text x="40" y="70" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">TIER 0 · ROOT</text>
-      <text x="40" y="210" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">TIER 1</text>
-
-      <!-- Connectors first (§5 paint order), orthogonal elbow, 1px muted stroke -->
-      <path d="M 500 92 V 130 H 280 V 180" fill="none" stroke="#475a6b" stroke-width="1"/>
-      <path d="M 500 92 V 180" fill="none" stroke="#475a6b" stroke-width="1"/>
-      <path d="M 500 92 V 130 H 720 V 180" fill="none" stroke="#475a6b" stroke-width="1"/>
-
-      <!-- Root: PAY-001 Payment Gateway (coral focal) -->
-      <rect x="420" y="40" width="160" height="52" rx="6" fill="#f7f5f0"/>
-      <rect x="420" y="40" width="160" height="52" rx="6" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"
-            data-block-id="PAY-001" data-block-name="Payment Gateway"
-            data-block-output="Settled transaction record"
-            data-block-constraint="Every transaction reaches exactly one terminal state"
-            data-block-impl="src/payments/gateway/"/>
-      <rect x="428" y="46" width="46" height="12" rx="2" fill="transparent" stroke="rgba(13,122,106,0.50)" stroke-width="0.8"/>
-      <text x="451" y="55" fill="#0d7a6a" font-size="7" font-family="'IBM Plex Mono', monospace"
-            text-anchor="middle" letter-spacing="0.08em">PAY-001</text>
-      <text x="500" y="70" fill="#1b2733" font-size="12" font-weight="600"
-            font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Payment Gateway</text>
-      <text x="500" y="86" fill="#475a6b" font-size="9"
-            font-family="'IBM Plex Mono', monospace" text-anchor="middle">request → settlement</text>
-
-      <!-- Child: PAY-001-01 Card Authorization -->
-      <rect x="200" y="180" width="160" height="52" rx="6" fill="#f7f5f0"/>
-      <rect x="200" y="180" width="160" height="52" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"
-            data-block-id="PAY-001-01" data-block-parent="PAY-001" data-block-name="Card Authorization"
-            data-block-input="Raw card details from checkout"
-            data-block-output="Authorization token or decline"
-            data-block-constraint="Never persists a raw card number"
-            data-block-assumption="Runs behind the PCI-scoped boundary"
-            data-block-impl="src/payments/authorization/"/>
-      <rect x="208" y="186" width="62" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.40)" stroke-width="0.8"/>
-      <text x="239" y="195" fill="#1b2733" font-size="7" font-family="'IBM Plex Mono', monospace"
-            text-anchor="middle" letter-spacing="0.08em">PAY-001-01</text>
-      <text x="280" y="210" fill="#1b2733" font-size="12" font-weight="600"
-            font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Card Authorization</text>
-      <text x="280" y="226" fill="#475a6b" font-size="9"
-            font-family="'IBM Plex Mono', monospace" text-anchor="middle">card → token</text>
-
-      <!-- Child: PAY-001-02 Fraud Screening -->
-      <rect x="420" y="180" width="160" height="52" rx="6" fill="#f7f5f0"/>
-      <rect x="420" y="180" width="160" height="52" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"
-            data-block-id="PAY-001-02" data-block-parent="PAY-001" data-block-name="Fraud Screening"
-            data-block-input="Authorization token"
-            data-block-output="Risk score and hold/release decision"
-            data-block-constraint="Blocks release above the configured risk threshold"
-            data-block-impl="src/payments/fraud/"/>
-      <rect x="428" y="186" width="62" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.40)" stroke-width="0.8"/>
-      <text x="459" y="195" fill="#1b2733" font-size="7" font-family="'IBM Plex Mono', monospace"
-            text-anchor="middle" letter-spacing="0.08em">PAY-001-02</text>
-      <text x="500" y="210" fill="#1b2733" font-size="12" font-weight="600"
-            font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Fraud Screening</text>
-      <text x="500" y="226" fill="#475a6b" font-size="9"
-            font-family="'IBM Plex Mono', monospace" text-anchor="middle">token → score</text>
-
-      <!-- Child: PAY-001-03 Settlement Ledger -->
-      <rect x="640" y="180" width="160" height="52" rx="6" fill="#f7f5f0"/>
-      <rect x="640" y="180" width="160" height="52" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"
-            data-block-id="PAY-001-03" data-block-parent="PAY-001" data-block-name="Settlement Ledger"
-            data-block-input="Released authorization"
-            data-block-output="Settled transaction record"
-            data-block-constraint="Append-only, no ledger row is ever mutated after write"
-            data-block-impl="src/payments/ledger/"/>
-      <rect x="648" y="186" width="62" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.40)" stroke-width="0.8"/>
-      <text x="679" y="195" fill="#1b2733" font-size="7" font-family="'IBM Plex Mono', monospace"
-            text-anchor="middle" letter-spacing="0.08em">PAY-001-03</text>
-      <text x="720" y="210" fill="#1b2733" font-size="12" font-weight="600"
-            font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Settlement Ledger</text>
-      <text x="720" y="226" fill="#475a6b" font-size="9"
-            font-family="'IBM Plex Mono', monospace" text-anchor="middle">release → ledger</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>What a plant waterer is made of</h1>
+      <p class="kicker">Block decomposition</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1120 528" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tree-block-decomposition-title tree-block-decomposition-desc">
+        <title id="tree-block-decomposition-title">What a plant waterer is made of</title>
+        <desc id="tree-block-decomposition-desc">A plant waterer split into a soil probe, a watering rule and water delivery, which itself holds a pump and a tank float. Every part has a permanent number, its input and its output.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <path d="M 160 192 V 168 Q 160 160 168 160 H 832 Q 840 160 840 168 V 192" fill="none" stroke="#475a6b" stroke-width="1.2" stroke-linejoin="round"/>
+        <line x1="480" y1="128" x2="480" y2="192" stroke="#475a6b" stroke-width="1.2"/>
+        <path d="M 712 352 V 328 Q 712 320 720 320 H 960 Q 968 320 968 328 V 352" fill="none" stroke="#475a6b" stroke-width="1.2" stroke-linejoin="round"/>
+        <line x1="840" y1="288" x2="840" y2="320" stroke="#475a6b" stroke-width="1.2"/>
+        <rect x="372" y="32" width="216" height="96" rx="6" fill="#f7f5f0"/>
+        <rect x="372" y="32" width="216" height="96" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-block-id="GDN-001" data-block-name="Plant Waterer" data-block-output="damp soil, all week" data-block-constraint="Never pours for more than 90 seconds a day" data-block-impl="firmware/"/>
+        <rect x="380" y="38" width="48" height="12" rx="2" fill="none" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
+        <text x="404" y="47" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">GDN-001</text>
+        <text x="480" y="85" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Plant Waterer</text>
+        <text x="480" y="99" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">out: damp soil, all week</text>
+        <rect x="52" y="192" width="216" height="96" rx="6" fill="#f7f5f0"/>
+        <rect x="52" y="192" width="216" height="96" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-block-id="GDN-001-01" data-block-parent="GDN-001" data-block-name="Soil Probe" data-block-input="wet or dry soil" data-block-output="moisture, %" data-block-constraint="One reading every ten minutes" data-block-assumption="One probe speaks for the whole tray" data-block-impl="firmware/probe/"/>
+        <rect x="60" y="198" width="64" height="12" rx="2" fill="none" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
+        <text x="92" y="207" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">GDN-001-01</text>
+        <text x="160" y="239" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Soil Probe</text>
+        <text x="160" y="253" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">in: wet or dry soil</text>
+        <text x="160" y="265" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">out: moisture, %</text>
+        <rect x="372" y="192" width="216" height="96" rx="6" fill="#f7f5f0"/>
+        <rect x="372" y="192" width="216" height="96" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2" data-block-id="GDN-001-02" data-block-parent="GDN-001" data-block-name="Watering Rule" data-block-input="moisture, %" data-block-output="seconds to pour" data-block-constraint="Does nothing when a reading is missing" data-block-impl="firmware/rule/"/>
+        <rect x="380" y="198" width="64" height="12" rx="2" fill="none" stroke="rgba(13,122,106,0.50)" stroke-width="0.8"/>
+        <text x="412" y="207" fill="#0d7a6a" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">GDN-001-02</text>
+        <text x="480" y="239" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Watering Rule</text>
+        <text x="480" y="253" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">in: moisture, %</text>
+        <text x="480" y="265" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">out: seconds to pour</text>
+        <rect x="732" y="192" width="216" height="96" rx="6" fill="#f7f5f0"/>
+        <rect x="732" y="192" width="216" height="96" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-block-id="GDN-001-03" data-block-parent="GDN-001" data-block-name="Water Delivery" data-block-input="seconds to pour" data-block-output="water in the tray" data-block-constraint="Stops within one second of being told" data-block-impl="firmware/delivery/"/>
+        <rect x="740" y="198" width="64" height="12" rx="2" fill="none" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
+        <text x="772" y="207" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">GDN-001-03</text>
+        <text x="840" y="239" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Water Delivery</text>
+        <text x="840" y="253" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">in: seconds to pour</text>
+        <text x="840" y="265" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">out: water in the tray</text>
+        <rect x="604" y="352" width="216" height="96" rx="6" fill="#f7f5f0"/>
+        <rect x="604" y="352" width="216" height="96" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-block-id="GDN-001-03-01" data-block-parent="GDN-001-03" data-block-name="Pump" data-block-input="seconds to pour" data-block-output="water in the tray" data-block-assumption="Lifts water 40 cm at most" data-block-impl="firmware/delivery/pump/"/>
+        <rect x="612" y="358" width="80" height="12" rx="2" fill="none" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
+        <text x="652" y="367" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">GDN-001-03-01</text>
+        <text x="712" y="399" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Pump</text>
+        <text x="712" y="413" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">in: seconds to pour</text>
+        <text x="712" y="425" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">out: water in the tray</text>
+        <rect x="860" y="352" width="216" height="96" rx="6" fill="#f7f5f0"/>
+        <rect x="860" y="352" width="216" height="96" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-block-id="GDN-001-03-02" data-block-parent="GDN-001-03" data-block-name="Tank Float" data-block-input="water level" data-block-output="go or stop" data-block-constraint="Says stop below 2 cm" data-block-impl="firmware/delivery/float/"/>
+        <rect x="868" y="358" width="80" height="12" rx="2" fill="none" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
+        <text x="908" y="367" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">GDN-001-03-02</text>
+        <text x="968" y="399" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Tank Float</text>
+        <text x="968" y="413" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">in: water level</text>
+        <text x="968" y="425" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">out: go or stop</text>
+        <text x="52" y="372" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">cite a part by its number:</text>
+        <text x="52" y="392" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">GDN-001-03-02 is the float, for good</text>
+        <line x1="40" y1="480" x2="1080" y2="480" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="504" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="495" width="24" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="152" y="504" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">A part, with its number</text>
+        <rect x="300.2" y="495" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="332.2" y="504" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">The only part that decides</text>
+        <line x1="496.6" y1="501" x2="520.6" y2="501" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="528.6" y="504" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Is made of</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

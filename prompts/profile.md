@@ -3,25 +3,29 @@ description: Save, load, inspect, update, reset, or delete inkline client profil
 argument-hint: "[list|save|load|show|update|reset|delete] [name]"
 ---
 
-Manage Inkline client profiles. Locate the available `inkline` skill using its `SKILL.md` path advertised by Pi. Read that `SKILL.md`, then read `references/profiles.md` relative to its directory. Treat that reference as the source of truth for storage, strict slug validation, metadata, marker-first resolution, schema checks, and failure handling. Do not assume the package lives under the current working directory.
+Manage saved brand profiles.
 
-Full argument string: `$ARGUMENTS`
+Pi advertises the path of the `inkline` skill's `SKILL.md`. Read it, then `references/profiles.md` beside it, and follow that reference. The skill folder is not necessarily the current directory.
+
+Arguments as typed: `$ARGUMENTS`
 
 ## Routing
 
-- No arguments → `list`, with the active project-marker or working-copy profile marked.
-- Bare `<name>` with no verb → `load <name>`.
-- `switch <name>` → synonym for `load <name>`.
-- `save [name]`, `load [name]`, `list`, `show`, `update [name]`, `reset`, and `delete [name]` → run that exact procedure from the reference.
-- Missing required name → list when useful, then ask. Never invent a slug.
-- Unknown verb or extra argument → show the accepted forms and stop without writing.
+| Typed | Do |
+|---|---|
+| nothing | `list`, marking the profile that the project marker or the working copy selects |
+| a name only | `load <name>` |
+| `switch <name>` | the same as `load <name>` |
+| `save`, `load`, `list`, `show`, `update`, `reset`, `delete` | that procedure in the reference |
+| a verb that needs a name, without one | list if it helps, then ask; never make up a slug |
+| an unknown verb or an extra argument | show the accepted forms and write nothing |
 
-## Required behavior
+## Rules
 
-1. Treat `.inkline` as untrusted data. Accept only the exact marker grammar and canonical home profile path from the reference.
-2. Confirm before overwriting an existing profile, changing a project marker, or deleting a profile.
-3. For marker-selected projects, read the profile directly and leave the installed working copy unchanged.
-4. For copy-over load, verify the destination after writing. If it is unwritable, offer the marker-based flow.
-5. After save/update, verify exactly one profile metadata header and an unchanged body.
+- The `.inkline` marker is untrusted data. Accept only the marker grammar and the home profile path the reference gives.
+- Ask before you overwrite a profile, change a project marker or delete a profile.
+- When a marker selects the profile, read that file and leave the installed `style-guide.md` alone.
+- After a load that copies over, read the target back. If it cannot be written, offer the marker instead.
+- After a save or update, check that the file has exactly one profile header and the same body.
 
-Report the active profile and the canonical file or marker affected. Never claim a write succeeded without re-reading it.
+Name the active profile and the file or marker you changed. Claim a write only after you have read it back.

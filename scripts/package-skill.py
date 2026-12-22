@@ -3,12 +3,13 @@
 
     python scripts/package-skill.py            # writes dist/inkline-skill.zip
 
-Claude's skill upload accepts at most 200 files, so the package drops the pre-rendered
-dark, full-editorial and animated copies of the examples. The light example of every
-type stays (it is what pick_type.py loads), and so do all templates, so any variant
-can still be produced from template-dark.html, template-full.html or template-motion.html.
+Claude's skill upload accepts at most 200 files, so the package keeps only the examples
+that pick_type.py can load: the light one of every type and of every named variant. It
+leaves out the gallery page, the dark, full and animated copies, and the other extra
+examples. All templates stay, so any variant can still be drawn from template-dark.html,
+template-full.html or template-motion.html.
 """
-import re
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -17,14 +18,32 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "inkline"
 OUT = ROOT / "dist" / "inkline-skill.zip"
 MAX_FILES = 200
-DROP = re.compile(r"^assets/example-.+-(dark|full|animated)\.html$")
+
+
+def loadable() -> set[str]:
+    """File names of the examples that pick_type.py can name."""
+    sys.path.insert(0, str(SKILL / "scripts"))
+    from pick_type import example_for
+
+    catalog = json.loads((SKILL / "references" / "catalog.json").read_text(encoding="utf-8"))
+    names = {variant["example"] for variant in catalog["variants"] if variant.get("example")}
+    for entry in catalog["types"]:
+        for phrases in ([], *([keyword] for keyword in entry["keywords"])):
+            example = example_for(entry["id"], phrases)
+            if example:
+                names.add(example.name)
+    return names
 
 
 def files():
+    keep = loadable()
     for path in sorted(SKILL.rglob("*")):
         rel = path.relative_to(SKILL).as_posix()
-        if path.is_file() and "__pycache__" not in path.parts and not DROP.match(rel):
-            yield path, rel
+        if not path.is_file() or "__pycache__" in path.parts or rel == "assets/index.html":
+            continue
+        if rel.startswith("assets/example-") and path.name not in keep:
+            continue
+        yield path, rel
 
 
 def main() -> int:

@@ -1,70 +1,95 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Imported from Mermaid — Request validation</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Is the token still good?</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root { --paper:#f7f5f0; --ink:#1b2733; --muted:#475a6b; --soft:#56687a; --accent:#0d7a6a; }
-    body { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:48px 32px; background:var(--paper); color:var(--ink); font-family:'IBM Plex Sans',system-ui,sans-serif; }
-    .frame { width:100%; max-width:1200px; }
-    .eyebrow { margin-bottom:8px; color:var(--muted); font:500 8px 'IBM Plex Mono',monospace; letter-spacing:.14em; text-transform:uppercase; }
-    h1 { margin-bottom:24px; font:400 28px/1.15 'Fraunces',serif; }
-    svg { display:block; width:100%; min-width:900px; }
+    :root {
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <main class="frame">
-    <p class="eyebrow">Flowchart · Imported from Mermaid · doc-inline · balanced</p>
-    <h1>Request validation and order storage</h1>
-    <svg viewBox="0 0 960 600" role="img" aria-labelledby="import-mermaid-title import-mermaid-desc" xmlns="http://www.w3.org/2000/svg">
-      <title id="import-mermaid-title">Request validation flow</title>
-      <desc id="import-mermaid-desc">Web and mobile requests enter an API gateway, pass a token decision, and reach an order service and Postgres.</desc>
-      <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#475a6b"/></marker>
-        <marker id="arrow-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#0d7a6a"/></marker>
-      </defs>
-      <rect width="960" height="600" fill="#f7f5f0"/>
-
-      <rect x="40" y="80" width="200" height="336" rx="8" fill="none" stroke="rgba(27,39,51,0.12)"/>
-      <text x="56" y="104" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" letter-spacing=".14em">EDGE</text>
-      <rect x="288" y="80" width="632" height="336" rx="8" fill="none" stroke="rgba(27,39,51,0.12)"/>
-      <text x="304" y="104" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" letter-spacing=".14em">CORE SERVICES</text>
-
-      <!-- Connectors precede nodes. -->
-      <path d="M208,168 H328" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M208,296 H264 A8,8 0 0 0 272,288 V200 A8,8 0 0 1 280,192 H328" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M488,192 H568" fill="none" stroke="#0d7a6a" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
-      <path d="M696,192 H744 A8,8 0 0 1 752,200 V272" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M632,256 V336 A8,8 0 0 1 624,344 H488 A8,8 0 0 1 480,336 V232" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M408,160 V136 A8,8 0 0 1 416,128 H504 A8,8 0 0 1 512,136 V168 A8,8 0 0 1 504,176 H488" fill="none" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
-      <path d="M752,336 V352 A8,8 0 0 1 744,360 H696 A8,8 0 0 0 688,368 V384" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-
-      <rect x="240" y="148" width="56" height="12" rx="2" fill="#f7f5f0"/><text x="268" y="156" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">REQUEST</text>
-      <rect x="220" y="276" width="56" height="12" rx="2" fill="#f7f5f0"/><text x="248" y="284" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">REQUEST</text>
-      <rect x="504" y="172" width="48" height="12" rx="2" fill="#f7f5f0"/><text x="528" y="180" fill="#0d7a6a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">VERIFY</text>
-      <rect x="708" y="172" width="32" height="12" rx="2" fill="#f7f5f0"/><text x="724" y="180" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">YES</text>
-      <rect x="544" y="324" width="32" height="12" rx="2" fill="#f7f5f0"/><text x="560" y="332" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">NO</text>
-      <rect x="432" y="108" width="48" height="12" rx="2" fill="#f7f5f0"/><text x="456" y="116" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">RETRY</text>
-      <rect x="696" y="340" width="48" height="12" rx="2" fill="#f7f5f0"/><text x="720" y="348" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">WRITES</text>
-
-      <rect x="64" y="140" width="144" height="56" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a"/><text x="136" y="172" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Web App</text>
-      <rect x="64" y="268" width="144" height="56" rx="8" fill="rgba(71,90,107,0.10)" stroke="#56687a"/><text x="136" y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Mobile App</text>
-      <rect x="328" y="160" width="160" height="64" rx="8" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a"/><text x="408" y="188" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">API Gateway</text><text x="408" y="204" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">single entry</text>
-      <polygon points="632,128 696,192 632,256 568,192" fill="#ffffff" stroke="#1b2733"/><text x="632" y="188" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Token</text><text x="632" y="204" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">valid?</text>
-      <rect x="744" y="272" width="160" height="64" rx="6" fill="#ffffff" stroke="#1b2733"/><text x="824" y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Orders Service</text><text x="824" y="316" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">order write</text>
-      <rect x="608" y="384" width="160" height="56" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b"/><text x="688" y="408" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Postgres</text><text x="688" y="424" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">orders</text>
-
-      <line x1="40" y1="504" x2="920" y2="504" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="40" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" letter-spacing=".14em">LEGEND</text>
-      <rect x="128" y="516" width="16" height="12" rx="2" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a"/><text x="152" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">FOCAL</text>
-      <polygon points="248,516 256,522 248,528 240,522" fill="#ffffff" stroke="#1b2733"/><text x="268" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">DECISION</text>
-      <rect x="376" y="516" width="16" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="#475a6b"/><text x="400" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">STORE</text>
-      <rect x="472" y="516" width="16" height="12" rx="2" fill="rgba(71,90,107,0.10)" stroke="#56687a"/><text x="496" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">INPUT</text>
-      <rect x="568" y="516" width="16" height="12" rx="2" fill="#ffffff" stroke="#1b2733"/><text x="592" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">SERVICE</text>
-    </svg>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Is the token still good?</h1>
+      <p class="kicker">Imported from Mermaid</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="import-mermaid-title import-mermaid-desc">
+        <title id="import-mermaid-title">Is the token still good?</title>
+        <desc id="import-mermaid-desc">Web and mobile apps call an API gateway. It asks whether the token is valid: no goes back to the gateway, yes goes on to the orders service, which writes to Postgres.</desc>
+        <defs>
+          <marker id="import-mermaid-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="import-mermaid-m-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#3b4fb8"/></marker>
+          <marker id="import-mermaid-m-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1b2733"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <rect x="40" y="40" width="224" height="240" rx="8" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
+        <text x="52" y="56" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">EDGE</text>
+        <rect x="328" y="40" width="592" height="440" rx="8" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
+        <text x="340" y="56" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">CORE SERVICES</text>
+        <path d="M 232 112 L 400 112" fill="none" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#import-mermaid-m-link)"/>
+        <path d="M 232 212 L 296 212 Q 304 212 304 204 L 304 152 Q 304 144 312 144 L 400 144" fill="none" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#import-mermaid-m-link)"/>
+        <path d="M 496 164 L 496 296" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-mermaid-m-muted)"/>
+        <path d="M 400 360 L 376 360 Q 368 360 368 352 L 368 194 Q 368 186 376 186 L 424 186 Q 432 186 432 178 L 432 164" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-mermaid-m-muted)"/>
+        <path d="M 592 360 L 704 360" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-mermaid-m-muted)"/>
+        <path d="M 792 328 L 792 164" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#import-mermaid-m-ink)"/>
+        <path d="M 536 92 L 536 72 Q 536 64 544 64 L 616 64 Q 624 64 624 72 L 624 120 Q 624 128 616 128 L 592 128" fill="none" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#import-mermaid-m-muted)"/>
+        <rect x="274" y="93" width="36" height="12" fill="#f7f5f0"/>
+        <text x="292" y="102" fill="#3b4fb8" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">HTTPS</text>
+        <rect x="270" y="227" width="36" height="12" fill="#f7f5f0"/>
+        <text x="274" y="236" fill="#3b4fb8" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">HTTPS</text>
+        <rect x="635.6" y="341" width="24.8" height="12" fill="#f7f5f0"/>
+        <text x="648" y="350" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">YES</text>
+        <rect x="374" y="259" width="19.2" height="12" fill="#f7f5f0"/>
+        <text x="378" y="268" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">NO</text>
+        <rect x="64" y="80" width="168" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="64" y="80" width="168" height="64" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="148" y="116" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Web App</text>
+        <rect x="64" y="180" width="168" height="64" rx="32" fill="#f7f5f0"/>
+        <rect x="64" y="180" width="168" height="64" rx="32" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="148" y="216" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Mobile App</text>
+        <rect x="400" y="92" width="192" height="72" rx="12" fill="#f7f5f0"/>
+        <rect x="400" y="92" width="192" height="72" rx="12" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="496" y="132" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">API Gateway</text>
+        <polygon points="496,296 592,360 496,424 400,360" fill="#f7f5f0" stroke-linejoin="round"/>
+        <polygon points="496,296 592,360 496,424 400,360" fill="#ffffff" stroke="#1b2733" stroke-width="1.2" stroke-linejoin="round"/>
+        <text x="496" y="364" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Token valid?</text>
+        <rect x="704" y="328" width="176" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="704" y="328" width="176" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="792" y="364" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Orders Service</text>
+        <rect x="704" y="100" width="176" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="704" y="100" width="176" height="64" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="792" y="136" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Postgres</text>
+        <line x1="40" y1="520" x2="920" y2="520" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="544" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="541" x2="144" y2="541" stroke="#3b4fb8" stroke-width="1.4"/>
+        <text x="152" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Request from outside</text>
+        <line x1="284" y1="541" x2="308" y2="541" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="316" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Next</text>
+        <line x1="361.6" y1="541" x2="385.6" y2="541" stroke="#475a6b" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="393.6" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Gateway calls itself</text>
+        <line x1="525.6" y1="541" x2="549.6" y2="541" stroke="#1b2733" stroke-width="2"/>
+        <text x="557.6" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Main write</text>
+      </svg>
+    </figure>
   </main>
 </body>
 </html>

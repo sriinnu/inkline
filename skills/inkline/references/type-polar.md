@@ -1,136 +1,79 @@
-# Polar Chart
+# Polar chart
 
-**Best for:** one quantitative series across 4–8 categories whose clockwise order is meaningful.
+**Best for:** one series over 4 to 8 categories whose clockwise order means something, such as demand by time-of-day window or activity by weekday.
 
-## Input contract
+**Not this type:**
+
+- Several entities on shared criteria → **Radar** (`type-radar.md`).
+- Categories with no cycle or order → **Bar** (`type-bar.md`).
+- More than 8 ordered buckets → **Line** (`type-line.md`).
+- Qualitative wheels (personality, roles), negative values or a log scale: a polar chart cannot show these truthfully.
+
+## Input
 
 ```yaml
 title: "Request demand by UTC window"
 unit: "% of daily peak"
-scale:
-  min: 0
-  max: 100
-categories:
+scale: { min: 0, max: 100 }   # min is always 0
+categories:                   # 4-8, input order kept, unique labels
   - { label: "00–03", value: 32 }
-  - { label: "03–06", value: 18 }
-  - { label: "06–09", value: 24 }
-  - { label: "09–12", value: 58 }
-  - { label: "12–15", value: 100, focal: true }
-  - { label: "15–18", value: 82 }
-  - { label: "18–21", value: 76 }
-  - { label: "21–24", value: 45 }
-start_angle: -90
+  - { label: "12–15", value: 100, focal: true }   # at most one
+start_angle: -90              # first category at twelve o'clock
 clockwise: true
-source_note: "Illustrative normalized workload profile"
+source_note: "Illustrative"
 ```
 
-Validation rules:
+Each value is finite and between 0 and `max`. Never sort. If a value is missing, ask whether to drop the category or supply it. Never draw it as zero.
 
-1. `scale.min` is exactly `0`; truncated radial scales are invalid.
-2. `scale.max` is finite and greater than `0`.
-3. Every value is finite and satisfies `0 <= value <= scale.max`.
-4. Category labels are unique after trimming and category count is 4–8.
-5. At most one category is focal.
-6. Categories retain input order; sorting by value would destroy circular meaning.
+## Encoding
 
-Missing values are out of scope for the first version. The agent must stop and ask whether to omit the category or supply a value; it must not coerce missing data to zero.
+For category `i` of `N`: `angle = start_angle ± 2π·i/N`, `radius = R · value / max`, and the ray runs from the centre to `(cx + radius·cos, cy + radius·sin)`. Length is the only encoding: no wedges, sectors, gradients or donut hub. A dot of fixed size caps each ray. A zero has no ray and no dot, keeps its spoke and prints `0`.
 
-## Quantitative encoding
+## Layout
 
-For category `i` of `N`, value `v`, center `(cx, cy)`, and outer radius `R`:
+The examples use `viewBox="0 0 1000 508"`, centre `(500, 230)`, `R=160`.
 
-```text
-theta_i = start_angle + clockwise_sign * 2π * i / N
-radius_i = R * v / scale.max
-x_i = cx + radius_i * cos(theta_i)
-y_i = cy + radius_i * sin(theta_i)
+| Part | Spec |
+|---|---|
+| Rings | five circles at 20% steps of R, `fill="none"`, 0.8px |
+| Spokes | centre to R, 0.8px, no arrowheads |
+| Ray | `muted` 2px, focal `accent` 2.4px |
+| Dot | `r=4`, focal `r=5`, `paper` fill, 1.2px stroke in the ray colour |
+| Ring labels | the five values on the first axis, `0` at the centre, `arrow-label` 8px |
+| Category name | radius R+28, `node-name` 11px 600, upright |
+| Value | radius R+44, `arrow-label` 8px; the unit goes in the subtitle |
+| Text anchor | `middle` within 15° of vertical, else `start` on the right, `end` on the left |
+
+Draw rings, spokes, ring labels, rays (focal last), dots, names, values. The accessible description names the peak, the scale and the clockwise order.
+
+## Markup the verifier reads
+
+```svg
+<svg data-polar-chart data-polar-cx="500" data-polar-cy="230" data-polar-radius="160" data-polar-min="0" data-polar-max="100" data-polar-start-angle="-90" data-polar-clockwise="true" data-polar-radius-encoding="linear" data-polar-inner-radius="0">
+  <rect data-polar-background width="100%" height="100%" fill="{paper}"/>
+  <circle data-polar-ring cx="500" cy="230" r="32" fill="none" stroke="{ink @ 0.10}" stroke-width="0.8"/>
+  <line data-polar-spoke data-polar-index="4" x1="500" y1="230" x2="500" y2="390" stroke="{ink @ 0.16}" stroke-width="0.8"/>
+  <g data-polar-category="12–15" data-polar-index="4" data-polar-value="100" data-polar-focal="true">
+    <line data-polar-ray x1="500" y1="230" x2="500" y2="390" stroke="{accent}" stroke-width="2.4"/>
+    <circle data-polar-marker cx="500" cy="390" r="5" fill="{paper}" stroke="{accent}" stroke-width="1.2"/>
+    <text x="500" y="418" text-anchor="middle">12–15</text>
+    <text data-polar-value-label x="500" y="434" text-anchor="middle">100</text>
+  </g>
+</svg>
 ```
 
-Angles are expressed in radians for calculation; `start_angle` is supplied in degrees and defaults to `-90`, placing the first category at twelve o'clock. `clockwise_sign` is `+1` for the default clockwise order and `-1` otherwise.
+The checker allows little inside the chart:
 
-The value ray is the line segment from `(cx, cy)` to `(x_i, y_i)`. Its visible length is exactly proportional to `v`. Endpoint circles have constant radius and encode no additional quantity. No filled sector may sit behind or beneath a value ray, because its area would compete with the declared radius encoding.
+- Only `g`, `line`, `circle`, `rect`, `text`, `title`, `desc`. No paths, polygons, images or nested SVG.
+- Every line is a `data-polar-spoke`, `data-polar-ray` or `data-polar-rule`.
+- The background is the only rect.
+- No `transform`, `class`, inline `style`, URL references, CSS `@import` or `url()`, or CSS selectors that can match the chart. Google Fonts is the only external stylesheet.
+- Every value label is visible.
 
-The element carrying `data-polar-chart` must be the chart's root `<svg>`. Its descendants are limited to `<g>`, `<line>`, `<circle>`, `<rect>`, `<text>`, `<title>`, and `<desc>`; nested SVGs, paths, polygons, external references, images, and every other element are rejected. Duplicate attributes, mismatched markup, URL-valued SVG references, transforms, CSS loading through `@import`/`url()`, and geometry-affecting CSS are forbidden. Chart elements carry neither `class` nor inline `style`; document styles may not use selectors capable of matching the chart, except the canonical root `svg` layout rule. The only external stylesheet allowed is Google Fonts. Every line carries exactly one of `data-polar-spoke`, `data-polar-ray`, or `data-polar-rule` and uses the role's declared stroke width; spoke and ray geometry is verified within `min(0.75 px, 5% of R)`. The five grid circles carry `data-polar-ring`, use `fill="none"`, a 0.8 px stroke, the chart center, and the 20% through 100% radius intervals exactly once. Every endpoint circle carries `data-polar-marker` and uses the declared 4 px radius, or 5 px for the focal category, with a 1.2 px stroke. The optional full-canvas background is the only rectangle and carries `data-polar-background`. This fail-closed allowlist prevents contributors from bypassing the radius-only encoding with an unannotated or falsely annotated filled shape.
-
-### Zero
-
-For `v = 0`, `radius_i = 0`. Render no value ray and no endpoint marker. Keep the faint full-radius category spoke, and render the category's numeric label as `0`. A single scale label at the center also marks the shared zero baseline. Do not add a minimum hub, minimum ray length, displaced marker, or other visible magnitude.
-
-## Layout conventions
-
-Version 1 supports:
-
-- one quantitative series;
-- 4–8 equally spaced categories in a meaningful clockwise order;
-- a shared linear scale with `min = 0` and `max > 0`;
-- five circular grid rings at 20%, 40%, 60%, 80%, and 100%;
-- one optional focal category rendered with the accent token;
-- minimal light, minimal dark, and full-editorial examples;
-- horizontal, upright category labels outside the outer ring;
-- one numeric value label per category.
-
-Version 1 excludes:
-
-- DISC, personality, competency, and role-profile wheels whose sectors are qualitative;
-- arbitrary point placement within sectors;
-- filled quantitative wedges, gradient bands, or donut hubs;
-- multiple series, negative values, logarithmic scales, unequal sector angles, and more than eight categories;
-- animation or interaction.
-
-Use Radar for multiple entities scored across common criteria, Line for more than eight ordered time buckets, and Bar when circular order adds no meaning.
-
-## Geometry
-
-All three examples use `viewBox="0 0 1000 520"`, center `(500, 230)`, and `R = 160`.
-
-- Grid rings: `r = 32, 64, 96, 128, 160`.
-- Category spokes: center to `R`, 0.8 px rule stroke, no arrowhead.
-- Non-focal value rays: 2 px muted stroke; endpoint marker radius 4.
-- Focal value ray: 2.4 px accent stroke; endpoint marker radius 5.
-- Ring labels: `0.2 × max` through `1.0 × max` on the first axis only, `arrow-label` role 8 px; the example therefore shows `20, 40, 60, 80, 100`.
-- Category labels: at `R + 28`, `node-name` role 11 px semibold, horizontal and upright.
-- Numeric labels: at `R + 44`, `arrow-label` role 8 px, including the unit in the chart subtitle rather than repeating it eight times.
-- Label anchor: `middle` within 15 degrees of vertical, `start` on the right half, and `end` on the left half.
-- Drawing order: background, rings, spokes, scale labels, non-focal rays, focal ray, endpoint markers, category labels, numeric labels, legend/source note.
-
-The minimal examples use the full 1000×520 canvas. The full-editorial example places the same chart in the existing editorial frame and adds summary cards without changing chart geometry.
-
-## Visual treatment
-
-- One accent category maximum. All other value rays use the muted token.
-- Circular rings and spokes are structural grid marks, never category colors.
-- Endpoint markers are constant-size lollipop heads, not bubbles.
-- Category labels remain horizontal; tangent rotation is intentionally excluded because it lowers scanability and belongs to the rejected qualitative wheel direction.
-- The chart must remain understandable in grayscale: position and numeric labels carry the data; accent only directs attention.
-- The SVG accessible description names the peak category, the scale, and the clockwise category order without narrating geometry.
-
-## Complexity budget
-
-- 4–8 categories.
-- Exactly one quantitative series.
-- At most one focal category.
-- Five grid rings and one numeric value label per category. Numeric labels must be visible through their ancestors: ancestor `display="none"` and zero opacity suppress descendants, while an explicit child `visibility="visible"` can restore inherited hidden visibility.
-- Static output only; split or change type rather than adding interaction or another encoding.
-
-## When not to use
-
-- Multiple series → use Radar.
-- Non-cyclic categories → use Bar.
-- More than eight ordered time buckets → use Line.
-- Qualitative profiles, arbitrary sector placement, negative values, or logarithmic scales → choose a truthful non-polar representation.
-
-## Anti-patterns
-
-- Donut hubs or any non-zero inner baseline.
-- Filled wedges, sectors, or gradient bands that imply area encodes magnitude.
-- Tangent or rotated category labels.
-- Multiple series on the same polar chart.
-- Truncated scales whose minimum is not zero.
-- Categories sorted by value instead of retaining their meaningful circular order.
-- Treating a missing value as zero.
+`scripts/verify-polar.py` checks the geometry to 0.75px; `scripts/test-verify-polar.py` tests it. Output is static.
 
 ## Examples
 
-- `assets/example-polar.html` — minimal light.
-- `assets/example-polar-dark.html` — minimal dark with the same dataset and geometry.
-- `assets/example-polar-full.html` — full editorial with three unequal summary cards and unchanged chart geometry.
+- `assets/example-polar.html`: minimal light
+- `assets/example-polar-dark.html`: minimal dark, same data and geometry
+- `assets/example-polar-full.html`: full editorial, same chart with remarks

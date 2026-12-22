@@ -1,842 +1,415 @@
 #!/usr/bin/env python3
-"""Verify the machine-readable contract for quantitative polar diagrams."""
+"""Check that a polar chart draws the value behind every ray.
 
+Length is the only encoding, so the chart may hold very little: a background,
+five rings, one spoke per category, one rule, and per category a ray, a dot and
+a printed value:
+
+    <svg data-polar-chart data-polar-cx data-polar-cy data-polar-radius ...>
+    <g data-polar-category="12-15" data-polar-index="4" data-polar-value="100">
+      <line data-polar-ray .../><circle data-polar-marker .../>
+      <text data-polar-value-label ...>100</text>
+
+Anything else (a wedge, a filled circle, a stylesheet that reaches the marks)
+can show a quantity the attributes never state, so it is refused. The files
+given together are read as variants of one chart and must declare the same data.
+
+    python scripts/verify-polar.py [--all | FILE...]
+"""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from html.parser import HTMLParser
-from math import cos, hypot, isfinite, pi, radians, sin
-from pathlib import Path
 import re
 import sys
-from typing import Sequence
+from math import cos, dist, pi, radians, sin
+from pathlib import Path
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chartcheck as cc
+from pageshell import PAPER_MONO
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSET_DIR = ROOT / "skills" / "inkline" / "assets"
-DEFAULT_PATHS = (
-    ASSET_DIR / "example-polar.html",
-    ASSET_DIR / "example-polar-dark.html",
-    ASSET_DIR / "example-polar-full.html",
-)
-TOLERANCE = 0.75
-ALLOWED_CHART_ELEMENTS = frozenset({"svg", "g", "line", "circle", "rect", "text", "title", "desc"})
-VOID_ELEMENTS = frozenset({
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
-    "param", "source", "track", "wbr",
-})
-CSS_GEOMETRY_PROPERTY = re.compile(
-    r"(?:^|[;{])\s*(?:fill|stroke-width|transform|filter|clip-path|mask|"
-    r"marker-(?:start|mid|end)|r|cx|cy|x|y|x1|y1|x2|y2|rx|ry|d|points)\s*:",
-    re.IGNORECASE,
-)
-CSS_STYLESHEET_LOADING = re.compile(r"@import\b|url\s*\(", re.IGNORECASE)
-REFERENCE_ATTRIBUTES = frozenset({
-    "href", "xlink:href", "filter", "clip-path", "mask",
-    "marker-start", "marker-mid", "marker-end",
-})
-SAFE_HTML_STYLE_TARGETS = frozenset({
-    "html", "body", "div", "main", "header", "footer", "section", "article",
-    "p", "h1", "h2", "h3", "h4", "h5", "h6",
-})
-CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
-CSS_COMBINATOR = re.compile(r"\s+|[>+~]")
+SLACK = 0.75  # px; less on a tiny chart, where 0.75 px would be a visible share of R
+DRAWABLE = frozenset("svg g line circle rect text title desc".split())
+LINKS = ("href", "xlink:href", "filter", "clip-path", "mask", "marker-start", "marker-mid", "marker-end")
+NUMBERS = ("cx", "cy", "radius", "min", "max", "start-angle", "inner-radius")
+GEOMETRY = re.compile(
+    r"(?:^|[;{])\s*(?:fill|stroke-width|transform|filter|clip-path|mask|marker-(?:start|mid|end)"
+    r"|r|cx|cy|x|y|x1|y1|x2|y2|rx|ry|d|points)\s*:", re.I)
+# HTML boxes around the figure; a rule that ends on one of these cannot style a mark.
+PAGE_TAGS = frozenset("html body div main header footer section article p h1 h2 h3 h4 h5 h6 ul li".split())
+# The figure may take the page's width and keep its own as a minimum; nothing else.
+LAYOUT_ONLY = re.compile(r"(?:(?:display:block|width:100%|min-width:\d+(?:px)?);?)*").fullmatch
 
 
-@dataclass
-class ValueLabel:
-    attrs: dict[str, str]
-    text: str
-    hidden: bool
+class Strict(cc.Page):
+    """Also remembers what a browser forgives: repeated attributes, stray end tags."""
+
+    def __init__(self, path, source):
+        self.repeats, self.strays = [], []
+        super().__init__(path, source)
+
+    def _add(self, name, pairs, childless):
+        super()._add(name, pairs, childless)
+        keys = [key for key, _ in pairs]
+        self.repeats += [(self.tags[-1], key) for i, key in enumerate(keys) if key in keys[:i]]
+
+    def handle_endtag(self, name):
+        if name not in cc.VOID and (not self._open or self._open[-1].name != name):
+            self.strays.append((name, list(self._open)))
+        super().handle_endtag(name)
+
+    def handle_startendtag(self, name, pairs):
+        self._add(name, pairs, True)
+
+    def unclosed(self, tag):
+        return tag in self._open
 
 
-@dataclass
-class Category:
-    name: str
-    index: int
-    value: float
-    focal: bool
-    rays: list[dict[str, str]]
-    markers: list[dict[str, str]]
-    value_labels: list[ValueLabel]
+def style(tag, prop) -> str | None:
+    """The winning inline declaration: the last one, unless an earlier is !important."""
+    won, locked = None, False
+    for part in tag.get("style", "").split(";"):
+        name, colon, value = part.partition(":")
+        if colon and name.strip().casefold() == prop:
+            value, _, priority = value.partition("!")
+            important = priority.strip().casefold() == "important"
+            if important or not locked:
+                won, locked = value.strip().casefold(), locked or important
+    return won
 
 
-@dataclass
-class Chart:
-    attrs: dict[str, str]
-    categories: list[Category]
-    tag: str
-    backgrounds: list[dict[str, str]]
-    rings: list[dict[str, str]]
-    spokes: list[dict[str, str]]
-    rules: list[dict[str, str]]
-    unsupported_elements: list[str]
-    duplicate_attributes: list[tuple[str, str]]
-    url_attributes: list[str]
-    unmarked_circle_count: int
-    unmarked_line_count: int
-    unmarked_rect_count: int
-    transformed_element_count: int
-    css_geometry_count: int
-    inline_style_count: int
-    class_attribute_count: int
+def shown(tag, prop) -> str:
+    inline = style(tag, prop)
+    return tag.get(prop, "").strip().casefold() if inline is None else inline
 
 
-def _float(value: str | None) -> float:
+def vanishes(tag) -> bool:
+    """Hides itself and everything inside, whatever the children say."""
+    opacity = shown(tag, "opacity")
+    level = cc.num(opacity.removesuffix("%"))
+    return ("hidden" in tag or tag.get("aria-hidden", "").strip().casefold() == "true"
+            or shown(tag, "display") == "none" or (level is not None and level <= 0))
+
+
+def hidden(tag) -> bool:
+    chain = [tag, *tag.above()]
+    # Unlike display and opacity, visibility can be switched back on by a child.
+    said = (shown(t, "visibility") for t in chain)
+    nearest = next((v for v in said if v in ("visible", "hidden", "collapse", "initial")), None)
+    return nearest in ("hidden", "collapse") or any(map(vanishes, chain))
+
+
+def reaches_marks(selector: str) -> bool:
+    if not selector or any(c in selector for c in "[#\\"):
+        return True
+    last = re.split(r"\s+|[>+~]", selector)[-1].split(":", 1)[0]
+    # Marks may not carry a class, so a class selector cannot reach them.
+    return selector != ":root" and not last.startswith(".") and last.casefold() not in PAGE_TAGS
+
+
+def stylesheets(page, report) -> None:
+    for sheet in page.all("style"):
+        css = re.sub(r"/\*.*?\*/", "", sheet.text, flags=re.S).replace(PAPER_MONO, "", 1)
+        if re.search(r"@import\b|url\s*\(", css, re.I):
+            report(sheet, "a stylesheet loads another file (@import or url()); a polar page must be self-contained")
+        if "\\" in css or GEOMETRY.search(css):
+            report(sheet, "a stylesheet sets paint or geometry (or hides it behind an escape), "
+                          "which can override what the marks declare")
+        rules = re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        for _, body in rules:
+            for part in body.split(";"):
+                probe = cc.Tag("probe", {"style": part}, 0, None)
+                if hidden(probe):
+                    report(sheet, f"a stylesheet rule `{part.strip()}` can hide the chart or its ancestors")
+        reached = []
+        for prelude, body in rules:
+            if not prelude.strip().startswith("@"):
+                layout = [re.sub(r"\s", "", d).casefold() for d in body.split(";") if d.strip()]
+                reached += [s for s in map(str.strip, prelude.split(","))
+                            if not (s in ("svg", ".plate > svg") and LAYOUT_ONLY(";".join(layout)))
+                            and not (s == "*" and layout == ["box-sizing:border-box"]) and reaches_marks(s)]
+        if reached or "\\" in css:
+            report(sheet, f"the stylesheet selector `{(reached or ['with an escape'])[0]}` can reach into the chart")
+    for link in page.all("link"):
+        if "stylesheet" in link.get("rel", "").casefold().split():
+            url = urlsplit(link.get("href", "").strip())
+            if (url.scheme, url.hostname, url.path) != ("https", "fonts.googleapis.com", "/css2"):
+                report(link, f"external stylesheet {link.get('href', '')!r}; only Google Fonts may be linked")
+
+
+def role(tag) -> str | None:
+    """Which part of the chart a line, circle or rect claims to be, if exactly one."""
+    choices = {"line": ("spoke", "ray", "rule"), "circle": ("ring", "marker"), "rect": ("background",)}
+    claimed = [c for c in choices.get(tag.name, ()) if f"data-polar-{c}" in tag]
+    return claimed[0] if len(claimed) == 1 else None
+
+
+def category_of(tag):
+    return next((t for t in (tag, *tag.above()) if t.name == "g" and "data-polar-category" in t), None)
+
+
+def contents(page, chart, inside, report) -> None:
+    """Nothing in the chart that could draw, move or restyle a quantity."""
+    for tag in inside:
+        what = f"<{tag.name}> in the chart"
+        if tag is not chart and (tag.name not in DRAWABLE or tag.name == "svg"):
+            report(tag, f"{what}: only g, line, circle, rect, text, title and desc may be drawn; "
+                        "anything else can encode a wedge or an area")
+        for attr in ("style", "class"):
+            if attr in tag:
+                report(tag, f"{what} has a {attr} attribute; write the paint and geometry as attributes")
+        for attr, value in tag.attrs.items():
+            value = value.strip().casefold()
+            if (attr in LINKS and value not in ("", "none")) or (attr in ("fill", "stroke") and "url(" in value):
+                report(tag, f"{what} points elsewhere through {attr}; references can draw what the marks do not say")
+        needs = {"line": "a spoke, a category ray or the rule", "circle": "a ring or a category dot",
+                 "rect": "the background"}.get(tag.name)
+        part = role(tag)
+        if needs and (part is None or (part in ("ray", "marker") and not category_of(tag))):
+            report(tag, f"a <{tag.name}> that is not {needs}")
+    for tag, key in page.repeats:
+        if tag.line in {t.line for t in inside}:
+            report(tag, f"<{tag.name}> repeats the attribute {key}; a reader may trust the wrong one")
+    for name, open_tags in page.strays:
+        if any(t.name == "svg" or "data-polar-chart" in t for t in open_tags):
+            report(None, f"mismatched closing tag </{name}> inside the chart")
+    if page.unclosed(chart):
+        report(chart, "the data-polar-chart element is never closed")
+
+
+def metadata(chart, report) -> dict:
+    meta = {}
+    for key in (*NUMBERS, "clockwise", "radius-encoding"):
+        raw = chart.get(f"data-polar-{key}")
+        if not raw:
+            report(chart, f"the chart is missing data-polar-{key}")
+        elif key in NUMBERS:
+            meta[key] = cc.num(raw)
+            if meta[key] is None:
+                report(chart, f"data-polar-{key} is {raw!r}, not a finite number")
+        elif key == "clockwise":
+            if raw.casefold() in ("true", "false"):
+                meta[key] = raw.casefold() == "true"
+            else:
+                report(chart, f"data-polar-clockwise is {raw!r}, not true or false")
+        elif raw != "linear":
+            report(chart, f"the radius encoding is {raw!r}; only linear is honest")
+    for key, wrong, need in (("min", lambda v: v != 0, "zero"), ("max", lambda v: v <= 0, "positive"),
+                             ("radius", lambda v: v <= 0, "positive"),
+                             ("inner-radius", lambda v: v != 0, "zero (no donut hub)")):
+        if meta.get(key) is not None and wrong(meta[key]):
+            report(chart, f"data-polar-{key} is {meta[key]:g}; it must be {need}")
+    return meta
+
+
+class Frame:
+    """The declared centre, radius and direction, when all of them can be used."""
+
+    def __init__(self, meta, count):
+        self.cx, self.cy, self.r, self.top = (meta.get(k) for k in ("cx", "cy", "radius", "max"))
+        self.start, self.clockwise, self.count = meta.get("start-angle"), meta.get("clockwise"), count
+        self.slack = min(SLACK, self.r / 20) if self.r and self.r > 0 else SLACK
+        self.centre = None if None in (self.cx, self.cy) else (self.cx, self.cy)
+        self.usable = bool(self.centre and count and self.r and self.r > 0 and self.top and self.top > 0
+                           and self.start is not None and self.clockwise is not None)
+
+    def point(self, index, length):
+        angle = radians(self.start) + (1 if self.clockwise else -1) * 2 * pi * index / self.count
+        return self.cx + length * cos(angle), self.cy + length * sin(angle)
+
+    def near(self, tag, x, y, target) -> bool:
+        at = tag.num(x), tag.num(y)
+        return target is not None and None not in at and dist(at, target) <= self.slack
+
+
+def where(tag, x, y) -> str:
+    return f"({tag.get(x, '?')}, {tag.get(y, '?')})"
+
+
+def stroke(tag, expected, what, report) -> None:
+    drawn = shown(tag, "stroke-width")
+    if cc.num(drawn) != expected:
+        report(tag, f"{what} has stroke-width {drawn or 'unset'}; it must be {expected:g}")
+
+
+def rings(found, frame, chart, report) -> None:
+    if len(found) != 5:
+        report(chart, f"there are {len(found)} grid rings; five are needed, one per 20% of the radius")
+    steps = [frame.r * k / 5 for k in range(1, 6)] if frame.r and frame.r > 0 else []
+    for ring in found:
+        radius = ring.num("r")
+        if shown(ring, "fill") != "none":
+            report(ring, f"a grid ring is filled with {shown(ring, 'fill') or 'the default black'}; use fill none")
+        if not frame.near(ring, "cx", "cy", frame.centre):
+            report(ring, f"a grid ring is centred at {where(ring, 'cx', 'cy')}, not on the chart centre")
+        if radius is None:
+            report(ring, "a grid ring has no finite radius")
+        elif steps and min(abs(radius - s) for s in steps) > frame.slack:
+            report(ring, f"a grid ring has radius {radius:g}, which is not a 20% step of {frame.r:g}")
+        stroke(ring, 0.8, "a grid ring", report)
+    radii = sorted(r.num("r") or 0 for r in found)
+    if steps and len(found) == 5 and any(abs(a - b) > frame.slack for a, b in zip(radii, steps)):
+        report(chart, "the ring radii do not cover 20% through 100% once each")
+
+
+def index_of(tag) -> int:
     try:
-        parsed = float(value) if value is not None else float("nan")
-    except (TypeError, ValueError):
-        return float("nan")
-    return parsed if isfinite(parsed) else float("nan")
-
-
-def _int(value: str | None) -> int:
-    try:
-        return int(value) if value is not None else -1
-    except (TypeError, ValueError):
+        return int(tag.get("data-polar-index", ""))
+    except ValueError:
         return -1
 
 
-def _geometry_tolerance(radius: float | None) -> float:
-    if radius is None or not isfinite(radius) or radius <= 0:
-        return TOLERANCE
-    return min(TOLERANCE, radius / 20)
+def spokes(found, frame, chart, report) -> None:
+    indices = [index_of(s) for s in found]
+    if sorted(indices) != list(range(frame.count)):
+        report(chart, f"the spokes are indexed {sorted(indices)}; one is needed for each of 0..{frame.count - 1}")
+    for spoke, i in zip(found, indices):
+        stroke(spoke, 0.8, f"spoke {i}", report)
+        if frame.usable and 0 <= i < frame.count:
+            if not frame.near(spoke, "x1", "y1", frame.centre):
+                report(spoke, f"spoke {i} starts at {where(spoke, 'x1', 'y1')}, not at the centre")
+            end = frame.point(i, frame.r)
+            if not frame.near(spoke, "x2", "y2", end):
+                report(spoke, f"spoke {i} ends at {where(spoke, 'x2', 'y2')}; "
+                              f"its angle puts it at ({end[0]:g}, {end[1]:g})")
 
 
-def _contains_geometry_css(css: str) -> bool:
-    without_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    return "\\" in without_comments or CSS_GEOMETRY_PROPERTY.search(without_comments) is not None
+def category(group, inside, meta, frame, report) -> None:
+    name, value = group.get("data-polar-category"), group.num("data-polar-value")
+    who, focal = f"category {name!r}", group.get("data-polar-focal", "").casefold() == "true"
+    mine = [t for t in inside if category_of(t) is group]
+    rays = [t for t in mine if t.name == "line" and role(t) == "ray"]
+    dots = [t for t in mine if t.name == "circle" and role(t) == "marker"]
+    labels = [t for t in mine if t.name == "text" and "data-polar-value-label" in t]
+    if len(rays) == 1:
+        stroke(rays[0], 2.4 if focal else 2.0, f"the ray of {who}", report)
+    if len(dots) == 1:
+        size = 5.0 if focal else 4.0
+        if dots[0].num("r") != size:
+            report(dots[0], f"the dot of {who} has radius {dots[0].get('r', 'unset')}; it must be {size:g}")
+        stroke(dots[0], 1.2, f"the dot of {who}", report)
+
+    if len(labels) != 1:
+        report(group, f"{who} has {len(labels)} value labels; it needs exactly one")
+    else:
+        printed = cc.num(labels[0].words)
+        if hidden(labels[0]):
+            report(labels[0], f"the value label of {who} is hidden")
+        if printed is None:
+            report(labels[0], f"the value label of {who} reads {labels[0].words!r}, not a finite number")
+        elif value is not None and printed != value:
+            report(labels[0], f"{who} declares {value:g} and prints {printed:g}")
+
+    if value is None:
+        report(group, f"{who} declares {group.get('data-polar-value')!r}, not a finite number")
+        return
+    low, high = meta.get("min"), meta.get("max")
+    if None not in (low, high) and not low <= value <= high:
+        report(group, f"{who} declares {value:g}, outside the scale {low:g}..{high:g}")
+    if value == 0 and (rays or dots):
+        report(group, f"{who} is zero but draws {len(rays)} ray(s) and {len(dots)} dot(s); a zero draws neither")
+    if value > 0 and (len(rays), len(dots)) != (1, 1):
+        report(group, f"{who} draws {len(rays)} ray(s) and {len(dots)} dot(s); it needs one of each")
+    if not frame.usable or value <= 0 or len(rays) != 1:
+        return
+    index = index_of(group)
+    end = frame.point(index, frame.r * value / frame.top)
+    shape = f"a linear radius puts {value:g} at ({end[0]:g}, {end[1]:g})"
+    if not frame.near(rays[0], "x1", "y1", frame.centre):
+        report(rays[0], f"the ray of {who} starts at {where(rays[0], 'x1', 'y1')}, not at the centre")
+    if not frame.near(rays[0], "x2", "y2", end):
+        report(rays[0], f"the ray of {who} ends at {where(rays[0], 'x2', 'y2')}; {shape}")
+    if len(dots) == 1 and not frame.near(dots[0], "cx", "cy", end):
+        report(dots[0], f"the dot of {who} is at {where(dots[0], 'cx', 'cy')}; {shape}")
 
 
-def _contains_stylesheet_loading(css: str) -> bool:
-    without_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    return CSS_STYLESHEET_LOADING.search(without_comments) is not None
+def parts(page):
+    """The first chart, everything in it, and its category groups."""
+    chart = page.all(having="data-polar-chart")[0]
+    inside = [t for t in page.tags if t is chart or chart in t.above()]
+    return chart, inside, [t for t in inside if t.name == "g" and "data-polar-category" in t]
 
 
-def _canonical_svg_layout(declarations: str) -> bool:
-    parsed: dict[str, str] = {}
-    for declaration in declarations.split(";"):
-        if not declaration.strip():
-            continue
-        if ":" not in declaration:
-            return False
-        name, value = declaration.split(":", 1)
-        key = name.strip().casefold()
-        if key in parsed:
-            return False
-        parsed[key] = value.strip().casefold()
-    return parsed == {"width": "100%", "min-width": "900px", "display": "block"}
-
-
-def _selector_can_target_chart(selector: str) -> bool:
-    selector = selector.strip()
-    if not selector or "[" in selector or "#" in selector or "\\" in selector:
-        return True
-    if selector == ":root":
-        return False
-    target = CSS_COMBINATOR.split(selector)[-1]
-    target = target.split(":", 1)[0]
-    if target.startswith("."):
-        return False
-    return target.casefold() not in SAFE_HTML_STYLE_TARGETS
-
-
-def _stylesheet_can_target_chart(css: str) -> bool:
-    without_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    if "\\" in without_comments:
-        return True
-    for prelude, declarations in CSS_RULE.findall(without_comments):
-        prelude = prelude.strip()
-        if prelude.startswith("@"):
-            continue
-        for selector in prelude.split(","):
-            if selector.strip() == "svg" and _canonical_svg_layout(declarations):
-                continue
-            if _selector_can_target_chart(selector):
-                return True
-    return False
-
-
-def _allowed_stylesheet(href: str) -> bool:
-    parsed = urlsplit(href.strip())
-    return (
-        parsed.scheme == "https"
-        and parsed.hostname == "fonts.googleapis.com"
-        and parsed.path == "/css2"
-    )
-
-
-def _style_property(attrs: dict[str, str], property_name: str) -> str | None:
-    # The last declaration wins, except that an !important declaration beats
-    # any later normal one, as in the CSS cascade.
-    result: str | None = None
-    result_important = False
-    for declaration in attrs.get("style", "").split(";"):
-        if ":" not in declaration:
-            continue
-        name, raw_value = declaration.split(":", 1)
-        if name.strip().casefold() != property_name:
-            continue
-        value, _, priority = raw_value.partition("!")
-        important = re.fullmatch(r"\s*important\s*", priority, re.I) is not None
-        if important or not result_important:
-            result = value.strip().casefold()
-            result_important = result_important or important
-    return result
-
-
-def _presentation_property(attrs: dict[str, str], property_name: str) -> str:
-    style_value = _style_property(attrs, property_name)
-    if style_value is not None:
-        return style_value
-    return attrs.get(property_name, "").strip().casefold()
-
-
-class PolarParser(HTMLParser):
-    """Capture charts and the geometry-bearing descendants of each category."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.charts: list[Chart] = []
-        self.parse_findings: list[str] = []
-        self.style_blocks: list[str] = []
-        self.stylesheet_urls: list[str] = []
-        self._stack: list[str] = []
-        self._visibility_stack: list[tuple[bool, str]] = []
-        self._style_stack: list[tuple[int, int]] = []
-        self._chart_depth: int | None = None
-        self._chart: Chart | None = None
-        self._category_stack: list[tuple[int, Category]] = []
-        self._value_label_stack: list[tuple[int, ValueLabel]] = []
-
-    def _in_chart(self) -> bool:
-        return self._chart is not None and self._chart_depth is not None
-
-    def _current_category(self) -> Category | None:
-        if not self._category_stack:
-            return None
-        return self._category_stack[-1][1]
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        tag = tag.casefold()
-        data: dict[str, str] = {}
-        duplicate_attributes: list[str] = []
-        for raw_key, raw_value in attrs:
-            key = raw_key.casefold()
-            if key in data:
-                duplicate_attributes.append(key)
-            else:
-                data[key] = raw_value or ""
-        depth = len(self._stack)
-        parent_state = (
-            self._visibility_stack[-1] if self._visibility_stack else (False, "visible")
-        )
-        visibility_state = _visibility_state(data, parent_state)
-
-        if tag == "style":
-            self.style_blocks.append("")
-            self._style_stack.append((depth, len(self.style_blocks) - 1))
-        if tag == "link" and "stylesheet" in data.get("rel", "").casefold().split():
-            self.stylesheet_urls.append(data.get("href", ""))
-
-        if "data-polar-chart" in data:
-            chart = Chart(
-                attrs=dict(data),
-                categories=[],
-                tag=tag,
-                backgrounds=[],
-                rings=[],
-                spokes=[],
-                rules=[],
-                unsupported_elements=[],
-                duplicate_attributes=[],
-                url_attributes=[],
-                unmarked_circle_count=0,
-                unmarked_line_count=0,
-                unmarked_rect_count=0,
-                transformed_element_count=0,
-                css_geometry_count=0,
-                inline_style_count=0,
-                class_attribute_count=0,
-            )
-            chart.duplicate_attributes.extend((tag, key) for key in duplicate_attributes)
-            self.charts.append(chart)
-            if self._chart is None:
-                self._chart = chart
-                self._chart_depth = depth
-
-        if self._in_chart():
-            assert self._chart is not None
-            assert self._chart_depth is not None
-            is_chart_root = depth == self._chart_depth
-            if not is_chart_root:
-                self._chart.duplicate_attributes.extend(
-                    (tag, key) for key in duplicate_attributes
-                )
-            if tag not in ALLOWED_CHART_ELEMENTS or (tag == "svg" and not is_chart_root):
-                self._chart.unsupported_elements.append(tag)
-            if "transform" in data or _style_property(data, "transform") is not None:
-                self._chart.transformed_element_count += 1
-            if _contains_geometry_css(data.get("style", "")):
-                self._chart.css_geometry_count += 1
-            if "style" in data:
-                self._chart.inline_style_count += 1
-            if "class" in data:
-                self._chart.class_attribute_count += 1
-            for key, value in data.items():
-                normalized_value = value.strip().casefold()
-                if key in REFERENCE_ATTRIBUTES and normalized_value not in {"", "none"}:
-                    self._chart.url_attributes.append(key)
-                elif key in {"fill", "stroke"} and "url(" in normalized_value:
-                    self._chart.url_attributes.append(key)
-            if tag == "g" and "data-polar-category" in data:
-                category = Category(
-                    name=data.get("data-polar-category", ""),
-                    index=_int(data.get("data-polar-index")),
-                    value=_float(data.get("data-polar-value")),
-                    focal=data.get("data-polar-focal", "").casefold() == "true",
-                    rays=[],
-                    markers=[],
-                    value_labels=[],
-                )
-                self._chart.categories.append(category)
-                self._category_stack.append((depth, category))
-            current = self._current_category()
-            if current is not None:
-                if tag == "text" and "data-polar-value-label" in data:
-                    label = ValueLabel(
-                        attrs=data,
-                        text="",
-                        hidden=(
-                            visibility_state[0]
-                            or visibility_state[1] in {"hidden", "collapse"}
-                        ),
-                    )
-                    current.value_labels.append(label)
-                    self._value_label_stack.append((depth, label))
-            if tag == "line":
-                is_ray = "data-polar-ray" in data
-                is_spoke = "data-polar-spoke" in data
-                is_rule = "data-polar-rule" in data
-                if is_ray and not is_spoke and not is_rule and current is not None:
-                    current.rays.append(data)
-                elif is_spoke and not is_ray and not is_rule:
-                    self._chart.spokes.append(data)
-                elif is_rule and not is_ray and not is_spoke:
-                    self._chart.rules.append(data)
-                else:
-                    self._chart.unmarked_line_count += 1
-            elif tag == "circle":
-                is_marker = "data-polar-marker" in data
-                is_ring = "data-polar-ring" in data
-                if is_marker and not is_ring and current is not None:
-                    current.markers.append(data)
-                elif is_ring and not is_marker:
-                    self._chart.rings.append(data)
-                else:
-                    self._chart.unmarked_circle_count += 1
-            elif tag == "rect":
-                if "data-polar-background" in data:
-                    self._chart.backgrounds.append(data)
-                else:
-                    self._chart.unmarked_rect_count += 1
-
-        if tag not in VOID_ELEMENTS:
-            self._stack.append(tag)
-            self._visibility_stack.append(visibility_state)
-
-    def handle_data(self, data: str) -> None:
-        if self._style_stack:
-            style_index = self._style_stack[-1][1]
-            self.style_blocks[style_index] += data
-        if self._value_label_stack:
-            self._value_label_stack[-1][1].text += data
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.handle_starttag(tag, attrs)
-        self.handle_endtag(tag)
-
-    def handle_endtag(self, tag: str) -> None:
-        tag = tag.casefold()
-        if tag in VOID_ELEMENTS:
-            return
-        if not self._stack or self._stack[-1] != tag:
-            if self._in_chart():
-                self.parse_findings.append(f"mismatched closing tag </{tag}>")
-            return
-        self._stack.pop()
-        self._visibility_stack.pop()
-        depth = len(self._stack)
-
-        while self._style_stack and self._style_stack[-1][0] >= depth:
-            self._style_stack.pop()
-        while self._value_label_stack and self._value_label_stack[-1][0] >= depth:
-            self._value_label_stack.pop()
-        while self._category_stack and self._category_stack[-1][0] >= depth:
-            self._category_stack.pop()
-        if self._chart_depth is not None and depth <= self._chart_depth:
-            self._chart = None
-            self._chart_depth = None
-            self._category_stack.clear()
-            self._value_label_stack.clear()
-
-    def close(self) -> None:
-        super().close()
-        if self._chart is not None:
-            self.parse_findings.append("unterminated data-polar-chart element")
-
-
-def _parse(path: Path) -> PolarParser:
-    parser = PolarParser()
-    parser.feed(path.read_text(encoding="utf-8"))
-    parser.close()
-    return parser
-
-
-def _point(attrs: dict[str, str], x_key: str, y_key: str) -> tuple[float, float] | None:
-    x = _float(attrs.get(x_key))
-    y = _float(attrs.get(y_key))
-    if not isfinite(x) or not isfinite(y):
+def data(page):
+    """What two variants of one chart must agree on, or None if it cannot be read."""
+    if not page.all(having="data-polar-chart"):
         return None
-    return x, y
+    chart, _, groups = parts(page)
+    frame = [chart.num(f"data-polar-{k}") for k in NUMBERS[:-1]]
+    if None in frame:
+        return None
+    rows = sorted((index_of(g), g.get("data-polar-category"), str(g.num("data-polar-value")),
+                   g.get("data-polar-focal", "").casefold() == "true") for g in groups)
+    return frame, chart.get("data-polar-clockwise", "").casefold(), rows
 
 
-def _opacity(value: str) -> float:
-    if value.endswith("%"):
-        return _float(value[:-1]) / 100
-    return _float(value)
+def claims(page: cc.Page) -> bool:
+    # Every file handed to this checker is meant to be a polar chart.
+    return True
 
 
-def _stylesheet_can_hide_ancestors(css: str) -> bool:
-    # Without a CSS cascade engine, a hiding rule on an allowed HTML selector
-    # cannot prove readable labels. Reject the rule rather than guessing which
-    # ancestor or competing declaration wins; ordinary layout remains allowed.
-    without_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    for _, declarations in CSS_RULE.findall(without_comments):
-        for declaration in declarations.split(";"):
-            suppressed, visibility = _visibility_state({"style": declaration}, (False, "visible"))
-            if suppressed or visibility in {"hidden", "collapse"}:
-                return True
-    return False
+def inspect(page: cc.Page, report: cc.Report) -> None:
+    page = Strict(page.path, page.source)
+    charts = page.all(having="data-polar-chart")
+    if not charts:
+        report(None, "missing data-polar-chart: there is no chart to check")
+        return
+    if len(charts) > 1:
+        report(charts[1], f"there are {len(charts)} data-polar-chart elements; one file holds one chart")
+    chart, inside, groups = parts(page)
+    if chart.name != "svg":
+        report(chart, f"data-polar-chart is on a <{chart.name}>; it must be on the <svg>")
+    stylesheets(page, report)
+    cc.drift(page, report, lambda t: f"the <{t.name}> in the chart" if t in inside else None)
+    contents(page, chart, inside, report)
 
+    meta = metadata(chart, report)
+    count = len(groups)
+    frame = Frame(meta, count)
+    marks = {part: [t for t in inside if role(t) == part] for part in ("background", "rule", "ring", "spoke")}
+    for part in ("background", "rule"):
+        if len(marks[part]) > 1:
+            report(marks[part][1], f"there are {len(marks[part])} {part} elements; at most one")
+    for back in marks["background"]:
+        if ((back.get("width", "").strip(), back.get("height", "").strip()) != ("100%", "100%")
+                or back.num("x") not in (0, None) or back.num("y") not in (0, None)):
+            report(back, "the background must cover the full chart: width and height 100%, no offset")
+    for rule in marks["rule"]:
+        stroke(rule, 0.8, "the rule", report)
+    rings(marks["ring"], frame, chart, report)
 
-def _visibility_state(
-    attrs: dict[str, str], parent: tuple[bool, str]
-) -> tuple[bool, str]:
-    # Display and group opacity suppress all descendants. Visibility is inherited
-    # but can be restored explicitly on a child, unlike those ancestor effects.
-    suppressed, visibility = parent
-    suppressed = suppressed or (
-        "hidden" in attrs
-        or attrs.get("aria-hidden", "").strip().casefold() == "true"
-        or _presentation_property(attrs, "display") == "none"
-        or _opacity(_presentation_property(attrs, "opacity")) <= 0
-    )
-    own_visibility = _presentation_property(attrs, "visibility")
-    if own_visibility in {"visible", "hidden", "collapse"}:
-        visibility = own_visibility
-    elif own_visibility == "initial":
-        visibility = "visible"
-    return suppressed, visibility
-
-
-def check(path: Path) -> list[str]:
-    """Return all contract violations found in one HTML document."""
-
-    parser = _parse(path)
-    findings: list[str] = []
-    if not parser.charts:
-        return ["missing data-polar-chart"]
-    if len(parser.charts) != 1:
-        findings.append(f"duplicate data-polar-chart elements ({len(parser.charts)})")
-    chart = parser.charts[0]
-    attrs = chart.attrs
-    findings.extend(parser.parse_findings)
-    if any(_contains_stylesheet_loading(css) for css in parser.style_blocks):
-        findings.append("CSS stylesheet loading is forbidden in polar documents")
-    if any(_contains_geometry_css(css) for css in parser.style_blocks):
-        findings.append("CSS geometry properties are forbidden in polar documents")
-    if any(_stylesheet_can_hide_ancestors(css) for css in parser.style_blocks):
-        findings.append("CSS visibility rules can hide chart ancestors")
-    if any(_stylesheet_can_target_chart(css) for css in parser.style_blocks):
-        findings.append("CSS selectors must not target data-polar-chart")
-    if any(not _allowed_stylesheet(href) for href in parser.stylesheet_urls):
-        findings.append("external stylesheets are forbidden in polar documents")
-    for tag, key in chart.duplicate_attributes:
-        findings.append(f"duplicate attribute {key} on <{tag}>")
-    for key in sorted(set(chart.url_attributes)):
-        findings.append(f"URL-valued SVG attribute {key} is forbidden")
-    if chart.css_geometry_count:
-        findings.append(
-            "inline CSS geometry properties are forbidden inside data-polar-chart "
-            f"({chart.css_geometry_count})"
-        )
-    if chart.inline_style_count:
-        findings.append(
-            "inline styles are forbidden inside data-polar-chart "
-            f"({chart.inline_style_count})"
-        )
-    if chart.class_attribute_count:
-        findings.append(
-            "class attributes are forbidden inside data-polar-chart "
-            f"({chart.class_attribute_count})"
-        )
-    if chart.tag != "svg":
-        findings.append("data-polar-chart must be an SVG element")
-    for tag in sorted(set(chart.unsupported_elements)):
-        count = chart.unsupported_elements.count(tag)
-        findings.append(
-            f"unsupported SVG element <{tag}> can create forbidden wedge or area encoding ({count})"
-        )
-    if chart.unmarked_circle_count:
-        findings.append(
-            "circle must be a ring or category marker "
-            f"({chart.unmarked_circle_count} unmarked)"
-        )
-    if chart.unmarked_line_count:
-        findings.append(
-            "line must be a spoke, category ray, or rule "
-            f"({chart.unmarked_line_count} unmarked)"
-        )
-    if chart.unmarked_rect_count:
-        findings.append(
-            f"rect must be the chart background ({chart.unmarked_rect_count} unmarked)"
-        )
-    if chart.transformed_element_count:
-        findings.append(
-            "transforms are forbidden inside data-polar-chart "
-            f"({chart.transformed_element_count})"
-        )
-    if len(chart.backgrounds) > 1:
-        findings.append(f"chart background count is {len(chart.backgrounds)}, expected at most one")
-    for background in chart.backgrounds:
-        x = _float(background.get("x", "0"))
-        y = _float(background.get("y", "0"))
-        if (
-            background.get("width", "").strip() != "100%"
-            or background.get("height", "").strip() != "100%"
-            or x != 0
-            or y != 0
-        ):
-            findings.append("background must cover the full chart")
-    if len(chart.rules) > 1:
-        findings.append(
-            f"chart rule count is {len(chart.rules)}, expected at most one"
-        )
-    for rule in chart.rules:
-        stroke_width = _float(_presentation_property(rule, "stroke-width"))
-        if stroke_width != 0.8:
-            findings.append(
-                f"rule stroke-width {stroke_width:g} does not match expected 0.8"
-            )
-    required = (
-        "data-polar-cx",
-        "data-polar-cy",
-        "data-polar-radius",
-        "data-polar-min",
-        "data-polar-max",
-        "data-polar-start-angle",
-        "data-polar-clockwise",
-        "data-polar-radius-encoding",
-        "data-polar-inner-radius",
-    )
-    numeric_keys = {
-        "data-polar-cx",
-        "data-polar-cy",
-        "data-polar-radius",
-        "data-polar-min",
-        "data-polar-max",
-        "data-polar-start-angle",
-        "data-polar-inner-radius",
-    }
-    metadata: dict[str, float | bool] = {}
-    for key in required:
-        raw = attrs.get(key)
-        if raw is None or raw == "":
-            findings.append(f"missing metadata {key}")
-            continue
-        if key in numeric_keys:
-            parsed = _float(raw)
-            if not isfinite(parsed):
-                findings.append(f"non-numeric metadata {key}")
-            else:
-                metadata[key] = parsed
-        elif key == "data-polar-clockwise":
-            value = raw.casefold()
-            if value not in {"true", "false"}:
-                findings.append(f"non-numeric metadata {key}")
-            else:
-                metadata[key] = value == "true"
-
-    minimum = metadata.get("data-polar-min")
-    maximum = metadata.get("data-polar-max")
-    radius = metadata.get("data-polar-radius")
-    inner_radius = metadata.get("data-polar-inner-radius")
-    cx = metadata.get("data-polar-cx")
-    cy = metadata.get("data-polar-cy")
-    start_angle = metadata.get("data-polar-start-angle")
-    clockwise = metadata.get("data-polar-clockwise")
-    geometry_tolerance = _geometry_tolerance(radius if isinstance(radius, float) else None)
-
-    if isinstance(minimum, float) and minimum != 0:
-        findings.append(f"minimum must be zero (got {minimum:g})")
-    if isinstance(maximum, float) and maximum <= 0:
-        findings.append(f"maximum must be positive (got {maximum:g})")
-    if isinstance(radius, float) and radius <= 0:
-        findings.append(f"radius must be positive (got {radius:g})")
-    if attrs.get("data-polar-radius-encoding") not in {None, "linear"}:
-        findings.append("non-linear radius encoding")
-    if isinstance(inner_radius, float) and inner_radius != 0:
-        findings.append(f"inner radius must be zero (got {inner_radius:g})")
-
-    if len(chart.rings) != 5:
-        findings.append(f"grid-ring count is {len(chart.rings)}, expected five")
-    for ring in chart.rings:
-        ring_radius = _float(ring.get("r"))
-        if _presentation_property(ring, "fill") != "none":
-            findings.append("ring must use fill none")
-        ring_center = _point(ring, "cx", "cy")
-        if (
-            ring_center is None
-            or not isinstance(cx, float)
-            or not isinstance(cy, float)
-            or hypot(ring_center[0] - cx, ring_center[1] - cy) > geometry_tolerance
-        ):
-            findings.append("ring center must match the polar chart center")
-        if isinstance(radius, float) and radius > 0 and isfinite(ring_radius):
-            expected_radii = [radius * step / 5 for step in range(1, 6)]
-            if min(abs(ring_radius - expected) for expected in expected_radii) > geometry_tolerance:
-                findings.append(
-                    f"ring radius {ring_radius:g} is not a 20% scale interval"
-                )
-        elif not isfinite(ring_radius):
-            findings.append("ring radius must be finite numeric")
-        stroke_width = _float(_presentation_property(ring, "stroke-width"))
-        if stroke_width != 0.8:
-            findings.append(
-                f"ring stroke-width {stroke_width:g} does not match expected 0.8"
-            )
-    if isinstance(radius, float) and radius > 0 and len(chart.rings) == 5:
-        observed_radii = sorted(_float(ring.get("r")) for ring in chart.rings)
-        expected_radii = [radius * step / 5 for step in range(1, 6)]
-        if any(
-            not isfinite(observed) or abs(observed - expected) > geometry_tolerance
-            for observed, expected in zip(observed_radii, expected_radii)
-        ):
-            findings.append("ring radii must cover 20% through 100% intervals")
-
-    count = len(chart.categories)
     if not 4 <= count <= 8:
-        findings.append(f"category count {count} outside 4..8")
-    indices = [category.index for category in chart.categories]
-    if sorted(indices) != list(range(count)):
-        findings.append(f"indices must be contiguous 0..{count - 1}")
-    names = [category.name.strip() for category in chart.categories]
-    if len(names) != len(set(names)):
-        findings.append("duplicate trimmed category names")
-    if sum(category.focal for category in chart.categories) > 1:
-        findings.append("more than one focal category")
-
-    geometry_ready = (
-        isinstance(cx, float)
-        and isinstance(cy, float)
-        and isinstance(radius, float)
-        and isinstance(maximum, float)
-        and isinstance(start_angle, float)
-        and isinstance(clockwise, bool)
-        and radius > 0
-        and maximum > 0
-        and count > 0
-    )
-    spoke_indices = [_int(spoke.get("data-polar-index")) for spoke in chart.spokes]
-    if sorted(spoke_indices) != list(range(count)):
-        findings.append(f"spoke indices must be contiguous 0..{count - 1}")
-    for spoke, spoke_index in zip(chart.spokes, spoke_indices):
-        stroke_width = _float(_presentation_property(spoke, "stroke-width"))
-        if stroke_width != 0.8:
-            findings.append(
-                f"spoke {spoke_index} stroke-width {stroke_width:g} "
-                "does not match expected 0.8"
-            )
-        if not geometry_ready or not 0 <= spoke_index < count:
-            continue
-        assert isinstance(cx, float)
-        assert isinstance(cy, float)
-        assert isinstance(radius, float)
-        assert isinstance(start_angle, float)
-        assert isinstance(clockwise, bool)
-        expected_angle = radians(start_angle) + (1 if clockwise else -1) * 2 * pi * spoke_index / count
-        expected_x = cx + radius * cos(expected_angle)
-        expected_y = cy + radius * sin(expected_angle)
-        spoke_start = _point(spoke, "x1", "y1")
-        spoke_end = _point(spoke, "x2", "y2")
-        if spoke_start is None or hypot(spoke_start[0] - cx, spoke_start[1] - cy) > geometry_tolerance:
-            findings.append(f"spoke {spoke_index} must start at chart center")
-        if spoke_end is None or hypot(spoke_end[0] - expected_x, spoke_end[1] - expected_y) > geometry_tolerance:
-            findings.append(f"spoke {spoke_index} endpoint outside tolerance")
-    for category in chart.categories:
-        value = category.value
-        ray = category.rays[0] if len(category.rays) == 1 else None
-        if ray is not None:
-            ray_stroke_width = _float(_presentation_property(ray, "stroke-width"))
-            expected_ray_stroke_width = 2.4 if category.focal else 2.0
-            if ray_stroke_width != expected_ray_stroke_width:
-                findings.append(
-                    f"category {category.name!r} ray stroke-width {ray_stroke_width:g} "
-                    f"does not match expected {expected_ray_stroke_width:g}"
-                )
-        marker = category.markers[0] if len(category.markers) == 1 else None
-        if marker is not None:
-            marker_radius = _float(marker.get("r"))
-            expected_marker_radius = 5.0 if category.focal else 4.0
-            if marker_radius != expected_marker_radius:
-                findings.append(
-                    f"category {category.name!r} marker radius {marker_radius:g} "
-                    f"does not match expected {expected_marker_radius:g}"
-                )
-            marker_stroke_width = _float(_presentation_property(marker, "stroke-width"))
-            if marker_stroke_width != 1.2:
-                findings.append(
-                    f"category {category.name!r} marker stroke-width {marker_stroke_width:g} "
-                    "does not match expected 1.2"
-                )
-        if len(category.value_labels) != 1:
-            findings.append(
-                f"category {category.name!r} value-label count is {len(category.value_labels)}, expected one"
-            )
-        else:
-            label = category.value_labels[0]
-            label_value = _float(label.text.strip())
-            if label.hidden:
-                findings.append(f"category {category.name!r} value label is explicitly hidden")
-            if not isfinite(label_value):
-                findings.append(f"category {category.name!r} value label must be finite numeric")
-            elif isfinite(value) and label_value != value:
-                findings.append(
-                    f"category {category.name!r} value label {label_value:g} "
-                    f"does not match data-polar-value {value:g}"
-                )
-        if not isfinite(value):
-            findings.append(f"non-numeric category value for {category.name!r}")
-            continue
-        if isinstance(minimum, float) and isinstance(maximum, float) and not minimum <= value <= maximum:
-            findings.append(f"value {value:g} outside {minimum:g}..{maximum:g}")
-        if value == 0:
-            if category.rays or category.markers:
-                findings.append(f"zero category {category.name!r} must not carry a ray or marker")
-        elif value > 0:
-            if len(category.rays) != 1 or len(category.markers) != 1:
-                findings.append(
-                    f"positive category {category.name!r} must carry exactly one ray and marker"
-                )
-
-        if not geometry_ready or value <= 0 or len(category.rays) != 1:
-            continue
-        assert isinstance(cx, float)
-        assert isinstance(cy, float)
-        assert isinstance(radius, float)
-        assert isinstance(maximum, float)
-        assert isinstance(start_angle, float)
-        assert isinstance(clockwise, bool)
-        expected_angle = radians(start_angle) + (1 if clockwise else -1) * 2 * pi * category.index / count
-        expected_radius = radius * value / maximum
-        expected_x = cx + expected_radius * cos(expected_angle)
-        expected_y = cy + expected_radius * sin(expected_angle)
-        assert ray is not None
-        ray_start = _point(ray, "x1", "y1")
-        ray_end = _point(ray, "x2", "y2")
-        if ray_start is None:
-            findings.append(f"ray geometry non-numeric for {category.name!r}")
-        elif hypot(ray_start[0] - cx, ray_start[1] - cy) > geometry_tolerance:
-            findings.append(f"ray start not at center for {category.name!r}")
-        if ray_end is None:
-            findings.append(f"ray endpoint non-numeric for {category.name!r}")
-        elif hypot(ray_end[0] - expected_x, ray_end[1] - expected_y) > geometry_tolerance:
-            findings.append(
-                f"linear endpoint outside tolerance for {category.name!r}: "
-                f"expected ({expected_x:g},{expected_y:g}), got ({ray_end[0]:g},{ray_end[1]:g})"
-            )
-        marker_end = _point(marker, "cx", "cy") if marker is not None else None
-        if marker_end is None:
-            if marker is not None:
-                findings.append(f"marker endpoint non-numeric for {category.name!r}")
-        elif hypot(marker_end[0] - expected_x, marker_end[1] - expected_y) > geometry_tolerance:
-            findings.append(f"marker endpoint outside tolerance for {category.name!r}")
-
-    return findings
+        report(chart, f"there are {count} categories; a polar chart takes 4 to 8")
+    indices = sorted(index_of(g) for g in groups)
+    if indices != list(range(count)):
+        report(chart, f"the category indices are {indices}; they must be 0..{count - 1}")
+    names = [g.get("data-polar-category").strip() for g in groups]
+    if len(set(names)) != len(names):
+        report(chart, "two categories share a name")
+    focal = [g for g in groups if g.get("data-polar-focal", "").casefold() == "true"]
+    if len(focal) > 1:
+        report(focal[1], f"{len(focal)} categories are focal; at most one")
+    spokes(marks["spoke"], frame, chart, report)
+    for group in groups:
+        category(group, inside, meta, frame, report)
 
 
-def _signature(path: Path) -> tuple[object, ...] | None:
-    parser = _parse(path)
-    if len(parser.charts) != 1:
-        return None
-    chart = parser.charts[0]
-    attrs = chart.attrs
-    values = [_float(attrs.get(key)) for key in (
-        "data-polar-cx",
-        "data-polar-cy",
-        "data-polar-radius",
-        "data-polar-min",
-        "data-polar-max",
-        "data-polar-start-angle",
-    )]
-    clockwise = attrs.get("data-polar-clockwise", "").casefold() == "true"
-    if any(not isfinite(value) for value in values):
-        return None
-    cx, cy, radius, minimum, maximum, start_angle = values
-    return (
-        cx,
-        cy,
-        radius,
-        minimum,
-        maximum,
-        start_angle,
-        clockwise,
-        tuple(
-            (category.index, category.name, category.value, category.focal)
-            for category in sorted(chart.categories, key=lambda category: category.index)
-        ),
-    )
+def main(argv: list[str]) -> int:
+    if argv in ([], ["--all"]):
+        argv = [str(p) for p in sorted(cc.EXAMPLES.glob("example-polar*.html"))]
+    first = []
 
+    def against_first(page, report):
+        inspect(page, report)
+        found = data(page)
+        if found is not None:
+            first.append(found)
+            if found != first[0]:
+                report(None, "variant data drift: this file declares other data than the first one given")
 
-def _check_variants_with_paths(paths: Sequence[Path]) -> list[tuple[Path, str]]:
-    """Return variant findings while retaining the file that owns each finding."""
-
-    findings: list[tuple[Path, str]] = []
-    signatures: list[tuple[object, ...] | None] = []
-    for path in paths:
-        if not path.exists():
-            findings.append((path, f"file not found: {path}"))
-            signatures.append(None)
-            continue
-        findings.extend((path, finding) for finding in check(path))
-        signatures.append(_signature(path))
-    present = [signature for signature in signatures if signature is not None]
-    if len(present) >= 2 and any(signature != present[0] for signature in present[1:]):
-        findings.append((paths[0], "variant data drift"))
-    return findings
-
-
-def check_variants(paths: Sequence[Path]) -> list[str]:
-    """Check each variant and ensure all variants carry one shared dataset."""
-
-    return [finding for _path, finding in _check_variants_with_paths(paths)]
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    paths = [Path(argument) for argument in (argv if argv is not None else sys.argv[1:])]
-    if not paths:
-        paths = list(DEFAULT_PATHS)
-    findings = _check_variants_with_paths(paths)
-    if findings:
-        for path, finding in findings:
-            print(f"FAIL {path}: {finding}")
-        return 1
-    for path in paths:
-        print(f"OK {path}")
-    return 0
+    return cc.run("polar chart", claims, against_first,
+                  "rays and dots on a linear radius, values printed as declared", argv)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main(sys.argv[1:]))

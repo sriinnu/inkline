@@ -1,176 +1,75 @@
 #!/usr/bin/env python3
-"""Adversarial tests for verify-contrast.py - both polarities, both skins.
-
-Per ADR 0005, a contract is a checker plus fixtures proving it fires when it
-should and stays quiet when it shouldn't. The red half matters most here: the
-palette this gate replaced (issue #161) shipped because nothing computed a
-ratio, so the first cases below restore that palette and require the gate to
-name every token that failed, on the skin it failed on.
-
-Cases:
-- the shipped style guide passes (green);
-- the retired palette fails on exactly the four tokens that were under their
-  bars: light accent and soft, dark soft and link (red);
-- a translucent value is composited over paper before it is measured, so a
-  token that passes opaque fails at low alpha (red), and an rgba() at alpha 1
-  measures the same as its hex (green);
-- a token used as text is held to 4.5:1 even when it would clear the 3:1
-  non-text bar (red);
-- `ink-strong` is measured on the accent fill it sits on, not on paper (red);
-- an unknown role, a missing role, and an unparseable value fail closed (red).
-
-Usage: python3 scripts/test-verify-contrast.py
-Exit: 0 all pass, 1 a case failed.
-"""
-
-from __future__ import annotations
-
-import runpy
+"""Cases for verify-contrast.py, built from the shipped style guide one change at a time."""
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CHECKER = ROOT / "scripts/verify-contrast.py"
-STYLE_GUIDE = ROOT / "skills/inkline/references/style-guide.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import casekit
 
-NS = runpy.run_path(str(CHECKER), run_name="verify_contrast_test")
-CHECK = NS["check"]
-CONTRAST = NS["contrast"]
-COMPOSITE = NS["composite"]
-PARSE_COLOR = NS["parse_color"]
-
-SHIPPED = STYLE_GUIDE.read_text(encoding="utf-8")
-
-ROWS = {
-    "soft": "| `soft` | Sublabels, boundary labels | `#56687a` | `#93a3b1` |",
-    "accent": "| `accent` | Focal / 1–2 max per diagram | `#0d7a6a` (teal-ink) | `#4cc4ad` |",
-    "link": "| `link` | HTTP/API calls, external arrows | `#3b4fb8` | `#8b9cf0` |",
-    "ink-strong": "| `ink-strong` | High-contrast text on accent fills | `#111111` | `#111111` |",
-}
-
-failures: list[str] = []
+t = casekit.Cases("verify-contrast")
+gate = t.checker
+SHIPPED = gate.STYLE_GUIDE.read_text(encoding="utf-8")
 
 
-def ok(condition: bool, message: str) -> None:
-    if condition:
-        print(f"OK: {message}")
-    else:
-        failures.append(message)
+def guide(source: str = SHIPPED, **cells) -> str:
+    """The shipped guide with `role=(light, dark)` cells replaced; None keeps one."""
+    for name, values in cells.items():
+        role = name.replace("_", "-")
+        row = re.search(rf"^\| *`{role}` *\|.*$", source, re.M)[0]
+        old = row.strip("|").split("|")
+        new = old[:-2] + [o if v is None else f" `{v}` " for o, v in zip(old[-2:], values)]
+        source = source.replace(row, "|" + "|".join(new) + "|")
+    return source
 
 
-def with_row(source: str, role: str, replacement: str) -> str:
-    row = ROWS[role]
-    if source.count(row) != 1:
-        raise SystemExit(f"fixture drift: the shipped `{role}` row changed; update ROWS")
-    return source.replace(row, replacement)
+def found(case: str, source: str, *wanted: str, absent: tuple = ()) -> None:
+    findings = gate.check(source)[1]
+    hit = all(any(w in f for f in findings) for w in wanted) and not any(a in f for f in findings for a in absent)
+    t.holds(case, hit and bool(findings) == bool(wanted), str(findings))
 
 
-def findings_for(source: str) -> list[str]:
-    return CHECK(source)[1]
-
-
-def mentions(findings: list[str], skin: str, role: str) -> bool:
-    return any(f.startswith(f"{skin}: `{role}`") for f in findings)
-
-
-def test_shipped_palette_passes() -> None:
-    rows, findings = CHECK(SHIPPED)
-    ok(not findings, f"the shipped style guide has no contrast findings ({findings})")
-    ok(len(rows) == 20, f"every text and non-text use is measured in both skins ({len(rows)} rows)")
-
-
-def test_retired_palette_fails_on_each_token() -> None:
-    source = with_row(SHIPPED, "soft", "| `soft` | Sublabels, boundary labels | `#7a8399` | `#5d6b7a` |")
-    source = with_row(source, "accent",
-                      "| `accent` | Focal / 1–2 max per diagram | `#eb6c36` (teal-ink) | `#4cc4ad` |")
-    source = with_row(source, "link", "| `link` | HTTP/API calls, external arrows | `#3b4fb8` | `#4a5f9a` |")
-    findings = findings_for(source)
-    expected = {("light", "accent"), ("light", "soft"), ("dark", "soft"), ("dark", "link")}
-    for skin, role in sorted(expected):
-        ok(mentions(findings, skin, role), f"retired {skin} `{role}` is reported")
-    ok(not mentions(findings, "dark", "accent"), "the unchanged dark accent is not reported")
-    ok(not mentions(findings, "light", "link"), "the unchanged light link is not reported")
-    ok(any("light: `accent` as non-text is 2.86:1" in f for f in findings),
-       "retired light accent fails the 3:1 non-text bar at 2.86:1")
-    code = run_cli(source)
-    ok(code == 1, "the CLI exits 1 on the retired palette")
-
-
-def test_alpha_is_composited_over_paper() -> None:
-    translucent = with_row(SHIPPED, "soft",
-                           "| `soft` | Sublabels, boundary labels | `rgba(86,104,122,0.5)` | `#93a3b1` |")
-    ok(mentions(findings_for(translucent), "light", "soft"),
-       "soft at 0.5 opacity fails although the opaque value passes")
-    opaque = with_row(SHIPPED, "soft",
-                      "| `soft` | Sublabels, boundary labels | `rgba(86,104,122,1)` | `#93a3b1` |")
-    ok(not findings_for(opaque), "rgba() at alpha 1 measures the same as its hex")
-    flat = COMPOSITE((0, 0, 0), 0.5, (255, 255, 255))
-    ok(flat == (127.5, 127.5, 127.5), "compositing blends channels linearly by alpha")
-
-
-def test_text_use_is_held_to_text_bar() -> None:
-    # #c4562b on #f7f5f0 is about 4.0:1: enough for a stroke, not for a label.
-    rgb, _ = PARSE_COLOR("`#c4562b`")
-    ratio = CONTRAST(rgb, (245, 245, 245))
-    ok(3.0 <= ratio < 4.5, f"fixture accent sits between the bars ({ratio:.2f}:1)")
-    source = with_row(SHIPPED, "accent", "| `accent` | Focal / 1–2 max per diagram | `#c4562b` | `#4cc4ad` |")
-    findings = findings_for(source)
-    ok(any("light: `accent` as text" in f for f in findings),
-       "an accent that clears 3:1 still fails as text")
-    ok(not any("light: `accent` as non-text" in f for f in findings),
-       "the same accent is not reported as a non-text failure")
-
-
-def test_ink_strong_is_measured_on_accent_fill() -> None:
-    # #5a5a5a on paper is 6:1, but on the 0.85 accent fill it is about 1.6:1.
-    source = with_row(SHIPPED, "ink-strong",
-                      "| `ink-strong` | High-contrast text on accent fills | `#5a5a5a` | `#111111` |")
-    ok(mentions(findings_for(source), "light", "ink-strong"),
-       "ink-strong that reads on paper but not on the accent fill is reported")
-
-
-def test_fails_closed() -> None:
-    unknown = SHIPPED.replace(ROWS["link"], ROWS["link"] + "\n| `halo` | Glow | `#ffffff` | `#000000` |")
-    ok(any("`halo` has no contrast classification" in f for f in findings_for(unknown)),
-       "an unclassified role is a finding")
-    missing = SHIPPED.replace(ROWS["link"] + "\n", "")
-    ok(any("`link` is missing" in f for f in findings_for(missing)), "a missing role is a finding")
-    garbled = with_row(SHIPPED, "soft", "| `soft` | Sublabels, boundary labels | `slate` | `#93a3b1` |")
-    ok(any("light: `soft` no hex or rgba() color" in f for f in findings_for(garbled)),
-       "an unparseable value is a finding")
-    no_table = SHIPPED.replace("### Semantic roles", "### Roles")
-    ok(bool(findings_for(no_table)), "a style guide without the table fails")
-
-
-def run_cli(source: str) -> int:
-    with tempfile.TemporaryDirectory() as raw:
-        path = Path(raw) / "style-guide.md"
+def status(source: str) -> int:
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "style-guide.md"
         path.write_text(source, encoding="utf-8")
-        result = subprocess.run(
-            [sys.executable, str(CHECKER), "--style-guide", str(path), "--quiet"],
-            capture_output=True, text=True, check=False,
-        )
-        return result.returncode
+        return subprocess.run([sys.executable, "-I", gate.__file__, "--style-guide", str(path), "--quiet"],
+                              capture_output=True).returncode
 
 
 def main() -> int:
-    test_shipped_palette_passes()
-    test_retired_palette_fails_on_each_token()
-    test_alpha_is_composited_over_paper()
-    test_text_use_is_held_to_text_bar()
-    test_ink_strong_is_measured_on_accent_fill()
-    test_fails_closed()
-    ok(run_cli(SHIPPED) == 0, "the CLI exits 0 on the shipped style guide")
+    found("the shipped guide is clean", SHIPPED)
+    t.holds("every use is measured in both skins", len(gate.check(SHIPPED)[0]) == 20)
 
-    for failure in failures:
-        print(f"FAIL: {failure}")
-    if failures:
-        print(f"\n{len(failures)} case(s) failed.")
-        return 1
-    print("\nOK verify-contrast: both polarities behave, on both skins")
-    return 0
+    retired = guide(soft=("#7a8399", "#5d6b7a"), accent=("#eb6c36", None), link=(None, "#4a5f9a"))
+    found("a retired palette fails on exactly its four weak tokens", retired,
+          "light: `accent` as non-text is 2.86:1", "light: `soft`", "dark: `soft`", "dark: `link`",
+          absent=("dark: `accent`", "light: `link`"))
+
+    found("a translucent value is composited first", guide(soft=("rgba(86,104,122,0.5)", None)), "light: `soft`")
+    found("alpha 1 measures like its hex", guide(soft=("rgba(86,104,122,1)", None)))
+    t.holds("compositing is linear in alpha", gate.composite((0, 0, 0), 0.5, (255, 255, 255)) == (127.5,) * 3)
+
+    found("3:1 is not enough for a token used as text", guide(accent=("#c4562b", None)),
+          "light: `accent` as text", absent=("as non-text",))
+    found("ink-strong is read on the accent fill, not on paper", guide(ink_strong=("#5a5a5a", None)),
+          "light: `ink-strong`")
+
+    link = re.search(r"^\| *`link` *\|.*\n", SHIPPED, re.M)[0]
+    found("an unknown role", SHIPPED.replace(link, link + "| `halo` | Glow | `#ffffff` | `#000000` |\n"),
+          "`halo` has no contrast classification")
+    found("a missing role", SHIPPED.replace(link, ""), "`link` is missing")
+    found("a short row", SHIPPED.replace(link, "| `link` | `#3b4fb8` |\n"), "does not have light and dark columns")
+    found("an unreadable value", guide(soft=("slate", None)), "light: `soft` no hex or rgba() color")
+    found("an impossible rgba()", guide(soft=("rgba(300,0,0,1)", None)), "out-of-range color")
+    found("a translucent paper", guide(paper=("rgba(0,0,0,0.5)", None)), "`paper` must be opaque")
+    found("no table", SHIPPED.replace("### Semantic roles", "### Roles"), "no '### Semantic roles' table")
+
+    t.holds("the CLI exits 0 on the shipped guide", status(SHIPPED) == 0)
+    t.holds("the CLI exits 1 on the retired palette", status(retired) == 1)
+    return t.done()
 
 
 if __name__ == "__main__":

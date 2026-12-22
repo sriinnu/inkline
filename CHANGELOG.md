@@ -16,12 +16,27 @@ All notable changes to Inkline are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Every example has been redrawn** with subjects of our own: a parcel locker, a repair café, a village radio station. The page around the drawing is new, and `scripts/pageshell.py` keeps all of them the same. Exploded and axonometric-plan examples have new file names.
+- **Paper Mono** replaces IBM Plex Mono for technical text. It loads from one pinned jsDelivr address, so a page with web fonts now also contacts `cdn.jsdelivr.net`. `--offline` fails until that `@font-face` is removed too. IBM Plex Mono stays as the second family for Cyrillic.
+- The type references, guides, importers, exporters, verifiers and tests have been rewritten in our own words and structure. The credit for the project Inkline began from is unchanged in `LICENSE`, `THIRD_PARTY_LICENSES.md` and the README.
+- The gallery (`assets/index.html`) is a searchable index beside one open drawing. `scripts/build-gallery.py` builds it from the catalog.
+- The motion controller in `template-motion.html` was rewritten. Copy it again into any animated page you made from the old template, or the checks will reject the page.
+- The high-level banner uses three steps from the palette, so no example needs an exception in `lint-skin.py`.
+- The checks and import tools exit with status 2 for a file they cannot read.
+- `run-all.py` also checks that the gallery and the example pages match their builders.
+- Specialist examples (P&ID, single-line, bowtie, safety case and similar) say on the page that their figures are samples.
 - Install docs and `install.py` no longer assume a private repo: the no-checkout install pipes `install.py` from `raw.githubusercontent.com` with `curl` (or `irm` on Windows PowerShell), with no `gh auth login`.
 - `SECURITY.md` names GitHub private vulnerability reporting as the way to report, and supports the latest release rather than a pinned version.
 - `animation.md`: a process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame, with several items in flight and a return-edge label, instead of replaying the run with swapped IDs.
 
 ### Fixed
 
+- The PNG recipe in `export.md` made pictures one pixel too wide when the drawing did not start on a whole pixel. It also accepts a scale such as 1.5.
+- `--diagram` and a malformed draw.io file ended in a traceback for some input. Both now exit with status 2 and a message.
+- `/inkline:export-diagram` did not say that `--svg-only` and `--png-only` exclude each other.
+- `package-skill.py` refused to build the Claude chat zip once the new examples passed the 200-file limit. It now packs only the examples that `pick_type.py` can load, and `test-package-skill.py` checks the limit.
+- The return arrow in the architecture example ran behind its own label. The label now sits below the line.
+- README: the current routing scores, the missing `/from-repo` and `/diff` commands, and the 35 patterns.
 - `SKILL.md` said "Forty-four visual types" while the catalog held 46. `verify-docs-sync.py` now checks every type and pattern count in the main documents against the catalog.
 - Mermaid export (`export_mermaid.py`) failed to start on Python 3.10 and 3.11 with a `SyntaxError`: a backslash inside an f-string expression is only valid from 3.12. Inkline supports 3.10 and newer, and CI runs 3.10.
 - `test-install.py` failed when the interpreter or checkout path contained "claude" (for example `~/claude/inkline`): it searched the dry-run output for the bare word. It now matches plan lines.

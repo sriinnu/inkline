@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, new examples and fixes to existing types are al
 
 ## Checks
 
-One command runs every check. CI runs the same command on every push and pull request.
+One command runs every check. CI runs the same command on every pull request and every push to `main`.
 
 ```bash
 python scripts/run-all.py            # every verify, test and lint script
@@ -22,7 +22,7 @@ Routing accuracy is measured on frozen request sets in `scripts/fixtures/`. `pic
 - **Edit the catalog, then rebuild.** Change keywords in `skills/inkline/references/catalog.json`, then run `python scripts/build-catalog.py`. The generated `catalog.md` must stay in sync.
 - **SKILL.md stays under 40,000 bytes.** It is a router; move detail into `references/`. Never cut the frontmatter description, because it decides when the skill loads ([ADR 0004](docs/adr/0004-skill-md-byte-cap-and-trigger-rich-description.md)).
 - **Motion goes through one controller.** A diagram may carry only the script in `skills/inkline/assets/template-motion.html`, copied verbatim ([ADR 0001](docs/adr/0001-static-by-default-single-pinned-controller.md)).
-- **A new visual type ships the full set** from SKILL.md §10: a `type-<name>.md` reference, light, dark and full examples, a catalog entry, a gallery tab, and its verifier with tests. Copy an existing type as a starting point.
+- **A new visual type ships the full set** from SKILL.md §10: a `type-<name>.md` reference, light, dark and full examples, a catalog entry, a line in `GROUPS` of `scripts/build-gallery.py`, and its verifier with tests. Copy an existing type as a starting point.
 - **Versions are bumped on main after merge,** never in the pull request ([ADR 0009](docs/adr/0009-versions-are-bumped-on-main-after-merge.md)). Add your change under `## [Unreleased]` in `CHANGELOG.md`.
 
 ## Pull requests

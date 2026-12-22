@@ -1,82 +1,24 @@
 #!/usr/bin/env python3
-"""Regression tests for the draw.io import verifier."""
-
+"""The draw.io gate passes the tree as it is and refuses each spoiled copy."""
 from __future__ import annotations
 
-import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I drops the script dir
 
-ROOT = Path(__file__).resolve().parent.parent
-REFERENCE = Path("skills/inkline/references/import-drawio.md")
-EXAMPLE = Path("skills/inkline/assets/example-import-drawio.html")
-VERIFIER = Path("scripts/verify-drawio-import.py")
+from importkit import Gate, small_example, spoil_each  # noqa: E402
 
+gate = Gate("drawio", "draw.io")
 
-def run_verifier(root: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(root / VERIFIER)],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+EXAMPLE = small_example("import-drawio", '<path d="M240,232 H640" fill="none" stroke="#475a6b"/>')
 
-
-def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="inkline-drawio-test-") as tmp_dir:
-        clone = Path(tmp_dir) / "repo"
-        shutil.copytree(
-            ROOT,
-            clone,
-            ignore=shutil.ignore_patterns(".git", "__pycache__"),
-        )
-
-        reference = clone / REFERENCE
-        stale_name = "/inkline:import"
-        valid_name = "/inkline:import-drawio"
-        text = reference.read_text(encoding="utf-8")
-        if valid_name not in text:
-            raise AssertionError("test fixture lacks the valid slash name")
-
-        valid = run_verifier(clone)
-        if valid.returncode != 0:
-            raise AssertionError(
-                f"valid slash command failed verification:\n{valid.stdout}\n{valid.stderr}"
-            )
-
-        reference.write_text(text.replace(valid_name, stale_name), encoding="utf-8")
-        stale = run_verifier(clone)
-        if stale.returncode == 0:
-            raise AssertionError("stale slash command unexpectedly passed verification")
-        if "slash command" not in stale.stderr:
-            raise AssertionError(
-                f"stale slash command lacked a focused diagnostic:\n{stale.stderr}"
-            )
-
-        reference.write_text(text, encoding="utf-8")
-        example = clone / EXAMPLE
-        example_text = example.read_text(encoding="utf-8")
-        direct_route = 'd="M560,232 H640"'
-        elbow_route = 'd="M560,232 H592 V252 H640"'
-        if direct_route not in example_text:
-            raise AssertionError("worked-example fixture lacks the direct connector")
-        example.write_text(example_text.replace(direct_route, elbow_route), encoding="utf-8")
-        elbow = run_verifier(clone)
-        if elbow.returncode == 0:
-            raise AssertionError("elbowed gateway-to-orders connector unexpectedly passed")
-        if "direct horizontal connector" not in elbow.stderr:
-            raise AssertionError(
-                f"elbowed connector lacked a focused diagnostic:\n{elbow.stderr}"
-            )
-
-    print("OK: draw.io verifier rejects stale command names and elbowed worked-example routes")
-    return 0
+SPOILS = (  # case, file, old, new, what the refusal must say
+    ("stale slash command", gate.reference, "/inkline:import-drawio", "/inkline:import", "slash command"),
+    ("elbowed connector", gate.example, 'd="M240,232 H640"', 'd="M240,232 H432 V252 H640"',
+     "direct horizontal connector"),
+)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(spoil_each("verify-drawio-import.py", SPOILS, {gate.example: EXAMPLE}))

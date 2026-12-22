@@ -1,177 +1,130 @@
 # Inkline cookbook
 
-Operator recipes for this repository. The design system still lives in [`skills/inkline/SKILL.md`](../skills/inkline/SKILL.md); this file is the runbook: what to say, which files to load, and which commands to run.
+Short recipes for working from a checkout of this repository. The drawing rules live in [`SKILL.md`](../skills/inkline/SKILL.md); this page says what to run and what to ask for.
 
-Use it from an **editable clone** (this checkout). Managed marketplace installs can still follow the recipes, but do not edit `references/style-guide.md` inside a package that updates will replace — save a [client profile](../skills/inkline/references/profiles.md) instead.
-
----
-
-## Map
-
-| I want to… | Jump |
+| I want to | Recipe |
 |---|---|
-| Install Inkline (managed or editable) | [R0](#r0-install) |
-| Confirm Python, Playwright, PNG export | [R1](#r1-doctor) |
-| Draw the first diagram in a real project | [R2](#r2-first-diagram-in-a-project) |
-| Match a brand | [R3](#r3-onboard-a-skin) |
-| Choose type / pattern / size without rereading the whole skill | [R4](#r4-selection-cheat-sheet) |
-| Browse shipped examples | [R5](#r5-gallery-and-templates) |
-| Redraw draw.io or Mermaid | [R6](#r6-import) |
-| Hand off SVG or PNG | [R7](#r7-export) |
-| Check a generated HTML file | [R8](#r8-taste-and-geometry-gates) |
-| Paste a request to an agent | [R9](#r9-prompt-pack) |
-
----
+| Install | [R0](#r0-install) |
+| Check my machine | [R1](#r1-doctor) |
+| Draw in my project | [R2](#r2-first-diagram-in-a-project) |
+| Use my brand | [R3](#r3-onboard-a-skin) |
+| Pick a type | [R4](#r4-selection-cheat-sheet) |
+| See examples | [R5](#r5-gallery-and-templates) |
+| Redraw an existing diagram | [R6](#r6-import) |
+| Get an image or a file | [R7](#r7-export) |
+| Check a finished file | [R8](#r8-taste-and-geometry-gates) |
+| Copy a request | [R9](#r9-prompt-pack) |
 
 ## R0. Install
 
-The README's [Install](../README.md#install) table covers every host (Claude Code, Codex, Pi, OpenChamber/OpenCode, ribhu). For editing the default skin in-tree, clone once and point each host at the checkout:
+The README's [Install](../README.md#install) section covers each host. To edit the skin in place, point the hosts at one clone:
 
 ```bash
 git clone https://github.com/sriinnu/inkline.git ~/code/inkline
 claude plugin marketplace add ~/code/inkline          # Claude Code
 codex plugin marketplace add ~/code/inkline           # Codex
-pi install ~/code/inkline                             # Pi (loaded in place, not copied)
-python ~/code/inkline/scripts/install-skill.py opencode ribhu --link   # OpenChamber/OpenCode, ribhu
+pi install ~/code/inkline                             # Pi, loaded in place
+python ~/code/inkline/scripts/install-skill.py opencode ribhu --link   # OpenCode/OpenChamber, ribhu
 ```
 
-If you only want a different look per client, keep managed installs and use the profile command instead of editing `style-guide.md`.
-
----
+Updates replace managed installs, so do not edit `style-guide.md` inside one. Use a [profile](../skills/inkline/references/profiles.md).
 
 ## R1. Doctor
 
-Ask in any host: `run inkline doctor` or `/inkline:doctor` / `/doctor`.
-
-The procedure is [`references/doctor.md`](../skills/inkline/references/doctor.md). It must not install packages. Typical local setup for PNG export:
+Ask `run inkline doctor`, or use `/inkline:doctor`. It only reads ([`doctor.md`](../skills/inkline/references/doctor.md)). PNG, PDF and carousel export need Playwright, which you install yourself:
 
 ```bash
 python -m pip install playwright
 python -m playwright install chromium
 ```
 
-On Windows, `python` is the usual interpreter; the skill also accepts `python3` when that is what the host has.
-
----
-
 ## R2. First diagram in a project
 
-Work in the **project that will own the HTML**, not inside `skills/inkline/assets/` unless you are contributing an example.
+Work in the project that will keep the file, not in `skills/inkline/assets/`.
 
-1. **Style-guide gate** ([SKILL.md §0](../skills/inkline/SKILL.md)). If the working copy is still shipped defaults (paper `#f7f5f0`, ink `#1b2733`, accent `#0d7a6a`), the agent must pause and offer onboarding, a profile, or an explicit default. Skip the gate when a valid `.inkline` marker selects a profile (including `profile: default`).
-2. **Confirm before drawing** ([SKILL.md §3](../skills/inkline/SKILL.md)): visual type, optional semantic pattern, size preset, and what the complexity budget will cut.
-3. **Load** the matching `references/type-*.md` before writing SVG. If a semantic pattern applies, load [`semantic-patterns.md`](../skills/inkline/references/semantic-patterns.md) first.
-4. **Write** a self-contained HTML file in the project (for example `docs/diagrams/<name>.html`). Do not silently overwrite gallery examples.
-5. **Run** the pre-output checklist ([SKILL.md §9](../skills/inkline/SKILL.md)). Orthogonal connectors, 4px grid, ≤9 nodes unless you split, accent on ≤2 focals.
+1. **Skin.** If the style guide is still the shipped one (paper `#f7f5f0`, ink `#1b2733`, accent `#0d7a6a`), the agent asks first: onboard, load a profile or keep the default. A valid `.inkline` file in the project answers for it.
+2. **Plan.** Agree the type, any semantic pattern, the size and what will be cut.
+3. **Draw** into something like `docs/diagrams/<name>.html`.
+4. **Check** with [SKILL.md §9](../skills/inkline/SKILL.md) and [R8](#r8-taste-and-geometry-gates).
 
-Marker file at the project root, entire file:
+To bind a project to a profile, `.inkline` at its root holds one line:
 
 ```text
 profile: <slug>
 ```
 
-See [`profiles.md`](../skills/inkline/references/profiles.md). Profiles live in `~/.inkline/profiles/`, not in this clone.
-
----
-
 ## R3. Onboard a skin
 
-Full flow: [`onboarding.md`](../skills/inkline/references/onboarding.md).
-
-Say one of:
+Ask for one of these ([`onboarding.md`](../skills/inkline/references/onboarding.md)):
 
 - `Onboard inkline to https://example.com`
-- `Extract inkline tokens from the local design-system folder <path>`
-- `Use these tokens: paper … ink … accent …` (manual)
-- `Proceed with the default skin` (optionally write `profile: default` with consent)
+- `Extract inkline tokens from the design-system folder <path>`
+- `Use these tokens: paper … ink … accent …`
+- `Proceed with the default skin`
 
-Then: propose the style-guide diff, wait for approval, write `references/style-guide.md` **or** save a named profile and point the project marker at it. Prefer profiles when this clone is shared or when plugin updates would clobber a customized working copy.
-
----
+You see the proposed change before anything is written. If the clone is shared, save it as a profile.
 
 ## R4. Selection cheat sheet
 
-Do not duplicate the 40-type table here. Open [SKILL.md §3](../skills/inkline/SKILL.md) and pick one layout grammar.
+The full list of types is in [SKILL.md §3](../skills/inkline/SKILL.md). If behaviour is the story, start from a [semantic pattern](../skills/inkline/references/semantic-patterns.md):
 
-**Behavior first** (then nearest type):
+| The story | Pattern | Type |
+|---|---|---|
+| Work piles up in front of one step | Fan-in queue | Data flow |
+| Same questions at every stage | Stage framework | Process |
+| Loose talk becomes a record | Unstructured input | Data flow |
+| Two requests, different verdicts | Paired traces | Flowchart |
+| What may cross a boundary | Secure paved road | Architecture |
+| Where controls are enforced | Control catalog | Layer stack |
+| What each defence lets through | Compensating layers | Layer stack |
 
-| If the story is… | Pattern → type |
-|---|---|
-| Fan-in, queues, bottlenecks | Fan-in queue → Data flow |
-| Repeated stage slots | Stage framework → Process |
-| Messy input becomes a durable artifact | Unstructured → structured → Data flow |
-| Two policy traces, first divergence | Paired traces → Flowchart |
-| Trust boundaries / paved road | Secure paved road → Architecture |
-| Controls by enforcement layer | Governance catalog → Layer stack |
-| Compensating defenses, residual risk | Compensating layers → Layer stack |
+You can also ask the router: `python skills/inkline/scripts/pick_type.py "<what you want to show>"`.
 
-**Hard stops:** if a table or paragraph is clearer, do not draw. If you are over the [complexity budget](../skills/inkline/SKILL.md) (9 nodes / 12 arrows as the default ceiling), split overview + detail.
-
-**Size** ([output-spec.md](../skills/inkline/references/output-spec.md)): `doc-inline` for docs, `slide-16x9` for decks, `social-og` for cards, `fit` for Figma SVG. Size changes type ramp, not just viewBox.
-
-**Motion:** default is static. Load [`animation.md`](../skills/inkline/references/animation.md) only when the user asked for motion or ordered change is otherwise unclear.
-
----
+- If a table or a sentence says it better, do not draw.
+- Past 9 nodes, split into an overview and details.
+- Choose the size early; it changes the type ramp ([`output-spec.md`](../skills/inkline/references/output-spec.md)): `doc-inline`, `slide-16x9`, `social-og`, `fit`.
+- Diagrams are still unless you ask for motion ([`animation.md`](../skills/inkline/references/animation.md)).
 
 ## R5. Gallery and templates
 
-From the clone root:
+Open `skills/inkline/assets/index.html` in a browser (`open`, `xdg-open` or `start`). To begin from a shell, copy one:
 
 ```bash
-# macOS / Linux
-open skills/inkline/assets/index.html
-xdg-open skills/inkline/assets/index.html
-
-# Windows
-start skills/inkline/assets/index.html
+cp skills/inkline/assets/template.html my-diagram.html         # or
+cp skills/inkline/assets/template-full.html my-diagram.html    # with cards, or
+cp skills/inkline/assets/template-motion.html my-diagram.html  # animated
 ```
 
-Copy a scaffold, then replace the SVG:
-
-```bash
-cp skills/inkline/assets/template.html my-diagram.html
-cp skills/inkline/assets/template-full.html my-diagram.html
-cp skills/inkline/assets/template-motion.html my-diagram.html
-```
-
-Shipped examples are `assets/example-<type>.html` plus `-dark` and `-full` variants. Treat them as specimens, not scratch files.
-
----
+Examples are `assets/example-<name>.html`, with `-dark` and `-full` variants. Read them; do not use them as scratch files.
 
 ## R6. Import
 
-Load [`import-drawio.md`](../skills/inkline/references/import-drawio.md), [`import-mermaid.md`](../skills/inkline/references/import-mermaid.md), or [`import-excalidraw.md`](../skills/inkline/references/import-excalidraw.md) and set the four dials **before** redrawing ([output-spec.md](../skills/inkline/references/output-spec.md)):
+Give an existing source to the matching command. Each redraws it; source positions and colours do not carry over, and you get a ledger of what was merged or dropped.
 
-| Dial | Typical values |
+| Source | Command |
 |---|---|
-| Format | `html` · `svg` · `png` · `html+png` |
-| Size | `doc-inline` · `slide-16x9` · `social-og` · `fit` · … |
-| Detail | `faithful` · `balanced` · `simplified` |
-| Audience | `engineer` · `mixed` · `executive` |
+| draw.io | `/inkline:import-drawio` |
+| Mermaid | `/inkline:import-mermaid` |
+| Excalidraw | `/inkline:import-excalidraw` |
+| Visio, tldraw | `/inkline:import-visio`, `/inkline:import-tldraw` |
+| Graphviz, PlantUML, Structurizr | `/inkline:import-dot`, `/inkline:import-plantuml`, `/inkline:import-structurizr` |
+| Database schema, API spec | `/inkline:import-schema`, `/inkline:import-api` |
+| BPMN, CI pipeline, infrastructure | `/inkline:import-bpmn`, `/inkline:import-ci`, `/inkline:import-infra` |
 
-Slash forms (Claude): `/inkline:import-drawio <file>`, `/inkline:import-mermaid <file-or-md>`, and `/inkline:import-excalidraw <file>`. Always report a **fidelity ledger** (merged, collapsed, dropped). Source coordinates, source palette, Mermaid auto-layout, and Excalidraw hand-drawn geometry do not carry over.
-
-Extractors in this checkout: `skills/inkline/scripts/drawio_extract.py`, `mermaid_extract.py`, `excalidraw_extract.py`.
-
----
+For a codebase, use `/inkline:from-repo`. Before drawing, settle format, size, detail (`faithful`, `balanced`, `simplified`) and audience (`engineer`, `mixed`, `executive`).
 
 ## R7. Export
 
-**Never export unprompted.** Procedure: [`export.md`](../skills/inkline/references/export.md).
-
-- SVG: first `<svg>` only, XML-escaped Google Fonts `@import`, diagram-only (no full-page cards).
-- PNG: Playwright screenshot of that SVG box, transparent background. Motion HTML: `?motion=static`, wait for `document.fonts.ready`, `data-frame="static"`.
+Nothing is exported unless you ask ([`export.md`](../skills/inkline/references/export.md)).
 
 ```
 /inkline:export-diagram path/to/diagram.html
 /inkline:export-diagram path/to/diagram.html --png-only --scale=2
 ```
 
----
+The same reference covers PDF, PowerPoint, carousels, Mermaid and draw.io.
 
 ## R8. Taste and geometry gates
-
-After generating HTML in this clone (examples or a file you are contributing):
 
 ```bash
 python skills/inkline/scripts/self_check.py path/to/diagram.html
@@ -179,41 +132,24 @@ python scripts/lint-skin.py path/to/diagram.html
 python scripts/verify-geometry.py path/to/diagram.html
 ```
 
-Full gates: see the README's [Develop](../README.md#develop) section.
-
----
+None of these sees text running into text, so look at the rendered picture. Repository changes need the gates in [Develop](../README.md#develop).
 
 ## R9. Prompt pack
 
-Copy and fill. Keep one type, one size, one destination.
+**Architecture for docs**
 
-**Architecture (docs):**
+> Draw the architecture of [system] with inkline. Parts: [up to 9]. Focus on [1–2]. Size `doc-inline`, HTML. Tell me the type and the cuts first. Save to `[path].html`.
 
-> Draw an architecture diagram of [system]. Nodes: [list ≤9]. Focal: [1–2]. Size `doc-inline`, format HTML. Use the inkline skill. Confirm type and cuts before drawing. Save to `[path].html`.
+**A slide from draw.io**
 
-**Deck:**
+> Redraw `[file].drawio` for a 16:9 slide, detail `simplified`, audience `executive`, as PNG.
 
-> Redraw `[file].drawio` for a 16:9 slide, detail `simplified`, audience `executive`, format PNG.
+**Mermaid in a README**
 
-**Mermaid in a README:**
+> Import every Mermaid block in `[file].md` at `doc-wide`, detail `balanced`. Report the ledger.
 
-> Import every Mermaid block in `[file].md`, size `doc-wide`, detail `balanced`, audience `mixed`. Report the fidelity ledger.
+**Brand, then diagram**
 
-**Brand, then diagram:**
+> Onboard inkline from `https://[site]`. If I approve, save profile `[slug]`, write `.inkline`, then draw [type] of [topic].
 
-> Onboard inkline from `https://[site]`. If I approve the tokens, save profile `[slug]` and write `.inkline` with `profile: [slug]`. Then draw [type] of [topic].
-
-**Do not:**
-
-> Make it look like Mermaid / add shadows / accent every box / diagonal connectors / more than nine nodes in one figure.
-
----
-
-## Pointers
-
-| Topic | File |
-|---|---|
-| Philosophy, types, checklist | [`SKILL.md`](../skills/inkline/SKILL.md) |
-| Tokens | [`style-guide.md`](../skills/inkline/references/style-guide.md) |
-| Settled design decisions | [`docs/adr/`](adr/) |
-| Maintainer validation | [README → Develop](../README.md#develop) |
+Avoid asking for shadows, an accent on every box, diagonal connectors or one figure with everything in it.

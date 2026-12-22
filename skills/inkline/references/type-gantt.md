@@ -1,47 +1,39 @@
-# Gantt Chart
+# Gantt
 
-**Best for:** project plans and roadmaps — tasks with explicit start and end dates, grouped into phases. Use when the reader needs to see temporal overlap, parallel tracks, and milestone sequencing at a glance.
+**Best for:** a project plan or roadmap on a calendar: tasks and milestones with start dates and durations over weeks or months, and what overlaps. Suits parallel tracks, phases and sequencing.
 
-**See instead:** What one request or agent run spent its time on → **Trace waterfall** (`type-trace.md`).
+**Not this type:**
 
-## Layout conventions
+- Points in time with no duration: `type-timeline.md`.
+- What depends on what: `type-dependency.md`.
+- Spans inside one request: `type-trace.md`.
 
-- **Left label column:** x=20–200 (180px). Task names in the `node-name` role at 11px 600. Phase labels as `eyebrow` 7px above each group.
-- **Timeline area:** x=200–960 (760px). Time axis runs left→right.
-- **Row height:** 40px per task. Each bar occupies h=24px centered in the row (8px top padding).
-- **Time axis:** `arrow-label` role 8px week/month labels at x=200+i×pitch, y=56 (just above first task row). A hairline separator at y=64.
-- **Phase grouping:** a subtle zone rect (same pattern as architecture zone) behind each phase's rows, with an eyebrow label in the top-left margin. Use `ink @ 0.02` fill, `ink @ 0.10` stroke.
-- **Focal task bar:** 1 bar in accent fill/stroke (the key deliverable or critical path task). All others: muted fill @ 0.15, muted stroke.
-- **Today / milestone marker:** optional vertical dashed line in `muted` at the current week x-position.
+## Layout
 
-### Task bar pattern
+Task names sit in a column from x = 20 to 200. Time runs from x = 200 to 960.
 
-```svg
-<!-- Non-focal task -->
-<rect x="X_start" y="ROW_Y+8" width="DURATION_PX" height="24" rx="4"
-      fill="{muted @ 0.15}" stroke="{muted}" stroke-width="1"/>
-<text x="X_start+8" y="ROW_Y+25" fill="{ink}" font-size="10" font-weight="600"
-      font-family="{node-name}">Task name</text>
-
-<!-- Focal task -->
-<rect x="X_start" y="ROW_Y+8" width="DURATION_PX" height="24" rx="4"
-      fill="{accent @ 0.12}" stroke="{accent}" stroke-width="1"/>
-<text x="X_start+8" y="ROW_Y+25" fill="{accent}" font-size="10" font-weight="600"
-      font-family="{node-name}">Key task</text>
+```
+pitch = timeline_width / total_weeks
+x     = 200 + start_week * pitch
+width = duration_weeks * pitch
 ```
 
-Duration in pixels: `(end_week - start_week) × pitch`. Pitch = timeline_width / total_weeks.
+Rows are 40 apart and bars are 24 tall, radius 4. Month names are 8px mono over a hairline at y = 64, with faint week lines below. Phases are faint background zones with an eyebrow label. A dashed `{muted}` line may mark today.
+
+Ordinary bars are `{muted @ 0.15}` with a `{muted}` stroke. One bar is focal, such as the review everything waits on, in accent. Draw no dependency arrows. If they matter, use the dependency type beside this one.
+
+## Budget
+
+12 tasks, and 5 running in parallel within a phase. Group the rest into one bar per phase.
 
 ## Anti-patterns
 
-- More than 12 tasks (splits into sub-plans or collapses into phase-level view).
-- More than 5 parallel tracks per phase (illegible overlap).
-- Dependency arrows between tasks in v1 (add only when essential; use the annotation primitive for labels).
-- Start/end dates in the bar label (put them in the x-axis or tooltip comment instead).
-- Equal visual weight for all bars (the focal task must stand out).
+- Bars whose length does not match the dates.
+- A today line on a chart that will be read next month, with no date beside it.
+- Fifty tasks exported from a tracker.
 
 ## Examples
 
-- `assets/example-gantt.html` — minimal light
-- `assets/example-gantt-dark.html` — minimal dark
-- `assets/example-gantt-full.html` — full editorial
+- `assets/example-gantt.html`: minimal light, a library move in twelve weeks
+- `assets/example-gantt-dark.html`: minimal dark
+- `assets/example-gantt-full.html`: full editorial

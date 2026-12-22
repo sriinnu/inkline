@@ -1,22 +1,16 @@
 #!/usr/bin/env python3
-"""Deterministic tests for the export snippet's stalled-load fallback.
+"""Run the PNG snippet printed in references/export.md against small local pages.
 
-Drives the exact python snippet shipped in
-skills/inkline/references/export.md against local fixtures:
-
-- a stalled stylesheet request is cancelled with window.stop(), the snippet
-  warns about fallback typography, and capture completes quickly;
-- an actual stalled font download is cancelled and font readiness finishes;
-- a normal load captures cleanly with no warning;
-- non-timeout errors are not swallowed by the fallback.
-
-Requires Playwright (and its Chromium); skips otherwise, matching the export
-procedure's own detection step.
+A stalled stylesheet or font must be cancelled with a warning, a good page must
+capture silently, a motion page must be captured only as its static frame, and
+any other failure must still surface. Skips without Playwright, as the export
+procedure itself does.
 """
 
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import re
 import subprocess
@@ -26,349 +20,231 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Iterator
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPORT_DOC = ROOT / "skills/inkline/references/export.md"
+DOC = ROOT / "skills/inkline/references/export.md"
+CONTROLLER_SOURCE = ROOT / "skills/inkline/assets/template-motion.html"
 
-# Fast-but-deterministic substitutes for the snippet's production waits.
-FAST_IDLE_TIMEOUT = "timeout=1500"
-FAST_SETTLE = "wait_for_timeout(150)"
-STALL_HOLD_SECONDS = 30  # must outlast the test's networkidle timeout
-WARNING_ANCHOR = "fallback typography"
-# The full fallback (fast timeout + settle + capture) must stay far below the
-# production path's 15s networkidle + 4s settle budget.
-FALLBACK_BUDGET_SECONDS = 15.0
-
-
-RASTERIZE_HEADING = re.compile(r"^### Rasterize\b.*$", re.M)
-NEXT_HEADING = re.compile(r"^#{1,3} ", re.M)
-PYTHON_FENCE = re.compile(r"^( *)```python[ \t]*\n(.*?)^\1```[ \t]*$", re.M | re.S)
+WARNING = "fallback typography"
+# The snippet's production waits, and what the tests use in their place.
+SHORTER = (("timeout=15000", "timeout=1500"), ("wait_for_timeout(4000)", "wait_for_timeout(150)"))
+HOLD_SECONDS = 30  # longer than any wait under test
+BUDGET_SECONDS = 15.0
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
-def select_rasterize_block(text: str) -> str:
-    """Return the python block under the Rasterize heading.
-
-    export.md carries other python blocks (the SVG color normalization, for
-    one), so the snippet is located by its section and by the code it runs,
-    never by counting blocks in the whole file.
-    """
-    heading = RASTERIZE_HEADING.search(text)
-    if heading is None:
-        raise AssertionError(f"{EXPORT_DOC.name} has no '### Rasterize' section")
-    section = text[heading.end():]
-    following = NEXT_HEADING.search(section)
-    if following is not None:
-        section = section[: following.start()]
-    blocks = [
-        "\n".join(line[len(indent):] for line in body.splitlines()) + "\n"
-        for indent, body in PYTHON_FENCE.findall(section)
-    ]
-    if len(blocks) != 1:
-        raise AssertionError(
-            "expected exactly one python block in the Rasterize section of "
-            f"{EXPORT_DOC.name}, found {len(blocks)}"
-        )
-    if "sync_playwright" not in blocks[0]:
-        raise AssertionError(
-            "the Rasterize section's python block does not use sync_playwright"
-        )
-    return blocks[0]
+def require(condition: object, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
 
 
-def require_block_selection() -> None:
-    """The selector must ignore python blocks outside the Rasterize section."""
-    rasterize = (
-        "### Rasterize\n\nRun this:\n\n```python\n"
-        "from playwright.sync_api import sync_playwright\nprint('rasterize')\n"
-        "```\n\nAfter the block.\n"
-    )
-    other = "   ```python\n   import re\n   svg = re.sub('a', 'b', 'a')\n   ```\n"
-    doc = (
-        "# Export\n\n## SVG export procedure\n\n4. Normalize colors:\n\n"
-        f"{other}\n## PNG export procedure\n\n{rasterize}\n"
-        "### Output naming\n\n```python\nprint('later block')\n```\n"
-    )
-    selected = select_rasterize_block(doc)
-    if "print('rasterize')" not in selected or "re.sub" in selected or "later block" in selected:
-        raise AssertionError(f"selector picked the wrong python block:\n{selected}")
+# --- the snippet -------------------------------------------------------------
+
+
+def rasterize_block(text: str) -> str:
+    """The one python block under '### Rasterize'; the doc has others elsewhere."""
+    parts = re.split(r"^### Rasterize\b.*$", text, maxsplit=1, flags=re.M)
+    require(len(parts) == 2, f"{DOC.name} has no '### Rasterize' section")
+    section = re.split(r"^#{1,3} ", parts[1], maxsplit=1, flags=re.M)[0]
+    fences = re.findall(r"^( *)```python[ \t]*\n(.*?)^\1```[ \t]*$", section, re.M | re.S)
+    require(len(fences) == 1, f"expected one python block under Rasterize, found {len(fences)}")
+    indent, body = fences[0]
+    block = "".join(line[len(indent):] + "\n" for line in body.splitlines())
+    require("sync_playwright" in block, "the Rasterize block does not use sync_playwright")
+    return block
+
+
+def check_selector() -> None:
+    doc = "\n".join((
+        "## SVG export", "", "   ```python", "   print('earlier')", "   ```", "",
+        "### Rasterize", "", "```python", "sync_playwright = 'wanted'", "```", "",
+        "### Output naming", "", "```python", "print('later')", "```", ""))
+    require(rasterize_block(doc) == "sync_playwright = 'wanted'\n", "wrong block selected")
     try:
-        select_rasterize_block(doc.replace("### Rasterize", "### Capture"))
+        rasterize_block(doc.replace("### Rasterize", "### Capture"))
     except AssertionError:
-        pass
-    else:
-        raise AssertionError("selector accepted a doc with no Rasterize section")
-    print("OK: snippet selector finds the Rasterize block among other python blocks")
+        return
+    raise AssertionError("a doc with no Rasterize section was accepted")
 
 
 def load_snippet() -> str:
-    snippet = select_rasterize_block(EXPORT_DOC.read_text(encoding="utf-8"))
-    for anchor in (
-        "except PlaywrightTimeoutError:",
-        'page.evaluate("window.stop()")',
-        WARNING_ANCHOR,
-        "timeout=15000",
-    ):
-        if anchor not in snippet:
-            raise AssertionError(
-                f"export snippet is missing required anchor {anchor!r}"
-            )
-    if "except Exception" in snippet or re.search(r"except\s*:", snippet):
-        raise AssertionError(
-            "export snippet must not swallow non-timeout errors with a "
-            "broad or bare except"
-        )
+    snippet = rasterize_block(DOC.read_text(encoding="utf-8"))
+    for anchor in ("except PlaywrightTimeoutError:", 'page.evaluate("window.stop()")',
+                   WARNING, *(slow for slow, _ in SHORTER)):
+        require(anchor in snippet, f"export snippet lost {anchor!r}")
+    require(not re.search(r"except\s*:|except Exception", snippet),
+            "a broad except would swallow errors that are not timeouts")
     return snippet
 
 
-class _StallHandler(BaseHTTPRequestHandler):
-    """Serves nothing: holds /stall* requests open so the load never settles."""
-
-    def do_GET(self) -> None:  # noqa: N802 - stdlib naming
-        if self.path.startswith("/stall"):
-            time.sleep(STALL_HOLD_SECONDS)
-            self.send_error(500)
-            return
-        self.send_error(404)
-
-    def log_message(self, *args: object) -> None:
-        pass
-
-
-def start_stall_server(handler: type[BaseHTTPRequestHandler] = _StallHandler) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    server.daemon_threads = True
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server
-
-
-def run_snippet(snippet: str, src: Path, out: Path) -> str:
-    """Exec the doc snippet with the given argv; return captured stderr."""
-    stderr = io.StringIO()
-    old_argv, old_stderr = sys.argv, sys.stderr
-    sys.argv = ["export", str(src), str(out)]
+def run(snippet: str, source: Path, out: Path) -> str:
+    """Execute the snippet as `python snippet source out`; return its stderr."""
+    argv, sys.argv = sys.argv, ["export", str(source), str(out)]
     try:
-        with contextlib.redirect_stderr(stderr):
-            exec(compile(snippet, str(EXPORT_DOC), "exec"), {"__name__": "export_snippet"})
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            exec(compile(snippet, str(DOC), "exec"), {"__name__": "export_snippet"})
     finally:
-        sys.argv, sys.stderr = old_argv, old_stderr
+        sys.argv = argv
     return stderr.getvalue()
 
 
-def require_png(out: Path, name: str) -> None:
-    if not out.exists() or out.stat().st_size == 0:
-        raise AssertionError(f"{name}: expected a non-empty screenshot at {out}")
+def require_png(out: Path) -> None:
+    require(out.exists() and out.read_bytes().startswith(PNG_MAGIC), f"no PNG at {out.name}")
 
 
-def require_stalled_fallback(snippet: str, tmp: Path) -> None:
-    fast = snippet.replace("timeout=15000", FAST_IDLE_TIMEOUT).replace(
-        "wait_for_timeout(4000)", FAST_SETTLE
-    )
-    if fast == snippet:
-        raise AssertionError("could not shorten the snippet's production waits for the test")
-
-    server = start_stall_server()
-    try:
-        port = server.server_address[1]
-        src = tmp / "stall-fixture.html"
-        src.write_text(
-            "<!doctype html>\n<html>\n<head>\n<meta charset='utf-8'>\n"
-            f"<link rel='stylesheet' href='http://127.0.0.1:{port}/stall.css'>\n"
-            "</head>\n<body>\n"
-            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 240' "
-            "width='400' height='240' role='img' aria-labelledby='stall-title'>\n"
-            "<title id='stall-title'>Stall fixture diagram</title>\n"
-            "<rect width='400' height='240' fill='#ffffff'/>\n"
-            "<text x='200' y='124' text-anchor='middle' font-family='sans-serif' "
-            "font-size='24' fill='#111111'>stall fixture</text>\n"
-            "</svg>\n</body>\n</html>\n",
-            encoding="utf-8",
-        )
-        out = tmp / "stall-fixture.png"
-
-        started = time.monotonic()
-        stderr = run_snippet(fast, src, out)
-        elapsed = time.monotonic() - started
-
-        require_png(out, "stalled-fallback")
-        if WARNING_ANCHOR not in stderr:
-            raise AssertionError(
-                f"stalled-fallback: expected a {WARNING_ANCHOR!r} warning on stderr\n{stderr}"
-            )
-        if elapsed > FALLBACK_BUDGET_SECONDS:
-            raise AssertionError(
-                f"stalled-fallback: capture took {elapsed:.1f}s, over the "
-                f"{FALLBACK_BUDGET_SECONDS:.0f}s budget - window.stop() did not "
-                "release the stalled load"
-            )
-        print(
-            f"OK: stalled stylesheet cancels via window.stop(), warns, "
-            f"and captures in {elapsed:.1f}s"
-        )
-    finally:
-        server.shutdown()
-        server.server_close()
+# --- the pages ---------------------------------------------------------------
 
 
-def require_stalled_font_fallback(snippet: str, tmp: Path) -> None:
-    fast = snippet.replace("timeout=15000", FAST_IDLE_TIMEOUT).replace(
-        "wait_for_timeout(4000)", FAST_SETTLE
-    )
-    font_requested = threading.Event()
+def write_page(path: Path, head: str = "", body: str = "", font: str = "sans-serif") -> Path:
+    path.write_text(
+        f"<!doctype html><meta charset='utf-8'>{head}"
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 240' width='400' height='240'>"
+        f"<rect width='400' height='240' fill='#fff'/><text x='20' y='120' font-family='{font}'>"
+        f"fixture</text></svg>{body}", encoding="utf-8")
+    return path
 
-    class FontStallHandler(_StallHandler):
+
+def motion_page(path: Path, controller: str) -> Path:
+    """A two-step page that starts unfinished, so only the controller can finish it."""
+    buttons = "".join(f"<button data-motion-action='{name}'>{name}</button>"
+                      for name in ("play", "pause", "prev", "next", "replay"))
+    steps = "".join(f"<rect data-motion-item data-step='{step}' x='{step * 100}' y='20' "
+                    "width='60' height='40'/>" for step in (1, 2))
+    path.write_text(
+        "<!doctype html><meta charset='utf-8'><style>[data-motion-item]{opacity:.1}"
+        "html[data-motion='static'] [data-motion-item]{opacity:1}</style>"
+        "<main data-motion-root data-motion-mode='step' data-step-count='2' "
+        f"data-frame='start'><svg viewBox='0 0 400 120' width='400' height='120'>{steps}</svg>"
+        f"<div data-motion-controls>{buttons}</div><p data-motion-status></p></main>{controller}",
+        encoding="utf-8")
+    return path
+
+
+@contextlib.contextmanager
+def stalling_server() -> Iterator[tuple[str, list[str]]]:
+    """Accepts requests and never answers them; yields its URL and what was asked."""
+    asked: list[str] = []
+    release = threading.Event()
+
+    class Stall(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 - stdlib naming
-            if self.path == "/stall.woff2":
-                font_requested.set()
-            super().do_GET()
+            asked.append(self.path)
+            release.wait(HOLD_SECONDS)
 
-    server = start_stall_server(FontStallHandler)
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Stall)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        port = server.server_address[1]
-        src = tmp / "stalled-font.html"
-        src.write_text(
-            "<!doctype html><meta charset='utf-8'><style>"
-            "@font-face{font-family:OwnedStalledFont;src:url("
-            f"http://127.0.0.1:{port}/stall.woff2) format('woff2')}}"
-            "</style><svg xmlns='http://www.w3.org/2000/svg' "
-            "viewBox='0 0 400 240' width='400' height='240'>"
-            "<text x='20' y='120' font-family='OwnedStalledFont,sans-serif'>"
-            "stalled font fixture</text></svg>",
-            encoding="utf-8",
-        )
-        out = tmp / "stalled-font.png"
-        started = time.monotonic()
-        result = subprocess.run(
-            [sys.executable, "-c", fast, str(src), str(out)],
-            capture_output=True, text=True, check=True,
-            timeout=FALLBACK_BUDGET_SECONDS,
-        )
-        stderr = result.stderr
-        elapsed = time.monotonic() - started
-        if not font_requested.is_set():
-            raise AssertionError("stalled-font: fixture never started its font download")
-        require_png(out, "stalled-font")
-        if not out.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-            raise AssertionError("stalled-font: output is not a PNG")
-        if WARNING_ANCHOR not in stderr:
-            raise AssertionError(f"stalled-font: fallback warning did not fire\n{stderr}")
-        if elapsed > FALLBACK_BUDGET_SECONDS:
-            raise AssertionError(
-                f"stalled-font: capture took {elapsed:.1f}s, over the "
-                f"{FALLBACK_BUDGET_SECONDS:.0f}s budget after font cancellation"
-            )
-        print(f"OK: actual stalled font cancels, fonts.ready finishes, and PNG captures in {elapsed:.1f}s")
+        yield f"http://127.0.0.1:{server.server_address[1]}", asked
     finally:
+        release.set()
         server.shutdown()
         server.server_close()
 
 
-def require_normal_load(snippet: str, tmp: Path) -> None:
-    src = tmp / "normal-fixture.html"
-    src.write_text(
-        "<!doctype html>\n<html>\n<head>\n<meta charset='utf-8'>\n</head>\n<body>\n"
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 240' "
-        "width='400' height='240' role='img' aria-labelledby='normal-title'>\n"
-        "<title id='normal-title'>Normal fixture diagram</title>\n"
-        "<rect width='400' height='240' fill='#ffffff'/>\n"
-        "<text x='200' y='124' text-anchor='middle' font-family='sans-serif' "
-        "font-size='24' fill='#111111'>normal fixture</text>\n"
-        "</svg>\n</body>\n</html>\n",
-        encoding="utf-8",
-    )
-    out = tmp / "normal-fixture.png"
-
-    stderr = run_snippet(snippet, src, out)
-
-    require_png(out, "normal-load")
-    if WARNING_ANCHOR in stderr:
-        raise AssertionError(f"normal-load: fallback warning fired unexpectedly\n{stderr}")
-    print("OK: normal load captures with no fallback warning")
+# --- cases -------------------------------------------------------------------
 
 
-def require_encoded_paths(snippet: str, tmp: Path) -> None:
-    # Both characters are legal filename content, not a URL fragment/escape.
-    original = tmp / "normal-fixture.html"
-    for filename in ("diagram #1.html", "diagram %25.html", "diagram ?draft.html"):
-        # Question marks are not valid Windows filename characters.
-        if "?" in filename and sys.platform == "win32":
-            continue
-        source = tmp / filename
-        source.write_text(original.read_text(encoding="utf-8"), encoding="utf-8")
-        output = tmp / (filename + ".png")
-        stderr = run_snippet(snippet, source, output)
-        require_png(output, filename)
-        if stderr:
-            raise AssertionError(f"encoded-path capture emitted a warning: {stderr}")
-    print("OK: legal filename characters are encoded in the file URL")
+STALLS = {
+    "stylesheet": ("/stall.css", "<link rel='stylesheet' href='{url}'>", "sans-serif"),
+    "font": ("/stall.woff2",
+             "<style>@font-face{{font-family:Stalled;src:url({url}) format('woff2')}}</style>",
+             "Stalled,sans-serif"),
+}
 
 
-def require_other_errors_propagate(snippet: str, tmp: Path) -> None:
-    missing = tmp / "does-not-exist.html"
-    out = tmp / "never.png"
+def check_stall(snippet: str, tmp: Path, kind: str) -> None:
+    for slow, fast in SHORTER:
+        snippet = snippet.replace(slow, fast)
+    resource, head, font = STALLS[kind]
+    with stalling_server() as (base, asked):
+        source = write_page(tmp / f"{kind}.html", head.format(url=base + resource), font=font)
+        out = tmp / f"{kind}.png"
+        started = time.monotonic()
+        # A child process, so that a snippet that hangs is killed at the budget.
+        done = subprocess.run([sys.executable, "-c", snippet, str(source), str(out)],
+                              capture_output=True, text=True, check=True, timeout=BUDGET_SECONDS)
+        took = time.monotonic() - started
+    require(resource in asked, f"the {kind} was never requested")
+    require_png(out)
+    require(WARNING in done.stderr, f"no fallback warning for a stalled {kind}: {done.stderr}")
+    require(took <= BUDGET_SECONDS, f"a stalled {kind} took {took:.1f}s")
+
+
+def check_stalled_stylesheet(snippet: str, tmp: Path) -> None:
+    check_stall(snippet, tmp, "stylesheet")
+
+
+def check_stalled_font(snippet: str, tmp: Path) -> None:
+    check_stall(snippet, tmp, "font")
+
+
+def check_clean_load(snippet: str, tmp: Path) -> None:
+    # '#', '%' and '?' are legal in filenames and must not be read as URL syntax.
+    names = ["plain.html", "diagram #1.html", "diagram %25.html"]
+    if sys.platform != "win32":
+        names.append("diagram ?draft.html")
+    for name in names:
+        out = tmp / f"{name}.png"
+        stderr = run(snippet, write_page(tmp / name), out)
+        require_png(out)
+        require(not stderr, f"{name}: unexpected warning: {stderr}")
+
+
+def check_other_errors(snippet: str, tmp: Path) -> None:
     try:
-        run_snippet(snippet, missing, out)
-    except Exception as exc:
-        if type(exc).__name__ == "TimeoutError":
-            raise AssertionError(
-                "missing-source: goto failure surfaced as a TimeoutError; "
-                "the fallback caught the wrong error class"
-            )
-        print(f"OK: non-timeout failure propagates ({type(exc).__name__})")
+        run(snippet, tmp / "absent.html", tmp / "absent.png")
+    except Exception as error:  # Playwright's own class, imported by the snippet
+        require(type(error).__name__ != "TimeoutError", "a missing file became a timeout")
         return
-    raise AssertionError("missing-source: expected goto on a missing file to raise")
+    raise AssertionError("a missing source file was exported")
 
 
+def check_motion(snippet: str, tmp: Path) -> None:
+    found = re.search(r"<script data-diagram-controls>.*?</script>",
+                      CONTROLLER_SOURCE.read_text(encoding="utf-8"), re.S)
+    require(found, f"{CONTROLLER_SOURCE.name} has no motion controller")
+    source = motion_page(tmp / "motion.html", found.group())
+    shots = [tmp / "first.png", tmp / "second.png"]
+    for out in shots:
+        run(snippet, source, out)
+        require_png(out)
+    require(shots[0].read_bytes() == shots[1].read_bytes(), "two captures of one page differ")
 
-def require_static_motion_frame(snippet: str, tmp: Path) -> None:
-    # Exercise the exact shipped controller, avoiding external font requests.
-    source = (ROOT / "skills/inkline/assets/example-policy-trace-animated.html").read_text(encoding="utf-8")
-    source = re.sub(r"<link\b[^>]*>", "", source, flags=re.I)
-    src = tmp / "motion-fixture.html"
-    src.write_text(source, encoding="utf-8")
-    observed = snippet.replace(
-        "    svg.screenshot(path=out, omit_background=True)",
-        "    assert page.locator('[data-motion-root]').first.get_attribute('data-frame') == 'static', 'motion frame is incomplete'\n"
-        "    svg.screenshot(path=out, omit_background=True)",
-    )
-    first, second = tmp / "motion-first.png", tmp / "motion-second.png"
-    run_snippet(observed, src, first)
-    run_snippet(observed, src, second)
-    require_png(first, "static-motion")
-    if first.read_bytes() != second.read_bytes():
-        raise AssertionError("motion captures from the same static source are not identical")
-
-    # A broken controller must fail rather than silently capture hidden steps.
-    broken = re.sub(r"<script\b[^>]*>.*?</script>", "", source, flags=re.I | re.S)
-    broken = broken.replace('data-frame="static" data-static-frame=', 'data-frame="start" data-static-frame=', 1)
-    src.write_text(broken, encoding="utf-8")
-    never = tmp / "incomplete.png"
+    motion_page(source, "")
+    never = tmp / "unfinished.png"
     try:
-        run_snippet(snippet, src, never)
-    except RuntimeError as exc:
-        if "static" not in str(exc) or never.exists():
-            raise AssertionError(f"incomplete motion frame failed incorrectly: {exc}")
-    else:
-        raise AssertionError("incomplete motion frame was exported without an error")
-    print("OK: motion exports show the complete static frame, repeat identically, and reject incomplete roots")
+        run(snippet, source, never)
+    except RuntimeError as error:
+        require("static" in str(error) and not never.exists(), f"wrong refusal: {error}")
+        return
+    raise AssertionError("an unfinished motion frame was exported")
+
+
+CASES = {
+    "stalled stylesheet is cancelled and warned about": check_stalled_stylesheet,
+    "stalled font is cancelled and warned about": check_stalled_font,
+    "clean pages capture silently, whatever the filename": check_clean_load,
+    "errors other than timeouts surface": check_other_errors,
+    "motion is captured only as a repeatable static frame": check_motion,
+}
+
 
 def main() -> int:
-    try:
-        import playwright  # noqa: F401
-    except ImportError:
+    if importlib.util.find_spec("playwright") is None:
         print("SKIP: playwright is not installed; export snippet tests skipped")
         return 0
-
-    require_block_selection()
+    check_selector()
     snippet = load_snippet()
-    with tempfile.TemporaryDirectory(prefix="diagram-export-wait-") as raw_tmp:
-        tmp = Path(raw_tmp)
-        require_stalled_fallback(snippet, tmp)
-        require_stalled_font_fallback(snippet, tmp)
-        require_normal_load(snippet, tmp)
-        require_encoded_paths(snippet, tmp)
-        require_other_errors_propagate(snippet, tmp)
-        require_static_motion_frame(snippet, tmp)
-    print("All export-wait cases passed.")
+    with tempfile.TemporaryDirectory(prefix="inkline-export-wait-") as folder:
+        for title, check in CASES.items():
+            check(snippet, Path(folder))
+            print(f"OK: {title}")
+    print(f"All {len(CASES)} export-wait cases passed.")
     return 0
 
 

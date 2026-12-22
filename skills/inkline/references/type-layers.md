@@ -1,28 +1,27 @@
-# Layer Stack
+# Layers
 
-**Best for:** OSI model, CSS cascade, context hierarchy, tech stack, abstraction layers, memory hierarchy.
+**Best for:** a stack in which each level rests on the one below: a platform, a protocol stack, the parts of an AI product. Suits a tech stack, a context hierarchy or levels of abstraction.
 
-Not this type when every band has a measured value and the heights should show it (where the milliseconds or the bytes sit, above and below one boundary): use **Section** (`type-section.md`).
+**Not this type:**
 
-## Layout conventions
-- Horizontal bands stacked vertically. Each layer is a full-width rectangle (same x, same width). 4–6 layers total.
-- Layer height 56–72px, width typically 800–880px inside a 1000px viewBox.
-- Each row contains (left→right):
-  1. **Index tag** on the far left (`L3`, `07`, `APPLICATION`) — `eyebrow` role, 8–9px.
-  2. **Layer name** slightly right of center-left — `node-name` role, 14–16px 600.
-  3. **Sublabel / note** on the far right — `sublabel` role, 9–10px, `muted`.
-- Border between layers: 1px hairline `ink @ 0.12` (the `rule` role). Outer silhouette 1px `ink` or `muted`.
-- Fills: either alternating subtle shades (paper / paper-2) OR all paper with hairline dividers. Pick one and hold it.
-- Direction indicator on the LEFT margin (outside the stack): small up/down arrow + `eyebrow`-role label (`abstraction ↑`, `packets ↓`).
-- Accent on **one** focal layer (stroke + subtle tint fill) — the bottleneck, the pay-rent layer, the one under discussion.
+- Physical parts lifted apart: `type-exploded.md`.
+- A cut through something where heights are measured: `type-section.md`.
+- Levels where width carries a quantity: `type-pyramid.md`.
+
+## Construction
+
+Four to six bands with the same x and width, 800 to 880 wide on a 1000 canvas and 56 to 72 tall. Each band has an index tag at left (`L1` to `L5`, 8 to 9px), a name at 14 to 16px semibold and a `{muted}` sublabel at 9 to 10px on the right. Divide them with 1px `{rule}` lines inside a single outer border. Fill alternates `{paper}` and paper-2, or stays `{paper}`.
+
+A margin arrow with an eyebrow says which way the dependency runs. One band takes the accent.
 
 ## Anti-patterns
-- Layers that aren't actually hierarchical (use swimlane or architecture).
-- Skipped numbering (missing L4 between L3 and L5 without explanation).
-- Every layer a different color — hierarchy invisible.
-- Inconsistent layer heights without reason.
+
+- Seven or more bands.
+- Side-by-side boxes inside bands. That is an architecture diagram.
+- Band heights that differ for no reason.
 
 ## Examples
-- `assets/example-layers.html` — minimal light
-- `assets/example-layers-dark.html` — minimal dark
-- `assets/example-layers-full.html` — full editorial
+
+- `assets/example-layers.html`: minimal light
+- `assets/example-layers-dark.html`: minimal dark
+- `assets/example-layers-full.html`: full editorial

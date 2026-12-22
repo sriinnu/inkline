@@ -1,69 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>A feature takes 144 hours and needs 24</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Value stream map · Inkline</p>
-    <h1>A feature takes 144 hours and needs 24</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>A feature takes 144 hours and needs 24</h1>
+      <p class="kicker">Value stream map</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 468" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="value-stream-title value-stream-desc">
         <title id="value-stream-title">A feature takes 144 hours and needs 24</title>
         <desc id="value-stream-desc">Five steps from ticket to release hold 24 hours of work. Between them the feature waits 40, 24, 8 and 48 hours in queues of 12, 5, 3 and 9 items.</desc>
@@ -153,23 +121,23 @@
         <text x="948" y="66" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">2 h</text>
         <line x1="48" y1="332" x2="948" y2="332" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
         <line x1="48" y1="332" x2="48" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="48" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">0</text>
+        <text x="48" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">0</text>
         <line x1="198" y1="332" x2="198" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="198" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">24</text>
+        <text x="198" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">24</text>
         <line x1="348" y1="332" x2="348" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="348" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">48</text>
+        <text x="348" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">48</text>
         <line x1="498" y1="332" x2="498" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="498" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">72</text>
+        <text x="498" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">72</text>
         <line x1="648" y1="332" x2="648" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="648" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">96</text>
+        <text x="648" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">96</text>
         <line x1="798" y1="332" x2="798" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="798" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">120</text>
+        <text x="798" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">120</text>
         <line x1="948" y1="332" x2="948" y2="338" stroke="rgba(27,39,51,0.30)" stroke-width="0.8"/>
-        <text x="948" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="end">144 h</text>
+        <text x="948" y="352" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">144 h</text>
         <text x="500" y="388" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle" data-role="summary">24 h of work inside a 144 h lead time: 17% of the time, somebody is working on it</text>
         </g>
         <line x1="40" y1="412" x2="960" y2="412" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
-        <text x="40" y="436" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="436" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <rect x="120" y="427" width="24" height="12" rx="2" fill="#1b2733"/>
         <text x="152" y="436" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Work</text>
         <line x1="197.6" y1="433" x2="221.6" y2="433" stroke="#1b2733" stroke-width="2.4"/>
@@ -179,7 +147,7 @@
         <line x1="579.6" y1="433" x2="603.6" y2="433" stroke="#0d7a6a" stroke-width="2.4"/>
         <text x="611.6" y="436" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Longest wait, for Friday's release</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

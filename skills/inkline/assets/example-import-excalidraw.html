@@ -1,70 +1,93 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Imported from Excalidraw — Lead intake</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>From a form to the CRM</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root { --paper:#f7f5f0; --ink:#1b2733; --muted:#475a6b; --soft:#56687a; --accent:#0d7a6a; }
-    body { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:48px 32px; background:var(--paper); color:var(--ink); font-family:'IBM Plex Sans',system-ui,sans-serif; }
-    .frame { width:100%; max-width:1200px; min-width:0; }
-    .diagram-container { width:100%; overflow-x:auto; }
-    .eyebrow { margin-bottom:8px; color:var(--muted); font:500 8px 'IBM Plex Mono',monospace; letter-spacing:.14em; text-transform:uppercase; }
-    h1 { margin-bottom:24px; font:400 28px/1.15 'Fraunces',serif; }
-    svg { display:block; width:100%; min-width:900px; }
+    :root {
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <main class="frame">
-    <p class="eyebrow">Flowchart · Imported from Excalidraw · doc-inline · balanced</p>
-    <h1>Lead capture and CRM intake</h1>
-    <div class="diagram-container">
-    <svg viewBox="0 0 960 600" role="img" aria-labelledby="import-excalidraw-title import-excalidraw-desc" xmlns="http://www.w3.org/2000/svg">
-      <title id="import-excalidraw-title">Lead intake flow</title>
-      <desc id="import-excalidraw-desc">Web form and CSV leads enter an intake API, pass a validity decision, and reach a CRM sync service and the CRM database.</desc>
-      <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#475a6b"/></marker>
-      </defs>
-      <rect width="960" height="600" fill="#f7f5f0"/>
-
-      <rect x="40" y="80" width="200" height="336" rx="8" fill="none" stroke="rgba(27,39,51,0.12)"/>
-      <text x="56" y="104" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" letter-spacing=".14em">CAPTURE</text>
-      <rect x="288" y="80" width="632" height="336" rx="8" fill="none" stroke="rgba(27,39,51,0.12)"/>
-      <text x="304" y="104" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" letter-spacing=".14em">PIPELINE</text>
-
-      <!-- Connectors precede nodes. -->
-      <path d="M208,168 H328" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M208,296 H264 A8,8 0 0 0 272,288 V200 A8,8 0 0 1 280,192 H328" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M488,192 H568" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M696,192 H744 A8,8 0 0 1 752,200 V272" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M632,256 V336 A8,8 0 0 1 624,344 H488 A8,8 0 0 1 480,336 V232" fill="none" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
-      <path d="M752,336 V352 A8,8 0 0 1 744,360 H696 A8,8 0 0 0 688,368 V384" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-
-      <rect x="240" y="148" width="56" height="12" rx="2" fill="#f7f5f0"/><text x="268" y="156" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">SUBMIT</text>
-      <rect x="220" y="276" width="56" height="12" rx="2" fill="#f7f5f0"/><text x="248" y="284" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">ROWS</text>
-      <rect x="504" y="172" width="48" height="12" rx="2" fill="#f7f5f0"/><text x="528" y="180" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">CHECK</text>
-      <rect x="708" y="172" width="32" height="12" rx="2" fill="#f7f5f0"/><text x="724" y="180" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">YES</text>
-      <rect x="532" y="324" width="56" height="12" rx="2" fill="#f7f5f0"/><text x="560" y="332" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">NO · FIX</text>
-      <rect x="696" y="340" width="48" height="12" rx="2" fill="#f7f5f0"/><text x="720" y="348" fill="#56687a" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">WRITE</text>
-
-      <rect x="64" y="140" width="144" height="56" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a"/><text x="136" y="172" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Web Form</text>
-      <rect x="64" y="268" width="144" height="56" rx="8" fill="rgba(71,90,107,0.10)" stroke="#56687a"/><text x="136" y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">CSV Import</text>
-      <rect x="328" y="160" width="160" height="64" rx="8" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a"/><text x="408" y="188" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Intake API</text><text x="408" y="204" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">lead intake</text>
-      <polygon points="632,128 696,192 632,256 568,192" fill="#ffffff" stroke="#1b2733"/><text x="632" y="188" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">Valid</text><text x="632" y="204" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">record?</text>
-      <rect x="744" y="272" width="160" height="64" rx="6" fill="#ffffff" stroke="#1b2733"/><text x="824" y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">CRM Sync</text><text x="824" y="316" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">dedupe + upsert</text>
-      <rect x="608" y="384" width="160" height="56" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b"/><text x="688" y="408" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans',sans-serif" font-weight="600" text-anchor="middle">CRM DB</text><text x="688" y="424" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" text-anchor="middle">leads</text>
-
-      <line x1="40" y1="504" x2="920" y2="504" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="40" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace" letter-spacing=".14em">LEGEND</text>
-      <rect x="128" y="516" width="16" height="12" rx="2" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a"/><text x="152" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">FOCAL</text>
-      <polygon points="248,516 256,522 248,528 240,522" fill="#ffffff" stroke="#1b2733"/><text x="268" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">DECISION</text>
-      <rect x="376" y="516" width="16" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="#475a6b"/><text x="400" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">STORE</text>
-      <rect x="472" y="516" width="16" height="12" rx="2" fill="rgba(71,90,107,0.10)" stroke="#56687a"/><text x="496" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">INPUT</text>
-      <rect x="568" y="516" width="16" height="12" rx="2" fill="#ffffff" stroke="#1b2733"/><text x="592" y="528" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono',monospace">SERVICE</text>
-    </svg>
-    </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>From a form to the CRM</h1>
+      <p class="kicker">Imported from Excalidraw</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="import-excalidraw-title import-excalidraw-desc">
+        <title id="import-excalidraw-title">From a form to the CRM</title>
+        <desc id="import-excalidraw-desc">Leads arrive from a web form or a CSV file at an intake API. Records that pass the check are synced to the CRM database; the rest go back to be fixed.</desc>
+        <defs>
+          <marker id="import-excalidraw-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <rect x="40" y="40" width="232" height="440" rx="8" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
+        <text x="52" y="56" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">CAPTURE</text>
+        <rect x="328" y="40" width="592" height="440" rx="8" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
+        <text x="340" y="56" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">PIPELINE</text>
+        <path d="M 240 144 L 376 144" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-excalidraw-m-muted)"/>
+        <path d="M 240 376 L 288 376 Q 296 376 296 368 L 296 184 Q 296 176 304 176 L 376 176" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-excalidraw-m-muted)"/>
+        <path d="M 552 160 L 656 160" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-excalidraw-m-muted)"/>
+        <path d="M 752 88 L 752 72 Q 752 64 744 64 L 472 64 Q 464 64 464 72 L 464 128" fill="none" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#import-excalidraw-m-muted)"/>
+        <path d="M 752 232 L 752 344" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-excalidraw-m-muted)"/>
+        <path d="M 664 376 L 552 376" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#import-excalidraw-m-muted)"/>
+        <rect x="279.2" y="125" width="41.6" height="12" fill="#f7f5f0"/>
+        <text x="300" y="134" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">SUBMIT</text>
+        <rect x="302" y="271" width="30.4" height="12" fill="#f7f5f0"/>
+        <text x="306" y="280" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">ROWS</text>
+        <rect x="586" y="141" width="36" height="12" fill="#f7f5f0"/>
+        <text x="604" y="150" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">CHECK</text>
+        <rect x="584.4" y="73" width="47.2" height="12" fill="#f7f5f0"/>
+        <text x="608" y="82" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">NO, FIX</text>
+        <rect x="760" y="283" width="24.8" height="12" fill="#f7f5f0"/>
+        <text x="764" y="292" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">YES</text>
+        <rect x="590" y="357" width="36" height="12" fill="#f7f5f0"/>
+        <text x="608" y="366" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">WRITE</text>
+        <rect x="72" y="112" width="168" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="72" y="112" width="168" height="64" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="156" y="148" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Web Form</text>
+        <rect x="72" y="344" width="168" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="72" y="344" width="168" height="64" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="156" y="380" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">CSV Import</text>
+        <rect x="376" y="128" width="176" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="376" y="128" width="176" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="464" y="164" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Intake API</text>
+        <polygon points="752,88 848,160 752,232 656,160" fill="#f7f5f0" stroke-linejoin="round"/>
+        <polygon points="752,88 848,160 752,232 656,160" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2" stroke-linejoin="round"/>
+        <text x="752" y="157" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Valid</text>
+        <text x="752" y="171" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">record?</text>
+        <rect x="664" y="344" width="176" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="664" y="344" width="176" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="752" y="380" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">CRM Sync</text>
+        <rect x="376" y="344" width="176" height="64" rx="6" fill="#f7f5f0"/>
+        <rect x="376" y="344" width="176" height="64" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="464" y="380" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">CRM DB</text>
+        <line x1="40" y1="520" x2="920" y2="520" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="544" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="541" x2="144" y2="541" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="152" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Next</text>
+        <line x1="197.6" y1="541" x2="221.6" y2="541" stroke="#475a6b" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="229.6" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Sent back to be fixed</text>
+      </svg>
+    </figure>
   </main>
 </body>
 </html>

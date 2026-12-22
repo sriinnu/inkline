@@ -1,142 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Package rank by quarter · Bump chart</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Cold brew stayed on top after summer</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:  #f7f5f0;
-      --color-ink:    #1b2733;
-      --color-muted:  #475a6b;
-      --color-accent: #0d7a6a;
-      --font-sans:    'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:   'Fraunces', serif;
-      --font-mono:    'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
-    .frame { max-width: 1200px; width: 100%; }
-    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
-    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
-    svg { width: 100%; min-width: 760px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Bump chart · Inkline</p>
-    <h1>The default everyone stopped choosing</h1>
-
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="bump-title bump-desc">
-      <title id="bump-title">The default everyone stopped choosing</title>
-      <desc id="bump-desc">Bump chart ranking six internal packages by weekly downloads across four quarters; legacy-http slides from first to sixth while fetch-kit takes the top rank in the second quarter and keeps it.</desc>
-      <defs>
-        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-        </pattern>
-      </defs>
-
-      <rect width="100%" height="100%" fill="#f7f5f0"/>
-      <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-      <!-- Rank is ORDINAL: every vertex sits exactly on a rank row, y = 88 + 56 x
-           (rank - 1), and every snapshot's ranks are a permutation of 1..6.
-           scripts/verify-bump.py enforces both against the ranks each series
-           declares - there is no tolerance, because rank has no fractions. -->
-      <text transform="rotate(-90 24 228)" x="24" y="228" fill="#475a6b" font-size="7" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">RANK BY WEEKLY DOWNLOADS · 1 = MOST</text>
-
-      <!-- One axis rule per snapshot. No gridlines: the dots are the readable
-           positions and each series prints its first and last rank. -->
-      <line x1="320" y1="64" x2="320" y2="392" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <text data-axis="0" data-state="Q1" x="320" y="416" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">Q1</text>
-      <line x1="440" y1="64" x2="440" y2="392" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <text data-axis="1" data-state="Q2" x="440" y="416" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">Q2</text>
-      <line x1="560" y1="64" x2="560" y2="392" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <text data-axis="2" data-state="Q3" x="560" y="416" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">Q3</text>
-      <line x1="680" y1="64" x2="680" y2="392" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <text data-axis="3" data-state="Q4" x="680" y="416" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">Q4</text>
-
-      <!-- Straight segments between adjacent snapshots - never splines, which
-           invent a trajectory between ranks that were only measured quarterly.
-           Ramp ordered by Q1 rank: opacity records the opening order. -->
-      <path data-series="authx" data-ranks="2,3,3,2" d="M320,144 L440,200 L560,200 L680,144" fill="none" stroke="rgba(27,39,51,0.80)" stroke-width="1.2"/>
-      <circle cx="320" cy="144" r="3" fill="rgba(27,39,51,0.80)"/>
-      <circle cx="440" cy="200" r="3" fill="rgba(27,39,51,0.80)"/>
-      <circle cx="560" cy="200" r="3" fill="rgba(27,39,51,0.80)"/>
-      <circle cx="680" cy="144" r="3" fill="rgba(27,39,51,0.80)"/>
-      <text data-series="authx" data-end="first" data-role="name" x="272" y="147.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">authx</text>
-      <text data-series="authx" data-end="first" data-role="rank" x="304" y="147.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">#2</text>
-      <text data-series="authx" data-end="last" data-role="rank" x="696" y="147.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">#2</text>
-      <text data-series="authx" data-end="last" data-role="name" x="728" y="147.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif">authx</text>
-
-      <path data-series="fetch-kit" data-ranks="3,1,1,1" d="M320,200 L440,88 L560,88 L680,88" fill="none" stroke="rgba(27,39,51,0.75)" stroke-width="1.2"/>
-      <circle cx="320" cy="200" r="3" fill="rgba(27,39,51,0.75)"/>
-      <circle cx="440" cy="88" r="3" fill="rgba(27,39,51,0.75)"/>
-      <circle cx="560" cy="88" r="3" fill="rgba(27,39,51,0.75)"/>
-      <circle cx="680" cy="88" r="3" fill="rgba(27,39,51,0.75)"/>
-      <text data-series="fetch-kit" data-end="first" data-role="name" x="272" y="203.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">fetch-kit</text>
-      <text data-series="fetch-kit" data-end="first" data-role="rank" x="304" y="203.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">#3</text>
-      <text data-series="fetch-kit" data-end="last" data-role="rank" x="696" y="91.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">#1</text>
-      <text data-series="fetch-kit" data-end="last" data-role="name" x="728" y="91.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif">fetch-kit</text>
-
-      <path data-series="queuelib" data-ranks="4,5,5,4" d="M320,256 L440,312 L560,312 L680,256" fill="none" stroke="rgba(27,39,51,0.70)" stroke-width="1.2"/>
-      <circle cx="320" cy="256" r="3" fill="rgba(27,39,51,0.70)"/>
-      <circle cx="440" cy="312" r="3" fill="rgba(27,39,51,0.70)"/>
-      <circle cx="560" cy="312" r="3" fill="rgba(27,39,51,0.70)"/>
-      <circle cx="680" cy="256" r="3" fill="rgba(27,39,51,0.70)"/>
-      <text data-series="queuelib" data-end="first" data-role="name" x="272" y="259.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">queuelib</text>
-      <text data-series="queuelib" data-end="first" data-role="rank" x="304" y="259.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">#4</text>
-      <text data-series="queuelib" data-end="last" data-role="rank" x="696" y="259.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">#4</text>
-      <text data-series="queuelib" data-end="last" data-role="name" x="728" y="259.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif">queuelib</text>
-
-      <path data-series="logfmt" data-ranks="5,4,2,3" d="M320,312 L440,256 L560,144 L680,200" fill="none" stroke="rgba(27,39,51,0.66)" stroke-width="1.2"/>
-      <circle cx="320" cy="312" r="3" fill="rgba(27,39,51,0.66)"/>
-      <circle cx="440" cy="256" r="3" fill="rgba(27,39,51,0.66)"/>
-      <circle cx="560" cy="144" r="3" fill="rgba(27,39,51,0.66)"/>
-      <circle cx="680" cy="200" r="3" fill="rgba(27,39,51,0.66)"/>
-      <text data-series="logfmt" data-end="first" data-role="name" x="272" y="315.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">logfmt</text>
-      <text data-series="logfmt" data-end="first" data-role="rank" x="304" y="315.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">#5</text>
-      <text data-series="logfmt" data-end="last" data-role="rank" x="696" y="203.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">#3</text>
-      <text data-series="logfmt" data-end="last" data-role="name" x="728" y="203.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif">logfmt</text>
-
-      <path data-series="schema-gen" data-ranks="6,6,6,5" d="M320,368 L440,368 L560,368 L680,312" fill="none" stroke="rgba(27,39,51,0.62)" stroke-width="1.2"/>
-      <circle cx="320" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
-      <circle cx="440" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
-      <circle cx="560" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
-      <circle cx="680" cy="312" r="3" fill="rgba(27,39,51,0.62)"/>
-      <text data-series="schema-gen" data-end="first" data-role="name" x="272" y="371.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">schema-gen</text>
-      <text data-series="schema-gen" data-end="first" data-role="rank" x="304" y="371.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">#6</text>
-      <text data-series="schema-gen" data-end="last" data-role="rank" x="696" y="315.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">#5</text>
-      <text data-series="schema-gen" data-end="last" data-role="name" x="728" y="315.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif">schema-gen</text>
-
-      <!-- legacy-http FOCAL - and it is the series that FELL. The accent marks the
-           editorially focal line, never the winner. Focus is carried by stroke
-           weight, not tone, for the reason the slopegraph section gives: the
-           accent measures 4.71:1 on light paper, mid-ramp. Drawn last so its descent
-           crosses over, not under, the lines it overtakes downward. -->
-      <path data-series="legacy-http" data-ranks="1,2,4,6" d="M320,88 L440,144 L560,256 L680,368" fill="none" stroke="#0d7a6a" stroke-width="2.4"/>
-      <circle cx="320" cy="88" r="4" fill="#0d7a6a"/>
-      <circle cx="440" cy="144" r="4" fill="#0d7a6a"/>
-      <circle cx="560" cy="256" r="4" fill="#0d7a6a"/>
-      <circle cx="680" cy="368" r="4" fill="#0d7a6a"/>
-      <text data-series="legacy-http" data-end="first" data-role="name" x="272" y="91.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">legacy-http</text>
-      <text data-series="legacy-http" data-end="first" data-role="rank" x="304" y="91.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">#1</text>
-      <text data-series="legacy-http" data-end="last" data-role="rank" x="696" y="371.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">#6</text>
-      <text data-series="legacy-http" data-end="last" data-role="name" x="728" y="371.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif">legacy-http</text>
-
-      <!-- Legend -->
-      <line x1="40" y1="462" x2="960" y2="462" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="40" y="478" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-      <text x="960" y="478" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="end">RANKED BY WEEKLY DOWNLOADS, TIES KEEP PRIOR ORDER · SAME MEASURE EVERY QUARTER · ILLUSTRATIVE FIGURES, NOT A MEASURED REGISTRY</text>
-
-      <line x1="40" y1="492" x2="64" y2="492" stroke="#0d7a6a" stroke-width="2.4"/>
-      <circle cx="52" cy="492" r="4" fill="#0d7a6a"/>
-      <text x="72" y="496" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">legacy-http · focal, first to sixth in a year</text>
-      <line x1="320" y1="492" x2="344" y2="492" stroke="rgba(27,39,51,0.80)" stroke-width="1.2"/>
-      <circle cx="332" cy="492" r="3" fill="rgba(27,39,51,0.80)"/>
-      <text x="352" y="496" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Other packages · opacity records the Q1 order</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Cold brew stayed on top after summer</h1>
+      <p class="kicker">Bump chart</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="bump-title bump-desc">
+        <title id="bump-title">Cold brew stayed on top after summer</title>
+        <desc id="bump-desc">Bump chart of six drinks ranked by cups sold over four seasons. Cold brew climbs from fifth in winter to first in summer and stays first in autumn.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <line x1="320" y1="64" x2="320" y2="392" stroke="rgba(27,39,51,0.18)" stroke-width="1"/>
+        <text x="320" y="416" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-axis="0" data-state="WINTER">WINTER</text>
+        <line x1="440" y1="64" x2="440" y2="392" stroke="rgba(27,39,51,0.18)" stroke-width="1"/>
+        <text x="440" y="416" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-axis="1" data-state="SPRING">SPRING</text>
+        <line x1="560" y1="64" x2="560" y2="392" stroke="rgba(27,39,51,0.18)" stroke-width="1"/>
+        <text x="560" y="416" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-axis="2" data-state="SUMMER">SUMMER</text>
+        <line x1="680" y1="64" x2="680" y2="392" stroke="rgba(27,39,51,0.18)" stroke-width="1"/>
+        <text x="680" y="416" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-axis="3" data-state="AUTUMN">AUTUMN</text>
+        <path d="M320,88 L440,88 L560,144 L680,144" fill="none" stroke="rgba(27,39,51,0.8)" stroke-width="1.2" stroke-linejoin="round" data-series="Flat white" data-ranks="1,1,2,2"/>
+        <circle cx="320" cy="88" r="3" fill="rgba(27,39,51,0.8)"/>
+        <circle cx="440" cy="88" r="3" fill="rgba(27,39,51,0.8)"/>
+        <circle cx="560" cy="144" r="3" fill="rgba(27,39,51,0.8)"/>
+        <circle cx="680" cy="144" r="3" fill="rgba(27,39,51,0.8)"/>
+        <text x="272" y="91.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-series="Flat white" data-end="first" data-role="name">Flat white</text>
+        <text x="304" y="91.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end" data-series="Flat white" data-end="first" data-role="rank">#1</text>
+        <text x="728" y="147.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-series="Flat white" data-end="last" data-role="name">Flat white</text>
+        <text x="696" y="147.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-series="Flat white" data-end="last" data-role="rank">#2</text>
+        <path d="M320,144 L440,200 L560,256 L680,312" fill="none" stroke="rgba(27,39,51,0.75)" stroke-width="1.2" stroke-linejoin="round" data-series="Filter" data-ranks="2,3,4,5"/>
+        <circle cx="320" cy="144" r="3" fill="rgba(27,39,51,0.75)"/>
+        <circle cx="440" cy="200" r="3" fill="rgba(27,39,51,0.75)"/>
+        <circle cx="560" cy="256" r="3" fill="rgba(27,39,51,0.75)"/>
+        <circle cx="680" cy="312" r="3" fill="rgba(27,39,51,0.75)"/>
+        <text x="272" y="147.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-series="Filter" data-end="first" data-role="name">Filter</text>
+        <text x="304" y="147.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end" data-series="Filter" data-end="first" data-role="rank">#2</text>
+        <text x="728" y="315.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-series="Filter" data-end="last" data-role="name">Filter</text>
+        <text x="696" y="315.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-series="Filter" data-end="last" data-role="rank">#5</text>
+        <path d="M320,200 L440,144 L560,200 L680,200" fill="none" stroke="rgba(27,39,51,0.71)" stroke-width="1.2" stroke-linejoin="round" data-series="Cappuccino" data-ranks="3,2,3,3"/>
+        <circle cx="320" cy="200" r="3" fill="rgba(27,39,51,0.71)"/>
+        <circle cx="440" cy="144" r="3" fill="rgba(27,39,51,0.71)"/>
+        <circle cx="560" cy="200" r="3" fill="rgba(27,39,51,0.71)"/>
+        <circle cx="680" cy="200" r="3" fill="rgba(27,39,51,0.71)"/>
+        <text x="272" y="203.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-series="Cappuccino" data-end="first" data-role="name">Cappuccino</text>
+        <text x="304" y="203.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end" data-series="Cappuccino" data-end="first" data-role="rank">#3</text>
+        <text x="728" y="203.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-series="Cappuccino" data-end="last" data-role="name">Cappuccino</text>
+        <text x="696" y="203.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-series="Cappuccino" data-end="last" data-role="rank">#3</text>
+        <path d="M320,256 L440,312 L560,312 L680,256" fill="none" stroke="rgba(27,39,51,0.67)" stroke-width="1.2" stroke-linejoin="round" data-series="Chai" data-ranks="4,5,5,4"/>
+        <circle cx="320" cy="256" r="3" fill="rgba(27,39,51,0.67)"/>
+        <circle cx="440" cy="312" r="3" fill="rgba(27,39,51,0.67)"/>
+        <circle cx="560" cy="312" r="3" fill="rgba(27,39,51,0.67)"/>
+        <circle cx="680" cy="256" r="3" fill="rgba(27,39,51,0.67)"/>
+        <text x="272" y="259.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-series="Chai" data-end="first" data-role="name">Chai</text>
+        <text x="304" y="259.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end" data-series="Chai" data-end="first" data-role="rank">#4</text>
+        <text x="728" y="259.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-series="Chai" data-end="last" data-role="name">Chai</text>
+        <text x="696" y="259.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-series="Chai" data-end="last" data-role="rank">#4</text>
+        <path d="M320,368 L440,368 L560,368 L680,368" fill="none" stroke="rgba(27,39,51,0.62)" stroke-width="1.2" stroke-linejoin="round" data-series="Mocha" data-ranks="6,6,6,6"/>
+        <circle cx="320" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
+        <circle cx="440" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
+        <circle cx="560" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
+        <circle cx="680" cy="368" r="3" fill="rgba(27,39,51,0.62)"/>
+        <text x="272" y="371.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-series="Mocha" data-end="first" data-role="name">Mocha</text>
+        <text x="304" y="371.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end" data-series="Mocha" data-end="first" data-role="rank">#6</text>
+        <text x="728" y="371.5" fill="#1b2733" font-size="11" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-series="Mocha" data-end="last" data-role="name">Mocha</text>
+        <text x="696" y="371.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-series="Mocha" data-end="last" data-role="rank">#6</text>
+        <path d="M320,312 L440,256 L560,88 L680,88" fill="none" stroke="#0d7a6a" stroke-width="2.4" stroke-linejoin="round" data-series="Cold brew" data-ranks="5,4,1,1"/>
+        <circle cx="320" cy="312" r="4" fill="#0d7a6a"/>
+        <circle cx="440" cy="256" r="4" fill="#0d7a6a"/>
+        <circle cx="560" cy="88" r="4" fill="#0d7a6a"/>
+        <circle cx="680" cy="88" r="4" fill="#0d7a6a"/>
+        <text x="272" y="315.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-series="Cold brew" data-end="first" data-role="name">Cold brew</text>
+        <text x="304" y="315.5" fill="#475a6b" font-size="9" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="end" data-series="Cold brew" data-end="first" data-role="rank">#5</text>
+        <text x="728" y="91.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-series="Cold brew" data-end="last" data-role="name">Cold brew</text>
+        <text x="696" y="91.5" fill="#475a6b" font-size="9" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="start" data-series="Cold brew" data-end="last" data-role="rank">#1</text>
+        <line x1="40" y1="444" x2="960" y2="444" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="468" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="465" x2="144" y2="465" stroke="#0d7a6a" stroke-width="2.4"/>
+        <text x="152" y="468" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Cold brew: fifth to first, and it stays</text>
+        <line x1="386.6" y1="465" x2="410.6" y2="465" stroke="rgba(27,39,51,0.71)" stroke-width="1.4"/>
+        <text x="418.6" y="468" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Other drinks</text>
+        <text x="960" y="488" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">RANK BY CUPS SOLD IN THE SEASON; A TIE GOES TO LAST SEASON'S LEADER. SAMPLE DATA</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

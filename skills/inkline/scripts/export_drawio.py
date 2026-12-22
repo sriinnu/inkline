@@ -32,7 +32,7 @@ from svg_model import Box, Model, ModelError, load_model  # noqa: E402
 INK = "#1b2733"
 MUTED = "#475a6b"
 SANS = "IBM Plex Sans"
-MONO = "IBM Plex Mono"
+MONO = "Paper Mono"
 SHAPE_STYLE = {
     "rect": "rounded=1;arcSize=8;absoluteArcSize=1;",
     "stadium": "rounded=1;arcSize=50;",

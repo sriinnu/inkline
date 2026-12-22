@@ -1,104 +1,80 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Request latency by service · Ridgeline</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Driving is two habits, not one</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:  #f7f5f0;
-      --color-ink:    #1b2733;
-      --color-muted:  #475a6b;
-      --color-accent: #0d7a6a;
-      --font-sans:    'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:   'Fraunces', serif;
-      --font-mono:    'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
-    .frame { max-width: 1200px; width: 100%; }
-    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
-    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
-    svg { width: 100%; min-width: 760px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Ridgeline · Inkline</p>
-    <h1>Checkout is slow in two different ways</h1>
-
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ridgeline-title ridgeline-desc">
-      <title id="ridgeline-title">Checkout is slow in two different ways</title>
-      <desc id="ridgeline-desc">Ridgeline chart of request-latency distributions for five services over one week; each ridge is the share of that service's requests falling in 40-millisecond bins, drawn on one shared amplitude scale, and checkout-api carries a second peak past 300 milliseconds that none of the other four show.</desc>
-      <defs>
-        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-        </pattern>
-      </defs>
-
-      <rect width="100%" height="100%" fill="#f7f5f0"/>
-      <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-      <!-- ONE amplitude on every ridge: y = baseline - 2.4 x (share in %). Per-ridge
-           normalisation would let a rare, flat distribution wear the same silhouette
-           as a tight one, which is the single lie this type is built to tell.
-           scripts/verify-ridgeline.py derives the amplitude from the figure and then
-           holds every vertex of every ridge to it. -->
-      <text transform="rotate(-90 24 264)" x="24" y="264" fill="#475a6b" font-size="7" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">SHARE OF REQUESTS · 1% = 2.4PX ON EVERY RIDGE</text>
-
-      <!-- One baseline per ridge, 56px pitch. The baseline is where a bin of zero
-           requests sits, so it can never be moved to give a ridge more room. -->
-      <line data-ridge="static-cdn" data-role="baseline" x1="320" y1="152" x2="680" y2="152" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <line data-ridge="auth-api" data-role="baseline" x1="320" y1="208" x2="680" y2="208" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <line data-ridge="search-api" data-role="baseline" x1="320" y1="264" x2="680" y2="264" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <line data-ridge="checkout-api" data-role="baseline" x1="320" y1="320" x2="680" y2="320" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-      <line data-ridge="report-export" data-role="baseline" x1="320" y1="376" x2="680" y2="376" stroke="rgba(27,39,51,0.25)" stroke-width="1"/>
-
-      <!-- Shared x-scale: every ridge is sampled at the same 13 bins, 40ms wide,
-           labelled at the lower edge. Straight segments between bins - no smoothing,
-           because a spline through 13 bins invents extrema the sample never had. -->
-      <path data-ridge="static-cdn" data-baseline="152" data-bins="0,26,34,21,11,5,2,1,0,0,0,0,0" d="M320,152 L350,89.6 L380,70.4 L410,101.6 L440,125.6 L470,140 L500,147.2 L530,149.6 L560,152 L590,152 L620,152 L650,152 L680,152 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.80)" stroke-width="1.2" stroke-linejoin="round"/>
-      <text data-ridge="static-cdn" data-role="name" x="304" y="155.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">static-cdn</text>
-      <text data-ridge="static-cdn" data-role="range" x="696" y="155.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">40–280 ms</text>
-      <path data-ridge="auth-api" data-baseline="208" data-bins="0,6,28,36,18,7,3,1,1,0,0,0,0" d="M320,208 L350,193.6 L380,140.8 L410,121.6 L440,164.8 L470,191.2 L500,200.8 L530,205.6 L560,205.6 L590,208 L620,208 L650,208 L680,208 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.74)" stroke-width="1.2" stroke-linejoin="round"/>
-      <text data-ridge="auth-api" data-role="name" x="304" y="211.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">auth-api</text>
-      <text data-ridge="auth-api" data-role="range" x="696" y="211.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">40–320 ms</text>
-      <path data-ridge="search-api" data-baseline="264" data-bins="0,1,9,22,27,19,11,6,3,1,1,0,0" d="M320,264 L350,261.6 L380,242.4 L410,211.2 L440,199.2 L470,218.4 L500,237.6 L530,249.6 L560,256.8 L590,261.6 L620,261.6 L650,264 L680,264 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.68)" stroke-width="1.2" stroke-linejoin="round"/>
-      <text data-ridge="search-api" data-role="name" x="304" y="267.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">search-api</text>
-      <text data-ridge="search-api" data-role="range" x="696" y="267.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">40–400 ms</text>
-
-      <!-- checkout-api FOCAL - and it is the ridge whose SHAPE is the story,
-           not the slowest service. Drawn last so its second peak reads over the
-           ridge below it rather than under. -->
-      <path data-ridge="checkout-api" data-baseline="320" data-bins="0,1,6,17,21,14,8,6,7,9,7,4,0" d="M320,320 L350,317.6 L380,305.6 L410,279.2 L440,269.6 L470,286.4 L500,300.8 L530,305.6 L560,303.2 L590,298.4 L620,303.2 L650,310.4 L680,320 Z" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="2.4" stroke-linejoin="round"/>
-      <text data-ridge="checkout-api" data-role="name" x="304" y="323.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">checkout-api</text>
-      <text data-ridge="checkout-api" data-role="range" x="696" y="323.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">40–440 ms</text>
-      <path data-ridge="report-export" data-baseline="376" data-bins="0,0,1,3,7,12,17,19,16,12,9,4,0" d="M320,376 L350,376 L380,373.6 L410,368.8 L440,359.2 L470,347.2 L500,335.2 L530,330.4 L560,337.6 L590,347.2 L620,354.4 L650,366.4 L680,376 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.62)" stroke-width="1.2" stroke-linejoin="round"/>
-      <text data-ridge="report-export" data-role="name" x="304" y="379.5" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">report-export</text>
-      <text data-ridge="report-export" data-role="range" x="696" y="379.5" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace">80–440 ms</text>
-
-      <!-- Bin ticks on the shared latency scale. data-bin binds the printed number,
-           so a caption cannot be edited without its binding. -->
-      <text data-tick="0" data-bin="0" x="320" y="400" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">0</text>
-      <text data-tick="1" data-bin="120" x="410" y="400" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">120</text>
-      <text data-tick="2" data-bin="240" x="500" y="400" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">240</text>
-      <text data-tick="3" data-bin="360" x="590" y="400" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">360</text>
-      <text data-tick="4" data-bin="480" x="680" y="400" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" text-anchor="middle">480</text>
-      <text x="500" y="424" fill="#475a6b" font-size="7" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em" text-anchor="middle">REQUEST LATENCY (MS), BIN LOWER EDGE</text>
-
-      <!-- Legend -->
-      <line x1="40" y1="462" x2="960" y2="462" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="40" y="478" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-      <text x="960" y="478" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.06em" text-anchor="end">SHARE OF EACH SERVICE'S OWN REQUESTS PER 40 MS BIN · 1% = 2.4PX ON EVERY RIDGE · UNSMOOTHED · ILLUSTRATIVE FIGURES</text>
-
-      <rect x="40" y="486" width="24" height="10" fill="rgba(13,122,106,0.16)"/>
-      <line x1="40" y1="486" x2="64" y2="486" stroke="#0d7a6a" stroke-width="2.4"/>
-      <text x="72" y="496" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">checkout-api · focal, second peak past 300 ms</text>
-      <rect x="360" y="486" width="24" height="10" fill="rgba(27,39,51,0.12)"/>
-      <line x1="360" y1="486" x2="384" y2="486" stroke="rgba(27,39,51,0.80)" stroke-width="1.2"/>
-      <text x="392" y="496" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Other services · strongest tone is the fastest median</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Driving is two habits, not one</h1>
+      <p class="kicker">Ridgeline</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 508" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ridgeline-title ridgeline-desc">
+        <title id="ridgeline-title">Driving is two habits, not one</title>
+        <desc id="ridgeline-desc">Ridgeline of door-to-door time for five ways to travel. Four have one peak; car trips have two, near 15 and 40 minutes.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <line x1="320" y1="152" x2="680" y2="152" stroke="rgba(27,39,51,0.25)" stroke-width="1" data-ridge="Walk" data-role="baseline"/>
+        <path d="M320,152 L350,118.4 L380,65.6 L410,80 L440,118.4 L470,137.6 L500,152 L530,152 L560,152 L590,152 L620,152 L650,152 L680,152 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.62)" stroke-width="1.2" stroke-linejoin="round" data-ridge="Walk" data-baseline="152" data-bins="0,14,36,30,14,6,0,0,0,0,0,0,0"/>
+        <text x="304" y="148.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-ridge="Walk" data-role="name">Walk</text>
+        <text x="696" y="148.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-ridge="Walk" data-role="range">5–25 min</text>
+        <line x1="320" y1="208" x2="680" y2="208" stroke="rgba(27,39,51,0.25)" stroke-width="1" data-ridge="Bike" data-role="baseline"/>
+        <path d="M320,208 L350,193.6 L380,160 L410,131.2 L440,150.4 L470,179.2 L500,193.6 L530,208 L560,208 L590,208 L620,208 L650,208 L680,208 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.62)" stroke-width="1.2" stroke-linejoin="round" data-ridge="Bike" data-baseline="208" data-bins="0,6,20,32,24,12,6,0,0,0,0,0,0"/>
+        <text x="304" y="204.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-ridge="Bike" data-role="name">Bike</text>
+        <text x="696" y="204.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-ridge="Bike" data-role="range">5–30 min</text>
+        <line x1="320" y1="264" x2="680" y2="264" stroke="rgba(27,39,51,0.25)" stroke-width="1" data-ridge="Tram" data-role="baseline"/>
+        <path d="M320,264 L350,264 L380,254.4 L410,235.2 L440,201.6 L470,196.8 L500,220.8 L530,244.8 L560,254.4 L590,264 L620,264 L650,264 L680,264 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.62)" stroke-width="1.2" stroke-linejoin="round" data-ridge="Tram" data-baseline="264" data-bins="0,0,4,12,26,28,18,8,4,0,0,0,0"/>
+        <text x="304" y="260.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-ridge="Tram" data-role="name">Tram</text>
+        <text x="696" y="260.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-ridge="Tram" data-role="range">10–40 min</text>
+        <line x1="320" y1="320" x2="680" y2="320" stroke="rgba(27,39,51,0.25)" stroke-width="1" data-ridge="Car" data-role="baseline"/>
+        <path d="M320,320 L350,312.8 L380,298.4 L410,272 L440,286.4 L470,308 L500,310.4 L530,296 L560,276.8 L590,293.6 L620,305.6 L650,320 L680,320 Z" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="2.4" stroke-linejoin="round" data-ridge="Car" data-baseline="320" data-bins="0,3,9,20,14,5,4,10,18,11,6,0,0"/>
+        <text x="304" y="316.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-ridge="Car" data-role="name">Car</text>
+        <text x="696" y="316.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-ridge="Car" data-role="range">5–50 min</text>
+        <line x1="320" y1="376" x2="680" y2="376" stroke="rgba(27,39,51,0.25)" stroke-width="1" data-ridge="Train" data-role="baseline"/>
+        <path d="M320,376 L350,376 L380,376 L410,376 L440,368.8 L470,356.8 L500,337.6 L530,316 L560,318.4 L590,342.4 L620,359.2 L650,368.8 L680,376 Z" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.62)" stroke-width="1.2" stroke-linejoin="round" data-ridge="Train" data-baseline="376" data-bins="0,0,0,0,3,8,16,25,24,14,7,3,0"/>
+        <text x="304" y="372.5" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end" data-ridge="Train" data-role="name">Train</text>
+        <text x="696" y="372.5" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start" data-ridge="Train" data-role="range">20–55 min</text>
+        <text x="320" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="0" data-bin="0">0</text>
+        <text x="380" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="2" data-bin="10">10</text>
+        <text x="440" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="4" data-bin="20">20</text>
+        <text x="500" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="6" data-bin="30">30</text>
+        <text x="560" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="8" data-bin="40">40</text>
+        <text x="620" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="10" data-bin="50">50</text>
+        <text x="680" y="400" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle" data-tick="12" data-bin="60">60</text>
+        <text x="500" y="424" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">MINUTES, DOOR TO DOOR</text>
+        <text x="784" y="300" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">the second hump</text>
+        <text x="784" y="318" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">is the way to work</text>
+        <line x1="40" y1="452" x2="960" y2="452" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="476" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="467" width="24" height="12" rx="2" fill="rgba(13,122,106,0.16)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="152" y="476" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Two kinds of car trip in one line</text>
+        <rect x="354.2" y="467" width="24" height="12" rx="2" fill="rgba(27,39,51,0.12)" stroke="rgba(27,39,51,0.62)" stroke-width="1"/>
+        <text x="386.2" y="476" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Other ways to travel</text>
+        <text x="960" y="496" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2.4 PX PER 1% OF THAT MODE'S OWN TRIPS, SO HEIGHT IS NOT VOLUME. SAMPLE DATA</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

@@ -1,36 +1,33 @@
-# Annotation Callout (italic-serif aside)
+# Annotation callout
 
-Use for editorial asides — the "italic pointer" that marks a detail without competing with the primary diagram grammar. Think marginalia: *"structure IS the index"*, *"no imports, no configuration"*.
+A short aside in the margin, joined to one element by a dashed curve. It says why that element matters. It does not name it: a name belongs on the element. In the schematic map example the aside reads "copies stay in the EU".
 
-## Grammar
+A callout is not the one-line takeaway that some examples set under a figure in `IBM Plex Sans` italic. That line has no leader and points at nothing.
+
+## Markup
 
 ```svg
-<!-- 1. Italic serif text: the `callout` role from style-guide.md -->
-<text x="904" y="36" fill="{ink}" font-size="14" font-style="italic"
-      font-family="{callout}" text-anchor="end">no imports, no configuration</text>
-<!-- 2. Dashed Bézier leader -->
-<path d="M 820 44 Q 700 84 520 216" fill="none"
+<text x="{tx}" y="{ty}" fill="{ink}" font-size="14" font-style="italic"
+      font-family="{callout}" text-anchor="end">{aside}</text>
+<path d="M {sx} {sy} Q {cx} {cy} {ex} {ey}" fill="none"
       stroke="{ink @ 0.40}" stroke-width="1" stroke-dasharray="4,3"/>
-<!-- 3. Landing dot -->
-<circle cx="520" cy="216" r="2" fill="{ink}"/>
+<circle cx="{ex}" cy="{ey}" r="2" fill="{ink}"/>
 ```
 
+`{callout}` is the italic `Fraunces` role in [style-guide.md](style-guide.md#typography). The curve starts beside the text and ends in a dot on the element.
+
 ## Rules
-- Italic + serif together signal "editorial voice" against the diagram's sans/mono body. Don't substitute italic sans or italic mono — the combination is load-bearing.
-- Dashed path (`stroke-dasharray="4,3"`) distinguishes the callout leader from primary arrows (which are solid).
-- Place callouts in margins (top-right, bottom-left). Never inside the active diagram area.
-- Max 2 callouts per diagram. More becomes commentary, not signal.
 
-## Colors
+- At most two callouts in a figure.
+- Put the text in a free margin, outside the drawing.
+- The leader is dashed and has no arrowhead, so nobody reads it as a flow.
+- The leader does not cross a connector or a lifeline. Move the text if it would.
+- Keep the italic serif. Italic sans or mono looks like one more label.
 
-| Intent | Text | Leader |
+## Colour
+
+| The aside is about | Text | Leader |
 |---|---|---|
-| Neutral aside | `ink` | `ink @ 0.40` |
-| Focal / accent | `accent` | `accent @ 0.50` |
-| Tertiary (muted) | `muted` | `ink @ 0.30` |
-
-## Anti-patterns
-- Solid arrow leader (reads as a flow arrow).
-- Italic sans or italic mono — the serif is load-bearing.
-- Callouts crossing primary arrows / lifelines — offset to a clear margin.
-- Using a callout to label something the diagram should label directly — put the label on the element.
+| Anything ordinary | `ink` | `ink` at 0.40 |
+| The focal element | `accent` | `accent` at 0.50 |
+| Background detail | `muted` | `ink` at 0.30 |

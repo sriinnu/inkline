@@ -1,145 +1,113 @@
 # Optional animation
 
-Animation explains a complete static diagram; it never supplies missing meaning. Load this reference only when motion is explicitly requested or materially clarifies order, accumulation, evaluation, containment, or propagation. Otherwise use mode `none` and ship static HTML.
+Motion may show order, build-up, evaluation, containment or spread. It never supplies meaning that the still figure lacks. Add it only when asked, or when it makes one of those five clearly easier to follow. Otherwise the mode is `none` and the file is static HTML.
+
+To make a moving figure, copy [`assets/template-motion.html`](../assets/template-motion.html). `example-queue-animated.html`, `example-policy-trace-animated.html` and `example-paved-road-animated.html` in `assets/` show it in use.
 
 ## Modes
 
-Choose one mode per figure with `data-motion-mode="none|reveal|step|loop"`.
+Set one on the root: `data-motion-mode="none|reveal|step|loop"`.
 
-| Mode | Behavior | Controls / implementation | Use |
+| Mode | What happens | Script and controls | Use for |
 |---|---|---|---|
-| `none` | Complete stable figure | No JavaScript | Default, print, screenshot, export, reduced-motion fallback with playback controls unavailable |
-| `reveal` | One deterministic autoplay run ending complete | CSS-only for ≤5s; otherwise use the scoped controller | Short ordered explanation; never auto-replay |
-| `step` | Paused semantic states | Minimal inline JS for Play, Pause, Replay, Previous, Next | Teaching, comparison, policy traces |
-| `loop` | One decorative token repeats without changing meaning | CSS-only default | Quiet flow hint; ≥3s cycle |
+| `none` | The finished figure | No JavaScript, no controls | The default; print and export |
+| `reveal` | One run on load, ending complete | CSS-only up to 5s, else the standard controller | A short ordered explanation |
+| `step` | Starts paused; the reader steps through | The standard controller | Teaching, comparing, policy traces |
+| `loop` | One decorative token travels again and again | CSS-only, one cycle of 3s or more | A hint of flow direction |
 
-Only `loop` repeats. Queue state, typing, field values, policy outcomes, containment, and audit entries use `reveal` or `step` and finish complete.
+Only `reveal` autoplays, once. It does not restart on scroll or without Replay. Only `loop` repeats, and nothing that carries meaning may loop: queue counts, typed fields, verdicts and log entries finish and stay.
 
-A process that repeats per item (a queue, a pipeline, a request loop) shows its repetition in the complete frame: several items in flight at different stages, plus a return-edge label such as "the next task enters at step 1". Do not replay the run with swapped IDs; that is an endless semantic loop that tells the reader nothing new.
+A process that repeats for every item, such as a queue or a request loop, shows that in the finished frame: items at different stages and a labelled return edge. Do not replay the run with new IDs.
 
-`reveal` is the sole sanctioned autoplay mode: it may run once on initial load when motion was explicitly requested, then remains complete. It never restarts on viewport re-entry or without an explicit Replay action.
+## Static first
 
-## Static-first enhancement contract
+1. **The source is complete.** Every node, label, connector, status and outcome is visible before any script runs. Only selectors under `.motion-ready` hide or move things, and the script adds that class after the first render succeeds. If it fails earlier, the reader still sees everything.
+2. **CSS does the drawing.** The inline JavaScript only binds the controls, sets step and state attributes, times the steps and writes to the status region. It does not fetch, inject markup, measure paths or edit labels and values.
+3. **Order is explicit.** Mark items `data-motion-item data-step="N"`. Steps run from 1 without gaps, DOM order follows the story, and at most two items share a step.
+4. **One clock.** `--motion-step` is the transition and `--motion-hold` the pause; the running time is the step count times the hold. Timing is deterministic: no random values, springs or transition events. Declare `data-step-count`.
+5. **One timer chain per root.** Use `setTimeout`, never `setInterval`. Clear it on Pause, on Replay, when the page is hidden and as soon as the last step renders. A hidden page pauses and does not catch up. At the end `data-frame` is `end`. Replay starts from step 0.
+6. **Scoped state.** Controls act on the nearest `[data-motion-root]`. IDs, timers, status regions and steps never cross figures.
 
-1. **Source is complete.** Every semantic node, label, connector, status, and outcome is visible in the HTML/SVG before enhancement. Only selectors below `.motion-ready` may hide or transform them.
-2. **Stable capture.** Initial `data-frame="static"`, `?motion=static`, print, no-JS, and standalone SVG export expose the complete frame and hide controls/decorative tokens. Do not capture after an arbitrary delay.
-3. **CSS owns presentation.** Use CSS transitions/keyframes for appearance and travel. Minimal inline JavaScript is allowed only to bind explicit controls, update step/state attributes, schedule deterministic steps, and update the dedicated live-status region. No fetches, markup injection, path measurement, or mutation of semantic diagram labels or values.
-4. **One clock.** Use `--motion-fast: 160ms`, `--motion-step: 480ms`, `--motion-hold: 720ms`, and `--motion-total` ≤ `8000ms`; derive delays from integer steps. No randomness, springs, or transition-event timing.
-5. **Explicit order.** Mark items `data-motion-item data-step="N"` for integer steps 1–8. DOM order follows narrative order. At most two items enter per step.
-6. **Stable end.** Completion exposes all items and sets `data-frame="end"`. Replay resets to step 0 first. Pause clears the pending timer and resume continues from the same step.
-7. **Scoped state.** Controls operate on their nearest `[data-motion-root]`; IDs, timers, live regions, and step state never cross figure boundaries.
-8. **Failure-safe startup.** JavaScript adds `.motion-ready` only after controls are bound and the initial render succeeds. A script error before that point leaves the complete source visible.
+## Budgets
 
-## Semantic primitives
+Motion does not raise the still figure's node or connector limits.
 
-Every primitive has text, count, symbol, pattern, or outline in addition to color.
+| Item | Limit |
+|---|---|
+| Steps | 8 at most, 3 to 6 is best |
+| Marked items | 12, at most 2 entering together |
+| Drawn paths | 2, one active |
+| Loop tokens | 1 |
+| Transition | 160 to 600ms |
+| Hold | 400 to 1200ms |
+| Autoplay total | 3 to 8s |
+| Travel | 24px |
 
-| Primitive | Mechanism | Static / reduced-motion result | Limit |
+The one exception to the travel limit is a part in an exploded axonometric, which rises straight up by its declared `--lift`. `scripts/verify-exploded.py` checks that distance against the geometry ([type-exploded.md](type-exploded.md)).
+
+Never animate layout positions, routes, the `viewBox`, node sizes or meaningful text. No zoom, parallax, bounce, shake, glow, particles or endless blinking. Nothing flashes more than three times a second.
+
+## Primitives
+
+Each one says its state in text, count, symbol, pattern or outline as well as colour. Nothing is color-only.
+
+| Primitive | How it works | Still and reduced-motion frame | Limit |
 |---|---|---|---|
-| **Path draw** | Decorative duplicate path with `pathLength="1"` and animated dash offset | Base labeled connector remains visible | ≤2 paths; one active |
-| **Staggered reveal** (stage reveal) | `data-motion-item` + opacity/translate ≤8px | All stages visible | ≤8 steps, 12 items |
-| **Queue counter** (queue accumulation) | Stable slots; item reveal plus visible numeric count | Final queue and count visible | ≤5 items; no reorder |
-| **Typing / field population** | Full accessible string; clipped decorative overlay or labeled row reveal | Complete text/fields visible once | ≤32 typed chars or 6 fields |
-| **Policy evaluation** (rule evaluation) | Ordered rule rows with text statuses and a current-row outline | Every state and outcome visible | 3–6 rules; 2 traces |
-| **Flow token** | `aria-hidden` token on a fixed path | Token hidden; connector remains | One token; loop ≥3s |
-| **Containment** | Reveal children, then persistent labeled boundary | Children and boundary visible | One boundary transition |
-| **Audit append** | Chronological rows revealed; stable timestamp/sequence | Complete ordered log visible | ≤5 appended rows |
+| **Path draw** | A decorative copy of a connector with `pathLength="1"` and an animated dash offset | The labelled connector | 2 paths |
+| **Staggered reveal** | Items fade in and rise by up to 8px | All stages | 8 steps, 12 items |
+| **Queue counter** | Fixed slots fill, beside a written count | Full queue and count | 5 items, no reordering |
+| **Typing / field population** | The full string is in the source; a clip or row reveal shows it | All text and fields | 32 typed characters or 6 fields |
+| **Policy evaluation** | Ordered rule rows with a written status and an outline on the current one | Every state and outcome | 3 to 6 rules, 2 traces |
+| **Flow token** | An `aria-hidden` dot on a fixed path | No dot; the connector stays | 1 token |
+| **Containment** | Children appear, then a labelled boundary | Children and boundary | 1 boundary change |
+| **Audit append** | Log rows appear in order, with fixed times or sequence numbers | The whole log | 5 rows |
 
-Do not animate layout coordinates, connector routes, `viewBox`, node dimensions, or semantic text. Avoid zoom, parallax, bounce, shake, glow, particles, and indefinite blinking.
+A policy trace writes `PASS`, `FAIL`, `SKIPPED` or `NOT REACHED` beside a symbol.
 
-```css
-:root {
-  --motion-fast: 160ms;
-  --motion-step: 480ms;
-  --motion-hold: 720ms;
-  --motion-total: 3600ms; /* five steps × hold; set this per diagram */
-  --motion-ease: cubic-bezier(.2,.8,.2,1);
-}
-.motion-ready [data-motion-item] {
-  opacity: .12;
-  transform: translateY(8px);
-  transition: opacity var(--motion-step) var(--motion-ease),
-              transform var(--motion-step) var(--motion-ease);
-}
-.motion-ready [data-motion-item].is-visible,
-.motion-ready[data-frame="end"] [data-motion-item] {
-  opacity: 1;
-  transform: none;
-}
-[data-motion-controls][hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-  [data-motion-item] { opacity: 1 !important; transform: none !important; }
-  [data-motion-decorative] { display: none !important; }
-  [data-motion-controls] { display: none !important; }
-}
-@media print {
-  [data-motion-controls], [data-motion-decorative] { display: none !important; }
-  [data-motion-item] { opacity: 1 !important; transform: none !important; }
-}
-```
+## The controller
 
-## Interactive controls and keyboard
+The script in `template-motion.html` is the contract. Copy its body exactly: `verify-motion.py` and `self_check.py` reject a changed or second script, whatever attributes it carries. Change the diagram and the slug in the IDs, and keep the state and control attributes. The CSS below the diagram's own styles belongs to it too, including the `prefers-reduced-motion` and `@media print` blocks.
 
-Every interactive `step` figure provides native buttons for **Play, Pause, Replay, Previous, and Next**, outside the SVG. Use `data-motion-action="play|pause|replay|prev|next"`, ≥44×44px targets, visible focus, disabled state for unavailable actions, and `aria-pressed` for play/pause state.
+A `step` figure has native buttons for Play, Pause, Replay, Previous, and Next outside the SVG, marked `data-motion-action="play|pause|replay|prev|next"`, at least 44×44px, with visible focus, a disabled state and `aria-pressed` on play and pause.
 
-When focus is within the motion root: `ArrowRight` advances, `ArrowLeft` goes back, `Home` resets, `End` completes, `Space` toggles play/pause when focus is not already on a native control, and unmodified `R` replays. Never intercept `R` when Control, Command, or Alt is held. Do not capture keys from inputs, links, or unrelated regions. Never move focus as the frame changes.
+With focus inside the figure:
 
-Provide visible instructions and a scoped `role="status" aria-live="polite" aria-atomic="true"`. Keep that live region inside the motion root but outside `[data-motion-controls]`, so hiding controls for reduced/static states cannot hide announcements. Announce user actions such as “Step 3 of 5: first divergence”; do not announce every autoplay frame. Controls operate only on their nearest `[data-motion-root]`.
+| Key | Action |
+|---|---|
+| `ArrowRight`, `ArrowLeft` | Next or previous step |
+| `Home`, `End` | Start or complete frame |
+| `Space` | Play or pause, unless a button has focus |
+| `R` | Replay, only without Ctrl, Command or Alt |
 
-Use [`assets/template-motion.html`](../assets/template-motion.html) rather than inventing another controller. Its inline controller is the executable implementation contract: copy that script body verbatim. The skin linter rejects modified or additional controllers, even when they carry `data-diagram-controls`. Replace diagram content and slug-prefixed IDs, but preserve the controller and its state/control attributes.
+Keys typed in inputs and on links are left alone, and focus never moves when the frame changes.
 
-## Reduced motion, color, and accessibility
+Show the key hints as text. Put the status region (`role="status" aria-live="polite" aria-atomic="true"`) inside the motion root and outside `[data-motion-controls]`, so hiding the controls does not silence it. It announces what the reader did, not each autoplay frame.
 
-- `prefers-reduced-motion: reduce` initializes at the complete static frame, disables and hides every playback control, hides decorative movement, and exposes `data-motion-state="reduced"` plus status text that playback is unavailable. It never presents partial-step announcements beside a complete frame.
-- The SVG's `<title>` and `<desc>` describe the complete meaning, not the animation. Interaction instructions remain visible HTML text.
-- Decorative overlays carry `aria-hidden="true" focusable="false"`. Semantic text exists once in the accessibility tree.
-- State is never color-only: policy uses symbol + `PASS/FAIL/SKIPPED/NOT REACHED`; queues show counts; active stages use number/label/outline.
-- Nothing flashes or changes luminance more than three times per second.
+The SVG `<title>` and `<desc>` describe the meaning, not the animation. Decorative overlays have `aria-hidden="true" focusable="false"`.
 
-## Complexity and deterministic timing
+## Still frames
 
-Motion does not raise the static diagram budget: ≤8 semantic steps (target 3–6), ≤12 marked items, ≤2 simultaneous reveals, ≤2 drawn paths, one flow-token loop, 160–600ms transitions, 400–1200ms holds, ≤24px translation, and 3–8s total autoplay.
+Under `prefers-reduced-motion: reduce` the figure opens complete, the controls are hidden and disabled, decoration is hidden, the root has `data-motion-state="reduced"`, and the status says playback is unavailable.
 
-One scoped exception to the translation limit: a part in an exploded axonometric may travel straight up by exactly its explode distance, the declared `--lift` that `scripts/verify-exploded.py` checks against its geometry (`type-exploded.md`). Nothing else in that figure moves further than 24px, and every other type keeps the limit.
+The same complete frame, with `data-frame="static"`, appears for `?motion=static`, `<html data-motion="static">`, mode `none`, print and no JavaScript. PNG and SVG export use it unless the user asks for a named step; SVG export drops the controls and scripts.
 
-Declare `data-step-count`; do not infer steps from transition events. Set `--motion-total` to step count × `--motion-hold` and keep it within the 8-second budget. Use one `setTimeout` chain per root, derive its hold from `--motion-hold`, clear it on Pause/Replay/page hide and immediately after rendering the final step, and never use `setInterval` for semantic playback. Pause when `document.visibilityState` becomes hidden and do not catch up later. `?motion=step&step=N` may expose an exact zero-duration frame for visual regression only when `N` is a non-negative base-10 integer from 0 through `data-step-count`; missing, fractional, negative, and over-budget values leave normal playback in place.
+To take a screenshot, open `?motion=static`, wait for `document.fonts.ready` and confirm `data-frame="static"`. Do not wait a fixed time. Two captures with the same URL, viewport, fonts and scale are identical to the pixel.
 
-The final-state capture contract is synchronous: `?motion=static`, `<html data-motion="static">`, or mode `none` exposes every semantic item, hides controls and decorative overlays, and sets `data-frame="static"`. Wait for `document.fonts.ready` before capture. The rendered clipping verifier uses this same static URL before comparing authored and overflow-released paint. Two captures from the same URL, viewport, fonts, and device scale must be pixel-identical; random delays, generated IDs, clocks, and runtime path measurement are forbidden.
+For visual tests, `?motion=step&step=N` shows one frame with no transition. `N` is a whole number from 0 to `data-step-count`; anything else is ignored.
 
-## Export and verification
-
-PNG and SVG exports are static final-state artifacts unless the user explicitly requests a named step. Before capture, open `?motion=static`, await `document.fonts.ready`, and assert `data-frame="static"`. SVG extraction omits HTML controls and scripts; source-visible semantic markup keeps the result complete.
-
-Run:
+## Verify
 
 ```bash
-python3 scripts/verify-motion.py path/to/animated-diagram.html
+python3 scripts/verify-motion.py path/to/figure.html
 python3 scripts/test-verify-motion.py
-python3 scripts/lint-skin.py path/to/animated-diagram.html
+python3 scripts/lint-skin.py path/to/figure.html
 ```
 
-The verifier checks mode/state declarations, contiguous steps, motion budgets, complete SVG naming, no-JS source visibility, decorative accessibility, the full control set, live status, reduced-motion/print CSS, keyboard handling, page-hide pause, bounded static/test overrides, immediate final-step stop, and exact canonical-controller identity. Root SVG icons marked `aria-hidden="true"` are exempt from diagram naming checks, while the document still needs an accessible SVG (exactly one for the policy-trace example). Its adversarial tests mutate the canonical template to prove each failure is rejected.
+These run from a repository checkout. Then try it in a browser:
 
-Then verify in a browser:
-
-1. Disable JavaScript: the complete diagram remains visible and meaningful.
-2. Emulate `prefers-reduced-motion: reduce`: the final state is complete, playback controls are hidden and disabled, and the DOM status says playback is unavailable.
-3. Use keyboard only: Tab reaches each native control; Enter/Space operate it; Left/Right/Home/End step without moving focus.
-4. Pause, resume, and replay twice: ordering and final state are identical.
-5. Capture `?motion=static` twice after `document.fonts.ready`: pixels are stable.
-6. Print preview plus PNG/SVG export: controls and decorative tokens are absent, while all semantic labels and relationships remain.
-
-## Anti-patterns
-
-- Unrequested autoplay, autoplay outside the single sanctioned `reveal` run, viewport re-entry, or an endless semantic loop.
-- A blank/partial no-JS or reduced-motion frame.
-- Motion that rescues an over-dense or unlabeled static diagram.
-- Pass/fail, queue fullness, or outcome encoded only by hue.
-- Remote scripts, general application logic, runtime geometry, or duplicated semantic text.
-- Capturing at wall-clock delay instead of the explicit static override.
+1. With JavaScript off, the whole figure is there.
+2. With reduced motion, it is complete, without controls, and says so.
+3. By keyboard alone, every control and key works.
+4. Pause, resume and replay twice; order and end state do not change.
+5. Two `?motion=static` captures match.
+6. Print and exports show no controls or tokens, and every label.

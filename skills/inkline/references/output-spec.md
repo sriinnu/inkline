@@ -1,289 +1,212 @@
-# Draw.io import output spec — format × size × detail × audience
+# Output spec: format, size, detail, audience
 
-Four dials decide what an imported diagram becomes. Set them **before** redrawing — they change the deliverable, layout, type ramp, node count, and wording, so retrofitting them afterwards means redrawing.
+Settle four choices before you draw an imported diagram, or any figure with a known destination. Each one changes the layout, so changing it later means drawing again.
 
-| Dial | Question it answers | Default |
+| Choice | Question | Default |
 |---|---|---|
-| **Format** | Where does this file land? | `html` |
-| **Size** | How big is the canvas, and how far away is the reader? | `doc-inline` |
-| **Detail level** | Reproduce every element, or compress it? | `balanced` |
-| **Audience** | How technical should the wording be? | `mixed` |
+| Format | Which file does the user need? | `html` |
+| Size | How large is the canvas, and from how far is it read? | `doc-inline` |
+| Detail | Every element, or a summary? | `balanced` |
+| Audience | How technical is the wording? | `mixed` |
 
-Infer choices that are clear from the request (for example, "for my deck" implies a slide preset). Ask one concise question for anything material that remains ambiguous. If the user does not care, use the defaults above and say which ones you used.
-
----
+Take what the request already says: "for my deck" means a slide preset. Ask one short question if something important is still open. If the user does not mind, use the defaults and say so.
 
 ## 1. Format
 
-| Format | Deliverable | Keeps | Drops |
-|---|---|---|---|
-| `html` | self-contained `.html` (default) | header, diagram, summary cards, footer, live fonts | nothing |
-| `svg` | `.svg` next to the source | the `<svg>` node, vector text | editorial wrapper; fonts substitute in offline tools |
-| `png` | `.png` at `device_scale_factor` | pixels exactly as the browser renders them | vector editability |
-| `html+png` | both | — | — |
-
-Always generate the HTML first — `svg` and `png` are produced *from* it via [`export.md`](export.md). Never hand-author an SVG file directly; the HTML is the source of truth and the only artifact the taste gate (SKILL.md §9) is written against.
-
-Pick by destination:
-
-| Destination | Format | Size preset |
+| Format | You get | Note |
 |---|---|---|
-| Blog post, README, docs site | `html` (embed) or `png` | `doc-inline` |
-| Keynote / PowerPoint / Google Slides | `png` @2 | `slide-16x9` |
-| Figma / Illustrator / further editing | `svg` | `fit` |
-| X / LinkedIn / OG link card | `png` @2 | `social-og` |
-| Instagram / LinkedIn feed post | `png` @2 | `social-portrait` (or `social-square`) |
-| Shorts / Reels / Stories / TikTok | `png` @2 | `social-story` |
-| YouTube thumbnail | `png` @1 (1280×720) | `video-thumbnail` |
-| LinkedIn / Instagram carousel | `png` @2 per slide, plus PDF | `social-square` or `social-portrait`, via `export_carousel.py` |
-| Printed handout, PDF deck | `png` @3 | `print-a4-landscape` |
-| Confluence / Notion / internal wiki | `png` @2 | `doc-wide` |
+| `html` | One self-contained `.html` | Header, figure, remarks, footer and live fonts |
+| `svg` | The `<svg>` alone | Editable vectors; offline tools substitute fonts |
+| `png` | A raster at the chosen scale | Matches the browser; not editable |
+| `html+png` | Both | |
 
----
+Always write the HTML first and derive SVG or PNG from it with [`export.md`](export.md). Never write an SVG file by hand: the checklist applies to the HTML.
+
+| Destination | Format | Preset |
+|---|---|---|
+| README, blog, docs page | `html` or `png` | `doc-inline` |
+| Wiki (Confluence, Notion) | `png` @2 | `doc-wide` |
+| Slides | `png` @2 | `slide-16x9` |
+| Design tool | `svg` | `fit` |
+| Link preview | `png` @2 | `social-og` |
+| Feed post | `png` @2 | `social-portrait` or `social-square` |
+| Stories, Reels, Shorts | `png` @2 | `social-story` |
+| YouTube thumbnail | `png` @1 | `video-thumbnail` |
+| Carousel | `png` @2 for each slide, plus PDF, via `export_carousel.py` | `social-square` or `social-portrait` |
+| Print | `png` @3 | `print-a4-landscape` |
 
 ## 2. Size
 
-The preset sets the SVG `viewBox`. Every value below is divisible by 4, so the grid rule in SKILL.md §7 still holds, with one exception: `social-portrait` is 1350 tall because feeds require exactly 4:5. Place everything from the top-left on the 4px grid; the 2px of slack at the bottom is margin.
+The preset sets the `viewBox`. All values divide by 4 except the 1350 of `social-portrait`, which feeds need for exactly 4:5; leave the spare 2px at the bottom.
 
-| Preset | viewBox | Aspect | PNG @2 | Type ramp | Use |
+| Preset | viewBox | Aspect | PNG | Type ramp | For |
 |---|---|---|---|---|---|
-| `doc-inline` (default) | `0 0 960 600` | 8:5 | 1920×1200 | standard | Body-width diagram in a post or README |
-| `doc-wide` | `0 0 1280 720` | 16:9 | 2560×1440 | standard | Full-width docs, wiki pages |
-| `slide-16x9` | `0 0 1280 720` | 16:9 | 2560×1440 | presentation | Deck slide, projected |
-| `slide-4x3` | `0 0 1024 768` | 4:3 | 2048×1536 | presentation | Legacy deck templates |
-| `social-og` | `0 0 1200 632` | ~1.9:1 | 2400×1264 | presentation | Link preview card |
-| `social-square` | `0 0 1080 1080` | 1:1 | 2160×2160 | presentation | Feed post, carousel |
-| `social-portrait` | `0 0 1080 1350` | 4:5 | 2160×2700 | presentation | Instagram / LinkedIn feed post, carousel; stack vertically |
-| `social-story` | `0 0 1080 1920` | 9:16 | 2160×3840 | presentation | Shorts, Reels, Stories, TikTok; one column, centre-weighted |
-| `video-thumbnail` | `0 0 1280 720` | 16:9 | @1 → 1280×720 | thumbnail | YouTube thumbnail, read at ~320px wide |
-| `print-a4-landscape` | `0 0 1120 792` | ~1.41:1 | @3 → 3360×2376 | print | A4 landscape, ~10mm margins at 96dpi |
-| `print-a3-landscape` | `0 0 1584 1120` | ~1.41:1 | @3 → 4752×3360 | print | A3 landscape, ~10mm margins at 96dpi |
-| `print-letter-landscape` | `0 0 1056 816` | ~1.29:1 | @3 → 3168×2448 | print | US Letter landscape |
-| `fit` | derived from content | any | @2 | standard | Vector hand-off; no fixed frame |
+| `doc-inline` (default) | `0 0 960 600` | 8:5 | @2 1920×1200 | standard | A figure in body text |
+| `doc-wide` | `0 0 1280 720` | 16:9 | @2 2560×1440 | standard | Full-width pages |
+| `slide-16x9` | `0 0 1280 720` | 16:9 | @2 2560×1440 | presentation | Projected slides |
+| `slide-4x3` | `0 0 1024 768` | 4:3 | @2 2048×1536 | presentation | Older deck templates |
+| `social-og` | `0 0 1200 632` | 1.9:1 | @2 2400×1264 | presentation | Link cards |
+| `social-square` | `0 0 1080 1080` | 1:1 | @2 2160×2160 | presentation | Posts, carousels |
+| `social-portrait` | `0 0 1080 1350` | 4:5 | @2 2160×2700 | presentation | Tall posts |
+| `social-story` | `0 0 1080 1920` | 9:16 | @2 2160×3840 | presentation | Full-screen vertical |
+| `video-thumbnail` | `0 0 1280 720` | 16:9 | @1 1280×720 | thumbnail | Seen about 320px wide |
+| `print-a4-landscape` | `0 0 1120 792` | 1.41:1 | @3 3360×2376 | print | A4, about 10mm margins |
+| `print-a3-landscape` | `0 0 1584 1120` | 1.41:1 | @3 4752×3360 | print | A3, about 10mm margins |
+| `print-letter-landscape` | `0 0 1056 816` | 1.29:1 | @3 3168×2448 | print | US Letter |
+| `fit` | from content | any | @2 | standard | Vector hand-off |
 
-### Holding the canvas on a narrow screen
+For `fit`, round the content's bounding box up to a multiple of 4, add a 40px margin on every side and 60px at the bottom for the legend.
 
-The SVG keeps its readable width on a phone instead of shrinking into it, so
-`min-width` is **the viewBox width of the preset in use** — not a fixed number.
-Pin it lower and the whole drawing scales down and takes the type ramp with it:
-a 12px node name on a `doc-wide` 1280 viewBox pinned at 900 draws at 8.4px,
-under every floor this spec sets, and nothing on screen says so.
+### Narrow screens and print
 
-A canvas that wide has to scroll somewhere. Put it in a wrapper that scrolls on
-its own, or the document scrolls sideways and the right-hand nodes are gone
-unless the reader thinks to look for them:
+The SVG's `min-width` equals the preset's `viewBox` width. A smaller value shrinks the type with the drawing: a 12px name on a 1280 canvas pinned at 900 draws at 8.4px.
 
 ```html
-<div class="diagram-container">
-  <svg viewBox="0 0 960 600" …> … </svg>
-</div>
+<figure class="plate">
+  <svg viewBox="0 0 960 600">...</svg>
+</figure>
 ```
 
 ```css
-.diagram-container { width: 100%; overflow-x: auto; }
+.plate { width: 100%; overflow-x: auto; }
 svg { width: 100%; min-width: 960px; display: block; }
-```
 
-Two shapes need extra care. A centred grid or flex item sizes itself to the
-SVG's max-content width, so the wrapper's `width: 100%` resolves against the
-wide item and never scrolls — give that item `max-width: 100%; min-width: 0`.
-And when an ancestor is `overflow: hidden` (window chrome, a clipped card), the
-SVG is cut off instead of scrolled: no scrollbar, no page overflow, and a
-page-overflow check reports the file clean because the content was destroyed
-rather than spilled. The wrapper has to sit **inside** that ancestor.
-
-Paper has no scrollbar, so on a sheet the same wrapper clips instead of
-scrolls. Release both in print and let the drawing scale to fit — smaller but
-whole beats sharp but cut off. The rule has to come **after** the `svg` rule,
-because a media query adds no specificity and a later plain rule would win:
-
-```css
 @media print {
-  .diagram-container { overflow-x: visible; }
+  .plate { overflow-x: visible; }
   svg { min-width: 0; }
 }
 ```
 
-`scripts/lint-render.py --all` renders every template at 390px and fails on
-page overflow, an unreachable clipped SVG, a missing local scroller, or a
-`min-width` that disagrees with the viewBox — including an absent one, which
-lets the SVG shrink into the phone and takes the type ramp with it.
+- The print rule comes after the `svg` rule. A media query adds no specificity, so a later plain rule would win. On paper the figure scales to fit instead of being cut.
+- A centred grid or flex item grows to the SVG's width, and then nothing scrolls. Give that item `max-width: 100%; min-width: 0`.
+- The wrapper goes inside any `overflow: hidden` ancestor. Outside it, the figure is silently cut, and a page-overflow check still passes.
 
-### Deriving `fit`
+`scripts/lint-render.py --all` draws each template at 390px. It fails on page overflow, on an SVG clipped out of reach, on a missing local scroller, and on a `min-width` that is absent or differs from the `viewBox`.
 
-Round the content bounding box **up** to the next multiple of 4, then add the fixed chrome: 40px outer margin on every side, plus 60px at the bottom for the legend strip. Never let the content touch the viewBox edge.
-
-### Type ramp per size class
-
-Node names shrink relative to the canvas as it grows — resist that. Scale the ramp with the preset so a projected slide stays readable from the back row.
+### Type ramp
 
 | Role | standard | presentation | print | thumbnail |
 |---|---|---|---|---|
 | Title (Fraunces) | 28 | 40 | 32 | 72 |
 | Node name (IBM Plex Sans 600) | 12 | 16 | 12 | 44 |
-| Sublabel (IBM Plex Mono) | 9 | 12 | 9 | none |
-| Arrow label (IBM Plex Mono) | 8 | 12 | 8 | none |
-| Eyebrow / tag (IBM Plex Mono) | 8 | 8 | 8 | none |
+| Sublabel (Paper Mono) | 9 | 12 | 9 | none |
+| Arrow label (Paper Mono) | 8 | 12 | 8 | none |
+| Eyebrow / tag (Paper Mono) | 8 | 8 | 8 | none |
 | Node box min height | 48 | 64 | 48 | 96 |
 | Min gap between nodes | 24 | 40 | 24 | 56 |
 
-The `thumbnail` ramp exists because a YouTube thumbnail is shown at about 320px wide, a quarter of its canvas: a 16px name becomes 4px. Use at most 5 labels, drop sublabels and arrow labels, and keep contrast high. Only `video-thumbnail` uses it.
+Under a custom skin, read the families as the roles `title`, `node-name`, `sublabel`, `arrow-label` and `eyebrow` of [`style-guide.md`](style-guide.md). A thumbnail has at most 5 labels and strong contrast; only `video-thumbnail` uses that column.
 
-The families named in these tables are the default skin's, and they are what the style guide binds each size to. Under a custom skin, read them as the `title`, `node-name`, `sublabel`, `arrow-label`, and `eyebrow` roles from [`style-guide.md`](style-guide.md); type references write those roles as `{node-name}` and so on.
+Apart from the ramp, only these sizes are allowed:
 
-Every `font-size` is one of the role values above for the preset in use, or one of these named exceptions:
-
-| Exception | Font | Sizes |
+| Use | Face | Sizes |
 |---|---|---|
-| Dense annotation: legend keys, axis ticks, chart data labels, source lines, in-box tags | IBM Plex Mono or IBM Plex Sans regular | 7 to 11, half steps allowed |
-| Chart series or row name: bar category, line or bump series, gantt row, matrix header | IBM Plex Sans 600 | 10 to 11 |
-| Group or entity heading | IBM Plex Sans 600 | 14 |
-| Decorative watermark numerals at or under 0.08 opacity | any | any |
+| Legend keys, ticks, data labels, source lines, tags in boxes | Paper Mono, or IBM Plex Sans regular | 7 to 11, half steps allowed |
+| Name of a chart series or row, gantt row, matrix header | IBM Plex Sans 600 | 10 to 11 |
+| Heading of a group or entity | IBM Plex Sans 600 | 14 |
+| Watermark numerals at 0.08 opacity or less | any | any |
 
-An exception is bound to the font beside it, weight included: IBM Plex Sans at 600 or heavier is the node-name voice, lighter IBM Plex Sans is annotation. So a IBM Plex Sans 600 node name cannot borrow the dense-annotation range down to 7, and a IBM Plex Mono tick cannot borrow the 14 reserved for headings. A chart row carries a name in the same IBM Plex Sans 600 voice at a rank the ramp has no row for, which is why it has an exception of its own rather than a licence to shrink: `type-bar.md`, `type-gantt.md` and `type-line.md` all set that name at 10 or 11.
+Each row belongs to its face and weight. A node name in semibold sans cannot take the annotation range, and a mono tick cannot take the heading size. A few shipped examples predate these rules; do not copy their odd sizes. No script enforces this table, so check it yourself.
 
-Anything else is a bug in the diagram, not a new size. The one standing carve-out is the closed inventory below.
-
-### Registered legacy sizes
-
-Thirty-three declared sizes across sixteen files predate this contract. They are recorded here so the rule above is exact rather than aspirational, and frozen so the list cannot quietly grow. `scripts/verify-docs-sync.py` reads these rows against the files and fails if one gains an off-ramp size, loses one, or drops off disk.
-
-Each is registered against the font carrying it, because that is what the sweep checks. It classifies every element first, resolving `class` attributes through the stylesheet, `var(--font-mono)` back to the family it names, and a `{node-name}` token to the ramp row that owns it, then applies only the exceptions open to that font. The canonical role sizes stay one union, so a size on the ramp for any role is on contract wherever it appears. An element whose font it cannot read gets no exception at all. It reads the `<svg>` and any CSS rule worn by an element inside it, so the prose around a diagram does not count as diagram type.
-
-| File | Sizes | What they are |
-|---|---|---|
-| `assets/example-data-flow.html` | IBM Plex Mono 5, IBM Plex Mono 6 | chip text and role label, both set in CSS |
-| `assets/example-data-flow-dark.html` | IBM Plex Mono 5, IBM Plex Mono 6 | chip text and role label, both set in CSS |
-| `assets/example-data-flow-full.html` | IBM Plex Mono 5, IBM Plex Mono 6 | chip text and role label, both set in CSS |
-| `assets/example-nested.html` | Fraunces 14, Fraunces 14 | two italic serif asides |
-| `assets/example-nested-dark.html` | Fraunces 14, Fraunces 14 | two italic serif asides |
-| `assets/example-nested-full.html` | Fraunces 14, Fraunces 14 | two italic serif asides |
-| `assets/example-paved-road-animated.html` | IBM Plex Sans 600 13 | boundary node name |
-| `assets/example-process.html` | IBM Plex Mono 6 | role chip |
-| `assets/example-process-dark.html` | IBM Plex Mono 6 | role chip |
-| `assets/example-process-full.html` | IBM Plex Mono 6 | role chip |
-| `assets/example-quadrant-consultant.html` | IBM Plex Sans 600 13 | inline dot glyph in a `tspan` |
-| `assets/example-queue-animated.html` | IBM Plex Sans 600 13, IBM Plex Sans 600 22, IBM Plex Sans 600 24 | state caption and two fill counters |
-| `assets/example-treemap.html` | IBM Plex Sans 600 7, IBM Plex Sans 600 7, IBM Plex Sans 600 13, IBM Plex Sans 600 13 | two cell index glyphs and two cell names |
-| `assets/example-treemap-dark.html` | IBM Plex Sans 600 7, IBM Plex Sans 600 7, IBM Plex Sans 600 13, IBM Plex Sans 600 13 | two cell index glyphs and two cell names |
-| `assets/example-treemap-full.html` | IBM Plex Sans 600 7, IBM Plex Sans 600 7, IBM Plex Sans 600 13, IBM Plex Sans 600 13 | two cell index glyphs and two cell names |
-| `references/type-treemap.md` | IBM Plex Sans 600 13 | the cell-name line of the documented pattern |
-
-New diagrams get no rows here. Bringing one of these onto the ramp is a visual change to a shipped example and belongs in its own PR.
-
-Presentation ramp implies fewer nodes — 16px names in 64px boxes eat the canvas. If a `slide-16x9` layout won't fit, that's the size dial telling you the detail dial is set too high; drop a level rather than shrinking the type.
+A larger ramp leaves room for fewer nodes. If a slide will not fit, lower the detail level. Do not shrink the type.
 
 ### Safe areas
 
-- **All presets:** 40px outer margin; legend strip is the bottom 60px and nothing else lives there.
-- **`social-og`:** keep the outer 64px clear on every side — link-card crops are unpredictable across platforms.
-- **`social-story`:** reserve the top 250px and bottom 250px for platform UI (profile, caption, reply bar); keep every label in the centre 1080×1420 band. Use one column, nodes stacked top to bottom.
-- **`social-portrait`:** stack vertically; grid previews crop 4:5 toward 1:1, so keep the key node near the centre.
-- **`video-thumbnail`:** YouTube overlays the duration stamp bottom-right; keep that ~200×60px corner empty.
-- **`slide-*`:** keep the bottom 80px clear if the deck template has a footer bar; ask if unsure.
-
----
+| Preset | Keep clear |
+|---|---|
+| All | 40px margin; the bottom 60px holds the legend and nothing else |
+| `social-og` | 64px on every side, because link cards crop |
+| `social-story` | 250px at top and bottom for platform controls; one column in the middle 1080×1420 |
+| `social-portrait` | Stack vertically, key node near the centre, since grids crop toward square |
+| `video-thumbnail` | About 200×60px bottom right, under the duration stamp |
+| `slide-*` | 80px at the bottom if the deck has a footer; ask |
 
 ## 3. Detail level
 
-How much of the source survives. This is a *count* dial — it governs how many elements make it through, not how they're worded (that's §4).
+This sets how many elements survive, not what they are called.
 
-| Level | Nodes | Edges | Sublabels | What survives |
+| Level | Nodes | Edges | Sublabels | Keeps |
 |---|---|---|---|---|
-| `faithful` (詳細) | ≤24, zoned | ≤32 | every port, protocol, version | Every distinct component in the source. Only exact duplicates merge. |
-| `balanced` (default) | ≤12 | ≤16 | technical sublabel on ≤4 nodes | Components that carry the story; leaf clusters collapse to one node each. |
-| `simplified` (簡略) | ≤7 | ≤9 | none | Capabilities and their sequence. Infrastructure disappears. |
+| `faithful` | ≤24, zoned | ≤32 | All ports, protocols, versions | Every distinct component; only exact duplicates merge |
+| `balanced` (default) | ≤12 | ≤16 | On 4 nodes at most | What carries the story; clusters of leaves become one node |
+| `simplified` | ≤7 | ≤9 | None | Capabilities and their order; infrastructure goes |
 
-`balanced` and `simplified` sit inside the standard complexity budget (SKILL.md §7). **`faithful` deliberately exceeds it** — that's the trade, and it comes with conditions:
+`faithful` goes past the normal budget in SKILL.md §7, on these terms:
 
-1. **Zoning is mandatory.** Above 9 nodes, every node belongs to a labeled zone (2–4 zones, hairline-bordered, `paper-2` fill, mono uppercase zone label at top-left). An unzoned 20-node diagram is a wiring diagram, not a schematic.
-2. **Connector rules don't relax.** SKILL.md §6 rules 1–5 still apply at 24 nodes. If you can't route it without overlaps, you're over the real ceiling — split.
-3. **Above 24 nodes, split.** Produce an overview (zones as nodes, `balanced` grammar) plus one detail diagram per zone. Name them `<base>-overview.html`, `<base>-<zone>.html`. Never ship a 40-node single canvas.
-4. **Accent stays at 2.** More nodes never buys more focal elements.
+- Above 9 nodes, every node sits in one of 2 to 4 labelled zones (hairline border, `paper-2` fill, mono uppercase label at top left).
+- The connector rules of SKILL.md §6 still apply. If they cannot be met, split.
+- Above 24 nodes, make an overview (zones as nodes) and one detail figure for each zone, named `<base>-overview.html` and `<base>-<zone>.html`.
+- Accent stays at 2 elements.
 
 ### Degrade ladder
 
-When the source has more than the level allows, cut in this order and stop as soon as you're under budget. Never cut ad hoc.
+When the source is over the level's limit, cut in this order and stop once it fits:
 
-1. **Decorative cells** — sticky notes, free-floating text, title blocks, watermarks, the source's own legend. (Notes worth keeping become annotation callouts — max 2, see [primitive-annotation.md](primitive-annotation.md).)
-2. **Exact duplicates** — N identical workers/replicas/shards become one node labeled `Worker ×N`.
-3. **Leaf clusters** — a container whose children are all leaves collapses to the container: `Core Services` replaces its three boxes. The extractor lists these under *collapsible groups*.
-4. **Degree-1 sinks that don't change the story** — a monitoring hook, a log bucket, an archive tier.
-5. **Cross-cutting infrastructure** — logging, metrics, secrets, CI. At `simplified` these go without asking; at `balanced` keep at most one, and only if the diagram is about it.
-6. **Still over?** Split into overview + detail. Splitting beats shrinking.
-
-Anything cut in steps 2–6 goes in the fidelity ledger (§5). Step 1 doesn't need reporting.
-
----
+1. Decoration: sticky notes, loose text, title blocks, watermarks, the source's legend. A note worth keeping becomes a [callout](primitive-annotation.md), two at most.
+2. Exact duplicates: identical workers or shards become `Worker ×N`.
+3. Containers whose children are all leaves become one node. The extractor lists them as *collapsible groups*.
+4. Dead-end nodes that do not change the story, such as a log bucket or an archive.
+5. Cross-cutting infrastructure: logging, metrics, secrets, CI. `simplified` drops it; `balanced` keeps one at most, and only if the figure is about it.
+6. Still too large: split into overview and detail. Never shrink type to fit.
 
 ## 4. Audience level
 
-Independent of the detail dial: the same 12 nodes get named differently for a platform team than for a steering committee. Detail sets *how many*; audience sets *what they're called*.
+This sets the wording of the same nodes.
 
-| Audience | Node names | Sublabels | Edge labels | Never |
+| Audience | Node names | Sublabels | Edge labels | Avoid |
 |---|---|---|---|---|
-| `engineer` | exact service / component names | protocol, port, version, image tag | `POST /v2/orders`, `SQL`, `gRPC` | Vague verbs like "connects to" |
-| `mixed` (default) | component names, expanded acronyms | technology only where it changes a decision | plain verbs — `verifies`, `writes`, `notifies` | Ports, versions, internal codenames |
-| `executive` | capabilities and outcomes | none | business verbs — `approves`, `pays out` | Vendor names, infrastructure, protocols |
+| `engineer` | Exact service names | Protocol, port, version, image tag | `POST /v2/orders`, `gRPC` | "connects to" |
+| `mixed` (default) | Component names, acronyms spelled out | Technology only where it affects a decision | `writes`, `verifies` | Ports, versions, code names |
+| `executive` | Capabilities and outcomes | None | `approves`, `pays out` | Vendors, protocols, infrastructure |
 
-Worked example — the same node through all three:
+One node three ways: `Auth Service` with `JWT · RS256 · :8443`; `Auth Service` with `token check`; `Sign-in` with nothing.
 
-| Audience | Node name | Sublabel |
-|---|---|---|
-| `engineer` | `Auth Service` | `JWT · RS256 · :8443` |
-| `mixed` | `Auth Service` | `token check` |
-| `executive` | `Sign-in` | — |
+At every level:
 
-Two rules that hold at every audience level:
-
-- **Never invent detail to fill a slot.** If an input names `svc-04` but provides no explanation, keep the identifier and ask rather than guessing a business name.
-- **Keep the source's vocabulary for proper nouns.** Renaming `Kafka` to `Message Bus` is fine at `executive`; renaming it to `Event Grid` (a different product) is a factual error.
+- Invent nothing. If the source says `svc-04` and no more, keep it and ask.
+- Proper nouns stay true. An executive figure may call `Kafka` a "Message Bus", never the name of another product.
 
 ### Non-Latin labels
 
-IBM Plex Sans has no CJK coverage. When labels contain Japanese, Chinese, or Korean text, extend the family on those `<text>` elements — don't swap the whole skin:
+The default sans has no CJK glyphs. Extend the stack on those `<text>` elements; do not change the skin. Under a custom skin, start each stack with its `node-name` family.
 
-```svg
-<text font-family="'IBM Plex Sans', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif">認証サービス</text>
-<text font-family="'IBM Plex Sans', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">인증 서비스</text>
-<text font-family="'IBM Plex Sans', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif">认证服务</text>
-<text font-family="'IBM Plex Sans', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif">認證服務</text>
-```
+| Language | Sans stack after `'IBM Plex Sans'` | Mono stack after `'Paper Mono'` |
+|---|---|---|
+| Japanese | `'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic'` | `'Noto Sans Mono CJK JP'` |
+| Korean | `'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic'` | `'Noto Sans Mono CJK KR'` |
+| Simplified Chinese | `'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei'` | `'Noto Sans Mono CJK SC'` |
+| Traditional Chinese | `'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei'` | `'Noto Sans Mono CJK TC'` |
 
-These stacks lead with the default skin's sans. Under a custom skin, lead with the `node-name` family instead and keep the CJK fallbacks after it. The Hiragino/Yu Gothic stack carries no Hangul glyphs, so Korean labels need the Korean stack — don't reuse the Japanese one. Noto Sans KR ships in the skin's font link, so it leads that stack and the local families follow it; the register, floor, and title rules Korean needs beyond the font live in [`style-guide.md`](style-guide.md#korean-labels). Japanese fonts also cover only a subset of the Chinese character set and render Simplified forms with Japanese glyph variants, so Chinese labels need a Chinese stack; Simplified and Traditional are separate stacks for the same reason. Noto Sans TC now ships in the link too, so it leads the Traditional stack and the local families follow; the register, floor, and title rules Traditional Chinese needs beyond the font live in [`style-guide.md`](style-guide.md#traditional-chinese-labels). For mono sublabels use `'IBM Plex Mono', 'Noto Sans Mono CJK JP', monospace` (Japanese), `'IBM Plex Mono', 'Noto Sans Mono CJK KR', monospace` (Korean), or `'IBM Plex Mono', 'Noto Sans Mono CJK SC', monospace` / `'IBM Plex Mono', 'Noto Sans Mono CJK TC', monospace` (Chinese). Budget **1em per full-width CJK glyph**, not a small percentage over the average Latin glyph; `verify-treemap.py` uses that conservative contract for Unicode wide/full-width characters and treats combining marks as non-advancing. Prefer 12px names over 8px sublabels for CJK; Hangul and Han go muddy below 12px, so treat 12px as the floor rather than 10px. Actual width still varies by fallback font, so run the relevant geometry verifier after translating labels.
+End each with `sans-serif` or `monospace`. Use the stack of the language itself: the Japanese fonts have no Hangul and draw Chinese characters in Japanese forms. The font link ships only the Korean and Traditional Chinese faces.
 
----
+Each wide or full-width character takes 1em, which `verify-treemap.py` also assumes; combining marks take none. Keep CJK names at 12px or more, and prefer a 12px name to a small sublabel. Real widths vary with the fallback font, so run the geometry check after translating. Titles and register rules are in [`style-guide.md`](style-guide.md#korean-labels) (also [Traditional Chinese](style-guide.md#traditional-chinese-labels)).
 
 ## 5. Fidelity ledger
 
-Any time output is smaller than input — every `balanced` and `simplified` run, and most `faithful` ones — report what you cut, in chat, after the file path. Short and specific:
+Whenever something was merged or cut, say what, in chat, after the file path. Items removed by step 1 of the ladder need no entry.
 
 ```
 Detail: balanced · 18 source nodes → 9 drawn
-Merged:  worker-01..06 → "Ingest Worker ×6"
-Collapsed: "Observability" group (Grafana, Loki, Tempo) → one node
-Dropped: 2 sticky notes, CI pipeline (cross-cutting)
-Kept in full: the request path (Client → Gateway → Orders → Postgres)
+Merged:    worker-01..06 → "Ingest Worker ×6"
+Collapsed: "Observability" (Grafana, Loki, Tempo) → one node
+Dropped:   CI pipeline (cross-cutting)
+Kept whole: Client → Gateway → Orders → Postgres
 ```
 
-The reader of the diagram can't see what's missing. The person who asked for it needs to.
-
----
+The reader of the figure cannot see what is missing, so the person who asked needs to.
 
 ## 6. Checklist
 
-Run alongside the SKILL.md §9 taste gate.
+Run it with the SKILL.md §9 checklist.
 
-- [ ] All four dials set — explicitly requested, inferred from the destination, or defaulted and stated?
-- [ ] `viewBox` matches the size preset exactly, values divisible by 4?
-- [ ] `min-width` equals the preset's viewBox width, and the SVG sits in a local `overflow-x: auto` wrapper (inside any `overflow: hidden` ancestor)?
-- [ ] `@media print` releases `min-width` and `overflow-x`, placed after the `svg` rule?
-- [ ] Type ramp matches the size class — not the standard ramp on a slide?
-- [ ] 40px outer margin honoured (64px for `social-og`)?
-- [ ] Node count inside the detail level's ceiling?
-- [ ] `faithful` above 9 nodes → zoned, and split above 24?
-- [ ] Node names, sublabels, and edge labels all at the same audience level?
-- [ ] CJK labels given a font fallback?
-- [ ] Fidelity ledger reported for anything cut?
-- [ ] Diagram `<svg>` has `role="img"`, resolving `aria-labelledby`, a non-empty first-child `<title>`, a non-empty `<desc>`, and per-diagram/variant prefixed IDs?
-- [ ] Requested non-HTML formats produced via [`export.md`](export.md), not hand-authored?
+- [ ] All four choices made, and any default stated?
+- [ ] `viewBox` equals the preset, and `min-width` equals its width?
+- [ ] A local `overflow-x: auto` wrapper, and the print release after the `svg` rule?
+- [ ] Ramp of the right size class?
+- [ ] 40px margin (64px for `social-og`) and the preset's safe areas?
+- [ ] Node count within the level; `faithful` zoned above 9 and split above 24?
+- [ ] One audience level throughout?
+- [ ] CJK labels given a fallback stack?
+- [ ] Ledger reported?
+- [ ] `<svg>` meets the accessibility contract (`scripts/self_check.py`)?
+- [ ] Other formats produced through [`export.md`](export.md)?

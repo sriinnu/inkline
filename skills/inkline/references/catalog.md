@@ -61,52 +61,52 @@ A variant keeps its base type's grammar and adds domain rules. Load the variant 
 
 | Type | Use when | Load | Instead |
 |---|---|---|---|
-| **Architecture** `architecture` | Components + connections in one system snapshot | [type-architecture.md](type-architecture.md) ~1.4k · `example-architecture.html` | where it runs on hosts/pods → deployment; before/after → architecture-delta |
-| **Architecture delta** `architecture-delta` | Structural change between Before / After topologies, with a Changes ledger | [type-architecture-delta.md](type-architecture-delta.md) ~3.6k · `example-architecture-delta.html` | only attribute changes → table |
-| **IT current-state** `it-state` | Legacy IT landscape by phase or department; the before picture | [type-it-state.md](type-it-state.md) ~7.4k · `example-it-state.html` |  |
-| **Flowchart** `flowchart` | Decision logic with branches | [type-flowchart.md](type-flowchart.md) ~0.3k · `example-flowchart.html` | several teams/handoffs → swimlane; states of one thing → state |
-| **Sequence** `sequence` | Time-ordered messages between actors | [type-sequence.md](type-sequence.md) ~1.7k · `example-sequence.html` |  |
+| **Architecture** `architecture` | Components + connections in one system snapshot | [type-architecture.md](type-architecture.md) ~0.7k · `example-architecture.html` | where it runs on hosts/pods → deployment; before/after → architecture-delta |
+| **Architecture delta** `architecture-delta` | Structural change between Before / After topologies, with a Changes ledger | [type-architecture-delta.md](type-architecture-delta.md) ~0.9k · `example-architecture-delta.html` | only attribute changes → table |
+| **IT current-state** `it-state` | Legacy IT landscape by phase or department; the before picture | [type-it-state.md](type-it-state.md) ~1.8k · `example-it-state.html` |  |
+| **Flowchart** `flowchart` | Decision logic with branches | [type-flowchart.md](type-flowchart.md) ~0.4k · `example-flowchart.html` | several teams/handoffs → swimlane; states of one thing → state |
+| **Sequence** `sequence` | Time-ordered messages between actors | [type-sequence.md](type-sequence.md) ~0.9k · `example-sequence.html` |  |
 | **State machine** `state` | States + transitions + guards | [type-state.md](type-state.md) ~0.4k · `example-state.html` |  |
 | **ER / data model** `er` | Entities + fields + relationships (conceptual/logical) | [type-er.md](type-er.md) ~0.3k · `example-er.html` | real tables, SQL types, indexes → db-schema |
-| **Timeline** `timeline` | Events positioned in time | [type-timeline.md](type-timeline.md) ~0.2k · `example-timeline.html` | tasks with durations → gantt |
-| **Swimlane** `swimlane` | Cross-functional process with handoffs | [type-swimlane.md](type-swimlane.md) ~0.2k · `example-swimlane.html` |  |
-| **Quadrant** `quadrant` | Two-axis positioning / prioritization | [type-quadrant.md](type-quadrant.md) ~1.5k · `example-quadrant.html` |  |
-| **Radar / Spider** `radar` | Multiple entities scored across 3–5 quantitative criteria | [type-radar.md](type-radar.md) ~1.4k · `example-radar.html` |  |
-| **Polar chart** `polar` | One series across cyclic categories; angle = category, radius = magnitude | [type-polar.md](type-polar.md) ~1.9k · `example-polar.html` |  |
-| **Loop** `loop` | Reinforcing cycle; the last step feeds the first | [type-loop.md](type-loop.md) ~3.1k · `example-loop.html` |  |
+| **Timeline** `timeline` | Events positioned in time | [type-timeline.md](type-timeline.md) ~0.4k · `example-timeline.html` | tasks with durations → gantt |
+| **Swimlane** `swimlane` | Cross-functional process with handoffs | [type-swimlane.md](type-swimlane.md) ~0.3k · `example-swimlane.html` |  |
+| **Quadrant** `quadrant` | Two-axis positioning / prioritization | [type-quadrant.md](type-quadrant.md) ~0.6k · `example-quadrant.html` |  |
+| **Radar / Spider** `radar` | Multiple entities scored across 3–5 quantitative criteria | [type-radar.md](type-radar.md) ~0.5k · `example-radar.html` |  |
+| **Polar chart** `polar` | One series across cyclic categories; angle = category, radius = magnitude | [type-polar.md](type-polar.md) ~1k · `example-polar.html` |  |
+| **Loop** `loop` | Reinforcing cycle; the last step feeds the first | [type-loop.md](type-loop.md) ~0.7k · `example-loop.html` |  |
 | **Nested** `nested` | Hierarchy through containment / scope | [type-nested.md](type-nested.md) ~0.3k · `example-nested.html` |  |
-| **Tree** `tree` | Parent → children relationships | [type-tree.md](type-tree.md) ~0.4k · `example-tree.html` | people/teams → org-chart; many-to-many deps → dependency |
-| **Org chart** `org-chart` | Human/agent/team ownership, reporting, routing, escalation | [type-org-chart.md](type-org-chart.md) ~0.7k · `example-org-chart.html` |  |
-| **Layer stack** `layers` | Stacked abstraction levels | [type-layers.md](type-layers.md) ~0.4k · `example-layers.html` |  |
-| **Exploded axonometric** `exploded` | Parts of one object pulled apart along one axis: teardown, assembly order | [type-exploded.md](type-exploded.md) ~2.7k · `example-exploded.html` |  |
-| **Axonometric plan** `axonometric-plan` | One floor or site seen from above at an angle | [type-axonometric-plan.md](type-axonometric-plan.md) ~1.7k · `example-axonometric-plan.html` |  |
-| **Venn** `venn` | Overlap between sets | [type-venn.md](type-venn.md) ~0.4k · `example-venn.html` |  |
-| **Pyramid / funnel** `pyramid` | Ranked hierarchy or conversion drop-off | [type-pyramid.md](type-pyramid.md) ~0.4k · `example-pyramid.html` |  |
-| **Bar chart** `bar` | Quantitative comparison across categories | [type-bar.md](type-bar.md) ~3.5k · `example-bar.html` |  |
-| **Waterfall** `waterfall` | A start total bridged to an end total by signed contributions | [type-waterfall.md](type-waterfall.md) ~2.3k · `example-waterfall.html` |  |
-| **Treemap** `treemap` | Part-of-whole where relative sizes are the story | [type-treemap.md](type-treemap.md) ~4.4k · `example-treemap.html` |  |
-| **Heatmap** `heatmap` | Cross-tabulated data; fill encodes value per cell | [type-heatmap.md](type-heatmap.md) ~1.8k · `example-heatmap.html` |  |
-| **Line chart** `line` | Trends over time; slopegraph, ridgeline, streamgraph, bump variants | [type-line.md](type-line.md) ~10.8k · `example-line.html` |  |
-| **Gantt** `gantt` | Tasks and phases on a timeline | [type-gantt.md](type-gantt.md) ~0.6k · `example-gantt.html` |  |
-| **Scatter plot** `scatter` | Correlation or distribution; bubble and beeswarm variants | [type-scatter.md](type-scatter.md) ~5.1k · `example-scatter.html` |  |
-| **High-Level** `high-level` | End-to-end data stack on a container cluster | [type-high-level.md](type-high-level.md) ~7k · `example-high-level.html` |  |
-| **Process** `process` | Multi-actor sequential process with data handoffs | [type-process.md](type-process.md) ~7k · `example-process.html` |  |
-| **Medallion** `medallion` | Multi-tier data storage with quality levels and access policies | [type-medallion.md](type-medallion.md) ~5.5k · `example-medallion.html` |  |
-| **Data flow** `data-flow` | Role-scoped data flow: who does what at each pipeline step | [type-data-flow.md](type-data-flow.md) ~5.2k · `example-data-flow.html` |  |
-| **DP integration** `dp-integration` | Integration topology of a data platform — sources → core → consumers | [type-dp-integration.md](type-dp-integration.md) ~5.5k · `example-dp-integration.html` |  |
-| **DP security matrix** `dp-security-matrix` | Per-role / per-component access permissions matrix | [type-dp-security-matrix.md](type-dp-security-matrix.md) ~4.7k · `example-dp-security-matrix.html` |  |
-| **Sankey** `sankey` | A quantity splitting and merging across stages; band width = amount | [type-sankey.md](type-sankey.md) ~2.2k · `example-sankey.html` |  |
-| **Fishbone** `fishbone` | Causes of one observed effect, grouped by category | [type-fishbone.md](type-fishbone.md) ~1.4k · `example-fishbone.html` |  |
-| **Wardley map** `wardley` | Value chain against evolution — build, buy, what is moving | [type-wardley.md](type-wardley.md) ~1.4k · `example-wardley.html` |  |
-| **Kanban** `kanban` | Work-in-progress by state, with WIP limits and blocked items | [type-kanban.md](type-kanban.md) ~1.1k · `example-kanban.html` |  |
-| **User journey** `journey` | What a person does across stages of an experience, and how it feels | [type-journey.md](type-journey.md) ~1.3k · `example-journey.html` |  |
-| **Service blueprint** `service-blueprint` | What the customer sees vs what staff and systems do behind it, stage by stage, split by a line of visibility | [type-service-blueprint.md](type-service-blueprint.md) ~1.9k · `example-service-blueprint.html` | how it feels per stage → journey; team handoffs without a customer view → swimlane |
+| **Tree** `tree` | Parent → children relationships | [type-tree.md](type-tree.md) ~0.3k · `example-tree.html` | people/teams → org-chart; many-to-many deps → dependency |
+| **Org chart** `org-chart` | Human/agent/team ownership, reporting, routing, escalation | [type-org-chart.md](type-org-chart.md) ~0.3k · `example-org-chart.html` |  |
+| **Layer stack** `layers` | Stacked abstraction levels | [type-layers.md](type-layers.md) ~0.2k · `example-layers.html` |  |
+| **Exploded axonometric** `exploded` | Parts of one object pulled apart along one axis: teardown, assembly order | [type-exploded.md](type-exploded.md) ~1.3k · `example-exploded.html` |  |
+| **Axonometric plan** `axonometric-plan` | One floor or site seen from above at an angle | [type-axonometric-plan.md](type-axonometric-plan.md) ~0.8k · `example-axonometric-plan.html` |  |
+| **Venn** `venn` | Overlap between sets | [type-venn.md](type-venn.md) ~0.3k · `example-venn.html` |  |
+| **Pyramid / funnel** `pyramid` | Ranked hierarchy or conversion drop-off | [type-pyramid.md](type-pyramid.md) ~0.3k · `example-pyramid.html` |  |
+| **Bar chart** `bar` | Quantitative comparison across categories | [type-bar.md](type-bar.md) ~1.4k · `example-bar.html` |  |
+| **Waterfall** `waterfall` | A start total bridged to an end total by signed contributions | [type-waterfall.md](type-waterfall.md) ~0.8k · `example-waterfall.html` |  |
+| **Treemap** `treemap` | Part-of-whole where relative sizes are the story | [type-treemap.md](type-treemap.md) ~1.3k · `example-treemap.html` |  |
+| **Heatmap** `heatmap` | Cross-tabulated data; fill encodes value per cell | [type-heatmap.md](type-heatmap.md) ~0.6k · `example-heatmap.html` |  |
+| **Line chart** `line` | Trends over time; slopegraph, ridgeline, streamgraph, bump variants | [type-line.md](type-line.md) ~2.3k · `example-line.html` |  |
+| **Gantt** `gantt` | Tasks and phases on a timeline | [type-gantt.md](type-gantt.md) ~0.3k · `example-gantt.html` |  |
+| **Scatter plot** `scatter` | Correlation or distribution; bubble and beeswarm variants | [type-scatter.md](type-scatter.md) ~1.4k · `example-scatter.html` |  |
+| **High-Level** `high-level` | End-to-end data stack on a container cluster | [type-high-level.md](type-high-level.md) ~2.6k · `example-high-level.html` |  |
+| **Process** `process` | Multi-actor sequential process with data handoffs | [type-process.md](type-process.md) ~1.9k · `example-process.html` |  |
+| **Medallion** `medallion` | Multi-tier data storage with quality levels and access policies | [type-medallion.md](type-medallion.md) ~1.5k · `example-medallion.html` |  |
+| **Data flow** `data-flow` | Role-scoped data flow: who does what at each pipeline step | [type-data-flow.md](type-data-flow.md) ~1.5k · `example-data-flow.html` |  |
+| **DP integration** `dp-integration` | Integration topology of a data platform — sources → core → consumers | [type-dp-integration.md](type-dp-integration.md) ~1.6k · `example-dp-integration.html` |  |
+| **DP security matrix** `dp-security-matrix` | Per-role / per-component access permissions matrix | [type-dp-security-matrix.md](type-dp-security-matrix.md) ~1.3k · `example-dp-security-matrix.html` |  |
+| **Sankey** `sankey` | A quantity splitting and merging across stages; band width = amount | [type-sankey.md](type-sankey.md) ~0.7k · `example-sankey.html` |  |
+| **Fishbone** `fishbone` | Causes of one observed effect, grouped by category | [type-fishbone.md](type-fishbone.md) ~0.5k · `example-fishbone.html` |  |
+| **Wardley map** `wardley` | Value chain against evolution — build, buy, what is moving | [type-wardley.md](type-wardley.md) ~0.4k · `example-wardley.html` |  |
+| **Kanban** `kanban` | Work-in-progress by state, with WIP limits and blocked items | [type-kanban.md](type-kanban.md) ~0.3k · `example-kanban.html` |  |
+| **User journey** `journey` | What a person does across stages of an experience, and how it feels | [type-journey.md](type-journey.md) ~0.4k · `example-journey.html` |  |
+| **Service blueprint** `service-blueprint` | What the customer sees vs what staff and systems do behind it, stage by stage, split by a line of visibility | [type-service-blueprint.md](type-service-blueprint.md) ~0.7k · `example-service-blueprint.html` | how it feels per stage → journey; team handoffs without a customer view → swimlane |
 | **Section** `section` | One path cut open like a building section, to scale: a datum line, storeys above and below it sized by a measured value, parallel rooms sharing a floor | [type-section.md](type-section.md) ~2.5k · `example-section.html` | equal bands with no quantity → layers; signed steps of one running total → waterfall |
-| **Deployment** `deployment` | Where software runs — zones, hosts, artifacts, replicas, ports | [type-deployment.md](type-deployment.md) ~1.1k · `example-deployment.html` |  |
-| **Dependency graph** `dependency` | What depends on what, with fan-in and cycles | [type-dependency.md](type-dependency.md) ~1k · `example-dependency.html` |  |
-| **UML class** `uml-class` | Classes with operations, inheritance, composition | [type-uml-class.md](type-uml-class.md) ~1.2k · `example-uml-class.html` |  |
-| **Story map** `story-map` | Narrative backbone sliced into releases, with the cut line | [type-story-map.md](type-story-map.md) ~1.2k · `example-story-map.html` |  |
-| **Database schema** `db-schema` | Physical tables: SQL types, constraints, indexes, column-level FKs | [type-db-schema.md](type-db-schema.md) ~1.2k · `example-db-schema.html` |  |
+| **Deployment** `deployment` | Where software runs — zones, hosts, artifacts, replicas, ports | [type-deployment.md](type-deployment.md) ~0.4k · `example-deployment.html` |  |
+| **Dependency graph** `dependency` | What depends on what, with fan-in and cycles | [type-dependency.md](type-dependency.md) ~0.4k · `example-dependency.html` |  |
+| **UML class** `uml-class` | Classes with operations, inheritance, composition | [type-uml-class.md](type-uml-class.md) ~0.5k · `example-uml-class.html` |  |
+| **Story map** `story-map` | Narrative backbone sliced into releases, with the cut line | [type-story-map.md](type-story-map.md) ~0.4k · `example-story-map.html` |  |
+| **Database schema** `db-schema` | Physical tables: SQL types, constraints, indexes, column-level FKs | [type-db-schema.md](type-db-schema.md) ~0.4k · `example-db-schema.html` |  |
 | **Trace waterfall** `trace` | One request or agent run as nested spans on a clock, with the critical path | [type-trace.md](type-trace.md) ~0.7k · `example-trace.html` | planned work → gantt; signed steps of a total → waterfall; who calls whom → sequence |
 | **Event model** `event-model` | Screens, commands, events and views on one left-to-right strip | [type-event-model.md](type-event-model.md) ~0.6k · `example-event-model.html` | messages with returns → sequence; states of one object → state; steps by person → swimlane |
 | **Bowtie** `bowtie` | One unwanted event with its threats, barriers and consequences | [type-bowtie.md](type-bowtie.md) ~0.8k · `example-bowtie.html` | causes by category → fishbone; AND/OR combinations → tree; risks ranked → heatmap |

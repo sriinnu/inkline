@@ -1,72 +1,40 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>One loop keeps the tank at 60%</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #1b2733;
-      --color-ink:     #f7f5f0;
-      --color-muted:   #c3c8cc;
-      --color-accent:  #4cc4ad;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">P&ID · Inkline</p>
-    <h1>One loop keeps the tank at 60%</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>One loop keeps the tank at 60%</h1>
+      <p class="kicker">P&ID (sample, not reviewed by a specialist)</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 492" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pid-dark-title pid-dark-desc">
         <title id="pid-dark-title">One loop keeps the tank at 60%</title>
-        <desc id="pid-dark-desc">Feed enters a buffer tank, a pump sends product out, and level controller LIC-101 reads transmitter LT-101 and moves valve LV-101 to hold the tank at 60%.</desc>
+        <desc id="pid-dark-desc">Feed enters a buffer tank, a pump sends product out, and level controller LIC-101 reads transmitter LT-101 and moves valve LV-101 to hold the tank at 60%. Sample figure, not reviewed by a specialist.</desc>
         <defs>
           <marker id="pid-dark-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4cc4ad"/></marker>
           <marker id="pid-dark-m-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f7f5f0"/></marker>
@@ -89,52 +57,52 @@
         <path d="M 289 172 H 407 V 264 A 31 31 0 0 1 376 295 H 320 A 31 31 0 0 1 289 264 Z" fill="rgba(139,156,240,0.10)"/>
         <line x1="289" y1="172" x2="407" y2="172" stroke="#8b9cf0" stroke-width="1"/>
         <text x="348" y="224" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Buffer tank</text>
-        <text x="348" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">T-101 · 20 m³</text>
+        <text x="348" y="240" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">T-101 · 20 m³</text>
         <path d="M 190 135 L 218 153 L 218 135 L 190 153 Z" fill="#263646" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round" data-tag="HV-101"/>
         <line x1="204" y1="144" x2="204" y2="126" stroke="#f7f5f0" stroke-width="1.4"/>
         <line x1="194" y1="126" x2="214" y2="126" stroke="#f7f5f0" stroke-width="1.4"/>
-        <text x="204" y="172" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">HV-101</text>
+        <text x="204" y="172" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">HV-101</text>
         <path d="M 410 47 L 438 65 L 438 47 L 410 65 Z" fill="#263646" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round" data-tag="PSV-103"/>
         <path d="M 424 56 L 424 46 L 418 43 L 430 39 L 418 35 L 430 31 L 424 28" fill="none" stroke="#f7f5f0" stroke-width="1.2" stroke-linejoin="round"/>
-        <text x="424" y="84" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">PSV-103</text>
+        <text x="424" y="84" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">PSV-103</text>
         <circle cx="472" cy="352" r="24" fill="#263646" stroke="#f7f5f0" stroke-width="1.6" data-tag="P-101"/>
         <path d="M 462 338 L 496 352 L 462 366 Z" fill="none" stroke="#f7f5f0" stroke-width="1.3" stroke-linejoin="round"/>
         <text x="472" y="396" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Product pump</text>
-        <text x="472" y="412" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">P-101 · 15 m³/h</text>
+        <text x="472" y="412" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">P-101 · 15 m³/h</text>
         <path d="M 690 343 L 718 361 L 718 343 L 690 361 Z" fill="rgba(76,196,173,0.14)" stroke="#4cc4ad" stroke-width="1.4" stroke-linejoin="round" data-tag="LV-101"/>
         <line x1="704" y1="352" x2="704" y2="332" stroke="#4cc4ad" stroke-width="1.4"/>
         <path d="M 690 332 A 14 14 0 0 1 718 332 Z" fill="rgba(76,196,173,0.14)" stroke="#4cc4ad" stroke-width="1.4" stroke-linejoin="round"/>
-        <text x="704" y="380" fill="#4cc4ad" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">LV-101</text>
-        <text x="704" y="392" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">fails closed</text>
+        <text x="704" y="380" fill="#4cc4ad" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">LV-101</text>
+        <text x="704" y="392" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">fails closed</text>
         <circle cx="504" cy="200" r="22" fill="#1b2733"/>
         <circle cx="504" cy="200" r="22" fill="rgba(76,196,173,0.10)" stroke="#4cc4ad" stroke-width="1.3" data-tag="LT-101" data-mount="field"/>
-        <text x="504" y="196" fill="#4cc4ad" font-size="10" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">LT</text>
-        <text x="504" y="212" fill="#4cc4ad" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">101</text>
+        <text x="504" y="196" fill="#4cc4ad" font-size="10" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">LT</text>
+        <text x="504" y="212" fill="#4cc4ad" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">101</text>
         <circle cx="704" cy="200" r="22" fill="#1b2733"/>
         <circle cx="704" cy="200" r="22" fill="rgba(76,196,173,0.10)" stroke="#4cc4ad" stroke-width="1.3" data-tag="LIC-101" data-mount="panel"/>
         <line x1="682" y1="200" x2="726" y2="200" stroke="#4cc4ad" stroke-width="1"/>
-        <text x="704" y="196" fill="#4cc4ad" font-size="10" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">LIC</text>
-        <text x="704" y="212" fill="#4cc4ad" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">101</text>
+        <text x="704" y="196" fill="#4cc4ad" font-size="10" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">LIC</text>
+        <text x="704" y="212" fill="#4cc4ad" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">101</text>
         <circle cx="600" cy="282" r="22" fill="#1b2733"/>
         <circle cx="600" cy="282" r="22" fill="#263646" stroke="#f7f5f0" stroke-width="1.3" data-tag="PI-102" data-mount="field"/>
-        <text x="600" y="278" fill="#f7f5f0" font-size="10" font-weight="600" font-family="'IBM Plex Mono', monospace" text-anchor="middle">PI</text>
-        <text x="600" y="294" fill="#f7f5f0" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">102</text>
+        <text x="600" y="278" fill="#f7f5f0" font-size="10" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">PI</text>
+        <text x="600" y="294" fill="#f7f5f0" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">102</text>
         <text x="740" y="196" fill="#4cc4ad" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Level controller</text>
-        <text x="740" y="212" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">holds the tank at 60%</text>
+        <text x="740" y="212" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">holds the tank at 60%</text>
         <text x="40" y="140" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-tag="FEED">Feed</text>
-        <text x="40" y="154" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">DN80, 6 bar</text>
+        <text x="40" y="154" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">DN80, 6 bar</text>
         <text x="884" y="348" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-tag="PRODUCT">Product</text>
-        <text x="884" y="362" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">DN50</text>
+        <text x="884" y="362" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">DN50</text>
         <text x="516" y="52" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start" data-tag="FLARE">To flare</text>
-        <text x="516" y="66" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">set at 8 bar</text>
+        <text x="516" y="66" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">set at 8 bar</text>
         </g>
         <line x1="40" y1="436" x2="960" y2="436" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
-        <text x="40" y="460" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="460" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <line x1="120" y1="457" x2="144" y2="457" stroke="#f7f5f0" stroke-width="2"/>
         <text x="152" y="460" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Pipe</text>
         <line x1="197.6" y1="457" x2="221.6" y2="457" stroke="#c3c8cc" stroke-width="1.4" stroke-dasharray="5,4"/>
         <text x="229.6" y="460" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Signal</text>
-        <path d="M 284 448 L 312 466 L 312 448 L 284 466 Z" fill="#263646" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round"/>
+        <polygon points="284,448 312,466 312,448 284,466" fill="#263646" stroke="#f7f5f0" stroke-width="1.4" stroke-linejoin="round"/>
         <text x="318" y="460" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Valve</text>
         <circle cx="381" cy="457" r="8" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
         <text x="401" y="460" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Instrument in the field</text>
@@ -144,7 +112,7 @@
         <rect x="707.8" y="451" width="24" height="12" rx="2" fill="rgba(76,196,173,0.10)" stroke="#4cc4ad" stroke-width="1"/>
         <text x="739.8" y="460" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Level loop 101</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

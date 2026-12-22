@@ -11,8 +11,14 @@ allowed-tools:
   - Agent
 ---
 
-Diagram the repository at `$1` (default: the current working directory) following [`skills/inkline/references/from-repo.md`](../skills/inkline/references/from-repo.md). Treat that reference as the source of truth.
+Draw the repository at `$1` (the current working directory if none is given) as a small set of diagrams: an overview, then detail views.
 
-Full argument string: `$ARGUMENTS`
+Read [`from-repo.md`](../skills/inkline/references/from-repo.md) and follow it. It holds the rules; this file only routes to them.
 
-Map first, propose the diagram set and wait for the user to confirm, then draw with `skills/inkline/scripts/inkline_draw.py`. Never open `.env` files or secrets; record config by variable name only. Mark every hop as verified (file:line), documented, or inferred.
+Arguments as typed: `$ARGUMENTS`
+
+1. Map the code before you draw.
+2. Propose the set of diagrams and wait for the user to agree.
+3. Draw with `skills/inkline/scripts/inkline_draw.py`.
+
+Never open `.env` files or secrets; name a setting by its variable only. Label every hop verified (with `file:line`), documented or inferred.

@@ -148,7 +148,7 @@ python scripts/package-skill.py   # writes dist/inkline-skill.zip
 
 Then in claude.ai open **Settings → Capabilities → Skills** and upload `dist/inkline-skill.zip` as a new skill. Skills are per account, so one upload covers both chat and Cowork.
 
-The upload accepts at most 200 files, so the zip leaves out the pre-rendered dark, full and animated examples;
+The upload accepts at most 200 files, so the zip leaves out the gallery and the examples that the picker does not load;
 the templates stay, so every variant can still be drawn. There are no slash commands here: ask in chat, for example
 *"draw an architecture diagram of …"*. The diagram itself is HTML/SVG and works fully; exports that need
 Playwright (PNG, PDF, carousel) do not run in claude.ai.
@@ -250,5 +250,5 @@ updates every local agent at once; claude.ai always needs the zip re-uploaded by
 | The skill appears twice | Two install routes for one host (see §1). Uninstall one |
 | ribhu lists the skill as *held* | Run `/skills allow inkline` (needed again after every update) |
 | PNG export says Playwright is missing | Install it (§1). SVG export works without it |
-| Fonts look different offline | Diagrams load Fraunces and IBM Plex from Google Fonts. Ask for *"system fonts"* for offline output |
+| Fonts look different offline | Diagrams load Fraunces and IBM Plex Sans from Google Fonts, and Paper Mono from jsDelivr. Ask for *"system fonts"* for offline output |
 | Something else | Run the doctor command for your host (`/inkline:doctor`, `/doctor`, `/inkline-doctor`) and share its output |

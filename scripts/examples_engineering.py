@@ -163,16 +163,16 @@ def quantum(g):
 
 
 SPECS = [
-    Spec("pid", "P&ID", "One loop keeps the tank at 60%", "Feed enters a buffer tank, a pump sends product out, and level controller LIC-101 reads transmitter LT-101 and moves valve LV-101 to hold the tank at 60%.",
+    Spec("pid", "P&ID (sample, not reviewed by a specialist)", "One loop keeps the tank at 60%", "Feed enters a buffer tank, a pump sends product out, and level controller LIC-101 reads transmitter LT-101 and moves valve LV-101 to hold the tank at 60%. Sample figure, not reviewed by a specialist.",
          492, pid, "Solid lines carry liquid, dashed lines carry signals. Follow loop 101 from the tank to the transmitter, the controller and the valve.",
-         [("Loop 101", "coral", "Measure, decide, move", "LT-101 reads the level, LIC-101 compares it with 60%, LV-101 opens or closes."), ("If air fails", "ink", "LV-101 closes", "Product stops and the tank fills until someone closes HV-101 by hand."),
+         [("Loop 101", "accent", "Measure, decide, move", "LT-101 reads the level, LIC-101 compares it with 60%, LV-101 opens or closes."), ("If air fails", "ink", "LV-101 closes", "Product stops and the tank fills until someone closes HV-101 by hand."),
           ("Not shown", "muted", "Trips, alarms, minimum flow", "A real tank needs a high-level alarm and the pump a way to run when LV-101 is shut.")], "Sample drawing. Not for construction."),
-    Spec("single-line", "Electrical single-line", "The battery keeps the site inside its transformer", "A 630 kVA transformer feeds a 400 V busbar with solar, battery, EV charging and building feeders; the battery cuts the 750 kW peak to 500 kW.",
+    Spec("single-line", "Electrical single-line (sample, not reviewed by a specialist)", "The battery keeps the site inside its transformer", "A 630 kVA transformer feeds a 400 V busbar with solar, battery, EV charging and building feeders; the battery cuts the 750 kW peak to 500 kW. Sample figure, not reviewed by a specialist.",
          512, single_line, "One line stands for all three phases. Every feeder leaves the busbar through its own breaker.",
-         [("Peak", "coral", "750 kW without the battery", "That is 120 kW more than the transformer can carry."), ("Solar", "ink", "Not counted on", "The peak comes on winter evenings, so its 300 kW is left out."),
+         [("Peak", "accent", "750 kW without the battery", "That is 120 kW more than the transformer can carry."), ("Solar", "ink", "Not counted on", "The peak comes on winter evenings, so its 300 kW is left out."),
           ("Assumption", "muted", "Battery charged, power factor 1", "500 kWh covers two hours of peak. At 0.95 the net 500 kW is 526 kVA, still inside.")], "Sample site. Not for construction."),
     Spec("quantum-circuit", "Quantum circuit", "Teleporting one qubit's state", "Two qubits are entangled, the first two are measured, and the two measured bits decide which corrections turn the third qubit into the original state.",
          424, quantum, "Time runs left to right. Single lines are qubits, double lines are the ordinary bits left after measurement.",
-         [("Corrections", "coral", "X, then Z", "Each runs only when its measured bit is 1."), ("Cost", "ink", "Two ordinary bits", "They must be sent, so nothing travels faster than light."),
+         [("Corrections", "accent", "X, then Z", "Each runs only when its measured bit is 1."), ("Cost", "ink", "Two ordinary bits", "They must be sent, so nothing travels faster than light."),
           ("No copy", "muted", "q0 is used up", "Measuring destroys the original, so there is only ever one.")], "Standard teleportation circuit"),
 ]

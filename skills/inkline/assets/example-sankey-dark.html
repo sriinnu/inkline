@@ -1,150 +1,91 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CI compute budget · Sankey</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Where a house's electricity ends up</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #1b2733;
-      --color-ink:     #f7f5f0;
-      --color-muted:   #c3c8cc;
-      --color-accent:  #4cc4ad;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Sankey · Inkline</p>
-    <h1>CI compute budget · a month of pipeline minutes</h1>
-
-    <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sankey-dark-title sankey-dark-desc">
-      <title id="sankey-dark-title">CI compute budget · a month of pipeline minutes</title>
-      <desc id="sankey-dark-desc">Sankey diagram showing 12,000 monthly CI minutes splitting into unit test, E2E, build, and lint stages, then merging into passed, failed, and flaked outcomes, with the flaky-rerun path highlighted as the one accent flow.</desc>
-
-      <rect width="100%" height="100%" fill="#1b2733"/>
-
-      <!-- Column headers -->
-      <text x="124" y="76" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">BUDGET</text>
-      <text x="504" y="76" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">TEST STAGE</text>
-      <text x="884" y="76" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">OUTCOME</text>
-
-      <!-- Ribbons: col1 -> col2. Both control points sit on the midpoint x, so every band
-           meets its node bar horizontally at each end rather than arriving at a slant. -->
-      <path d="M132,120 C316,120 316,120 500,120 L500,224 C316,224 316,224 132,224 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M132,224 C316,224 316,256 500,256 L500,336 C316,336 316,304 132,304 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M132,304 C316,304 316,368 500,368 L500,408 C316,408 316,344 132,344 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M132,344 C316,344 316,440 500,440 L500,456 C316,456 316,360 132,360 Z" fill="rgba(195,200,204,0.22)"/>
-
-      <!-- Ribbons: col2 -> col3, ordinary. Each source stacks its outgoing bands in target
-           order and each target stacks its incoming bands in source order, which is what
-           keeps every bar exactly saturated. Four sources feeding three outcomes cannot be
-           drawn crossing-free; what remains is the minimum. -->
-      <path d="M512,136 C696,136 696,148 880,148 L880,236 C696,236 696,224 512,224 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M512,260 C696,260 696,236 880,236 L880,312 C696,312 696,336 512,336 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M512,368 C696,368 696,312 880,312 L880,328 C696,328 696,384 512,384 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M512,384 C696,384 696,344 880,344 L880,368 C696,368 696,408 512,408 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M512,440 C696,440 696,328 880,328 L880,336 C696,336 696,448 512,448 Z" fill="rgba(195,200,204,0.22)"/>
-      <path d="M512,448 C696,448 696,368 880,368 L880,376 C696,376 696,456 512,456 Z" fill="rgba(195,200,204,0.22)"/>
-
-      <!-- Ribbons: col2 -> col3, flaky-rerun path (the one accent flow) -->
-      <path d="M512,120 C696,120 696,120 880,120 L880,136 C696,136 696,136 512,136 Z" fill="rgba(76,196,173,0.28)"/>
-      <path d="M512,256 C696,256 696,136 880,136 L880,140 C696,140 696,260 512,260 Z" fill="rgba(76,196,173,0.28)"/>
-
-      <!-- Nodes -->
-      <rect x="120" y="120" width="12" height="240" fill="#f7f5f0"/>
-      <rect x="500" y="120" width="12" height="104" fill="#f7f5f0"/>
-      <rect x="500" y="256" width="12" height="80" fill="#f7f5f0"/>
-      <rect x="500" y="368" width="12" height="40" fill="#f7f5f0"/>
-      <rect x="500" y="440" width="12" height="16" fill="#f7f5f0"/>
-      <rect x="880" y="120" width="12" height="20" fill="#f7f5f0"/>
-      <rect x="880" y="148" width="12" height="188" fill="#f7f5f0"/>
-      <rect x="880" y="344" width="12" height="32" fill="#f7f5f0"/>
-
-      <!-- Labels: column 1, outside, anchored end -->
-      <text x="104" y="236" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">CI minutes</text>
-      <text x="104" y="252" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end">12,000 min</text>
-
-      <!-- Labels: column 2, centred in the gutter above the bar, where the bands separate. -->
-
-      <text x="504" y="96" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Unit tests</text>
-      <text x="504" y="112" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">5,200 min</text>
-
-      <text x="504" y="236" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">E2E</text>
-      <text x="504" y="252" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">4,000 min</text>
-
-      <text x="504" y="348" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Build</text>
-      <text x="504" y="364" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2,000 min</text>
-
-      <text x="504" y="420" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Lint</text>
-      <text x="504" y="436" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">800 min</text>
-
-      <!-- Labels: column 3, outside, anchored start -->
-
-      <text x="908" y="124" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Flaked</text>
-      <text x="908" y="136" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="start">1,000 min</text>
-
-      <text x="908" y="236" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Passed</text>
-      <text x="908" y="252" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="start">9,400 min</text>
-
-      <text x="908" y="356" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Failed</text>
-      <text x="908" y="372" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="start">1,600 min</text>
-
-      <!-- Legend -->
-      <line x1="40" y1="492" x2="960" y2="492" stroke="rgba(247,245,240,0.10)" stroke-width="0.8"/>
-      <text x="40" y="508" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-      <rect x="40" y="520" width="16" height="8" fill="rgba(195,200,204,0.22)" stroke="#c3c8cc" stroke-width="1"/>
-      <text x="64" y="528" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Flow · stage routing</text>
-
-      <rect x="220" y="520" width="16" height="8" fill="rgba(76,196,173,0.28)" stroke="#4cc4ad" stroke-width="1"/>
-      <text x="244" y="528" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Flaked path · reruns</text>
-
-      <rect x="420" y="520" width="16" height="8" fill="#f7f5f0"/>
-      <text x="444" y="528" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Node · stage total</text>
-
-      <text x="600" y="528" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">Two coral ribbons — flaky reruns burn ~8% of the monthly CI budget.</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Where a house's electricity ends up</h1>
+      <p class="kicker">Sankey</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sankey-dark-title sankey-dark-desc">
+        <title id="sankey-dark-title">Where a house's electricity ends up</title>
+        <desc id="sankey-dark-desc">Sankey of 12,000 kWh a year: 7,600 from the grid and 4,400 from the roof run a heat pump, a car and everything else; 2,000 are lost as heat.</desc>
+        <rect width="100%" height="100%" fill="#1b2733"/>
+        <path d="M 192 108 C 343 108 343 92 494 92 L 494 156 C 343 156 343 172 192 172 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 192 172 C 343 172 343 244 494 244 L 494 292 C 343 292 343 220 192 220 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 192 220 C 343 220 343 364 494 364 L 494 404 C 343 404 343 260 192 260 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 192 316 C 343 316 343 156 494 156 L 494 196 C 343 196 343 356 192 356 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 192 380 C 343 380 343 404 494 404 L 494 428 C 343 428 343 404 192 404 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 506 184 C 657 184 657 364 808 364 L 808 376 C 657 376 657 196 506 196 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 506 244 C 657 244 657 276 808 276 L 808 336 C 657 336 657 304 506 304 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 506 304 C 657 304 657 376 808 376 L 808 388 C 657 388 657 316 506 316 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 506 364 C 657 364 657 200 808 200 L 808 248 C 657 248 657 412 506 412 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 506 412 C 657 412 657 388 808 388 L 808 404 C 657 404 657 428 506 428 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 506 92 C 657 92 657 108 808 108 L 808 200 C 657 200 657 184 506 184 Z" fill="rgba(195,200,204,0.18)"/>
+        <path d="M 192 356 C 343 356 343 292 494 292 L 494 316 C 343 316 343 380 192 380 Z" fill="rgba(76,196,173,0.28)"/>
+        <text x="186" y="48" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.14em">COMES FROM</text>
+        <text x="500" y="48" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.14em">RUNS THROUGH</text>
+        <text x="814" y="48" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle" letter-spacing="0.14em">ENDS AS</text>
+        <rect x="180" y="108" width="12" height="152" fill="#f7f5f0"/>
+        <text x="168" y="182" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Grid</text>
+        <text x="168" y="196" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">7,600</text>
+        <rect x="180" y="316" width="12" height="88" fill="#f7f5f0"/>
+        <text x="168" y="358" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Roof solar</text>
+        <text x="168" y="372" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">4,400</text>
+        <rect x="494" y="92" width="12" height="104" fill="#f7f5f0"/>
+        <text x="500" y="72" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Heat pump</text>
+        <text x="500" y="85" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">5,200</text>
+        <rect x="494" y="244" width="12" height="72" fill="#f7f5f0"/>
+        <text x="500" y="224" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Car</text>
+        <text x="500" y="237" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">3,600</text>
+        <rect x="494" y="364" width="12" height="64" fill="#f7f5f0"/>
+        <text x="500" y="344" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Everything else</text>
+        <text x="500" y="357" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">3,200</text>
+        <rect x="808" y="108" width="12" height="140" fill="#f7f5f0"/>
+        <text x="832" y="176" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Warm rooms, light</text>
+        <text x="832" y="190" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">7,000</text>
+        <rect x="808" y="276" width="12" height="60" fill="#f7f5f0"/>
+        <text x="832" y="304" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Kilometres</text>
+        <text x="832" y="318" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">3,000</text>
+        <rect x="808" y="364" width="12" height="40" fill="#f7f5f0"/>
+        <text x="832" y="382" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Lost as heat</text>
+        <text x="832" y="396" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">2,000</text>
+        <line x1="40" y1="476" x2="960" y2="476" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="500" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="493" width="16" height="8" fill="rgba(195,200,204,0.18)"/>
+        <text x="152" y="500" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Energy</text>
+        <rect x="208.4" y="493" width="16" height="8" fill="rgba(76,196,173,0.28)"/>
+        <text x="240.4" y="500" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Sunlight that charges the car</text>
+        <rect x="421" y="493" width="16" height="8" fill="#f7f5f0"/>
+        <text x="453" y="500" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Where it comes from, runs and ends</text>
+        <text x="500" y="524" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">12,000 KWH IN ONE YEAR, THE SAME TOTAL IN EVERY COLUMN. SAMPLE DATA</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

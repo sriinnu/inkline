@@ -1,220 +1,123 @@
 #!/usr/bin/env python3
-"""Adversarial tests for verify-axonometric-plan.py, both polarities.
-
-Per ADR 0005, a geometric contract is a checker plus fixtures that prove it
-fires when it should and stays quiet when it should not. Every mutation below
-still renders as a believable plan; the defects are geometric lies that only
-reprojection catches.
-
-Usage: python3 scripts/test-verify-axonometric-plan.py
-Exit: 0 all pass, 1 a case failed.
-"""
-
-from __future__ import annotations
-
-import importlib.util
+"""Cases for verify-axonometric-plan: a two-room plan, spoiled one way at a time."""
 import re
-import subprocess
 import sys
-import tempfile
-from pathlib import Path
 from decimal import Decimal
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CHECKER = ROOT / "scripts/verify-axonometric-plan.py"
-BUILDER = ROOT / "scripts/build-axonometric-plan-examples.py"
-ASSETS = ROOT / "skills/inkline/assets"
-OFFICE = ASSETS / "example-axonometric-plan.html"
-CAMPUS = ASSETS / "example-axonometric-plan-campus.html"
-SHIPPED = sorted(ASSETS.glob("example-axonometric-plan*.html"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from axonometry import Proj, Rect, prism  # noqa: E402
+from casekit import Cases  # noqa: E402
 
-
-def run(*args: str) -> tuple[int, str]:
-    result = subprocess.run([sys.executable, str(CHECKER), *args], capture_output=True,
-                            text=True, encoding="utf-8", errors="replace")
-    return result.returncode, (result.stdout or "") + (result.stderr or "")
+ISO = Proj(400, 100)
+PLATE, TOP = Rect(0, 0, 300, 240, 8), 8
 
 
-def builder():
-    spec = importlib.util.spec_from_file_location("build_axonometric_plan", BUILDER)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses resolve their module through sys.modules
-    spec.loader.exec_module(module)
-    return module
+def silhouette(rect, z, h):
+    return f'<path data-role="silhouette" d="{prism(ISO, rect, z, z + h)["sil"]}" fill="none"/>'
 
 
-def once(pattern, repl, source, flags=0):
-    out, n = re.subn(pattern, repl, source, count=1, flags=flags)
-    if n != 1:
-        raise AssertionError(f"mutation pattern did not match: {pattern}")
+def box(rect, h, z=TOP, kind="furniture", name=""):
+    named = f' data-name="{name}"' if name else ""
+    return (f'<g data-box data-rect="{rect.attr()}" data-z="{z}" data-h="{h}" data-kind="{kind}"{named}>'
+            f"{silhouette(rect, z, h)}</g>")
+
+
+DESK = box(Rect(20, 20, 60, 50), 30)
+SHELF = box(Rect(80, 20, 120, 50), 30)
+SHED = box(Rect(180, 40, 240, 100, 4), 30, kind="building", name="Shed")
+TREE = box(Rect(260, 200, 280, 220, 10), 10, z=TOP + 8, kind="tree")
+
+
+def room(name, rect):
+    return f'<g data-room data-name="{name}" data-rect="{rect.attr()}"></g>'
+
+
+def tag(name, at):
+    x, y = ISO.iso(*at)
+    return (f'<g data-role="tag" data-name="{name}" data-at="{" ".join(map(str, at))}">'
+            f'<rect x="{x - 30}" y="{y - 16}" width="60" height="16"/>'
+            f'<text data-role="name" x="{x}" y="{y}">{name}</text></g>')
+
+
+TAGS = {"Office": (60, 180, 8), "Lab": (230, 170, 8), "Shed": (210, 70, 38)}
+
+
+def plan(boxes=DESK + SHELF + SHED + TREE, **moved):
+    plate = (f'<g data-plate data-rect="{PLATE.attr()}" data-z="0" data-t="{TOP}">'
+             f"{silhouette(PLATE, 0, TOP)}</g>")
+    rooms = room("Office", Rect(0, 0, 150, 240)) + room("Lab", Rect(150, 0, 300, 240))
+    tags = "".join(tag(name, at) for name, at in {**TAGS, **moved}.items())
+    return (f'<!DOCTYPE html><html><body><svg viewBox="0 0 800 500"><g data-axo-plan data-origin="400 100">'
+            f"{plate}{rooms}{boxes}{tags}</g></svg></body></html>")
+
+
+def spoil(pattern, to, source=None):
+    out, n = re.subn(pattern, to, source or plan(), count=1, flags=re.S)
+    assert n == 1, f"nothing to spoil: {pattern}"
     return out
 
 
-def shift(delta):
-    return lambda m: f"{m.group(1)}{float(m.group(2)) + delta:g}"
+def add(delta):
+    return lambda m: f"{m[1]}{float(m[2]) + delta:g}"
 
 
-def main() -> int:
-    failures: list[str] = []
-    office = OFFICE.read_text(encoding="utf-8")
-    campus = CAMPUS.read_text(encoding="utf-8")
-    module = builder()
-
-    for path in SHIPPED:
-        code, output = run(str(path))
-        if code != 0:
-            failures.append(f"shipped example failed: {path.name}\n{output}")
-        else:
-            print(f"OK: shipped {path.name} passes")
-    code, output = run("--all")
-    if code != 0:
-        failures.append(f"--all failed on the shipped set\n{output}")
-    else:
-        print("OK: --all passes on the shipped set")
-
-    # Two tags on one spot: the real builder with Dorm A's tag moved onto Dorm B's.
-    plan = module.campus()
-    dorm_a = next(b for b in plan.boxes if b.name == "Dorm A")
-    dorm_b = next(b for b in plan.boxes if b.name == "Dorm B")
-    dorm_a.tag_at = (dorm_b.tag_at[0], dorm_b.tag_at[1] - 30)
-    body, vh = module.build_svg(plan, "light", False, "mutant")
-    sk = module.SKINS["light"]
-    crowded = module.MINIMAL.format(eyebrow=module.EYEBROW, title=plan.title, font=module.FONT_LINK, slug="mutant",
-                                    desc=plan.desc, vh=vh, body=body, **{k: sk[k] for k in ("paper", "ink", "muted", "accent")})
-
-    def build(plan):
-        body, vh = module.build_svg(plan, "light", False, "mutant")
-        return module.MINIMAL.format(eyebrow=module.EYEBROW, title=plan.title, font=module.FONT_LINK, slug="mutant",
-                                     desc=plan.desc, vh=vh, body=body, **{k: sk[k] for k in ("paper", "ink", "muted", "accent")})
-
-    # A room tag moved onto the next room, still centred on its own declared point.
-    office_plan = module.office()
-    next(r for r in office_plan.rooms if r.name == "Booth").tag_at = (40, 190)
-    wrong_room = build(office_plan)
-    # A building tag moved onto another roof.
-    site = module.campus()
-    next(b for b in site.boxes if b.name == "Labs").tag_at = (75, 70)
-    wrong_roof = build(site)
-
-    # A desk lifted 10 units off the floor, with a silhouette redrawn to match its new height,
-    # so floating is the only thing wrong with it.
-    origin = tuple(float(v) for v in re.search(r'data-axo-plan data-origin="([^"]+)"', office).group(1).split())
-    m = re.search(r'<g data-box data-rect="24 28 68 52 0" data-z="(\d+)" data-h="(\d+)"[^>]*><path data-role="silhouette" d="([^"]+)"', office)
-    z0, h = float(m.group(1)), float(m.group(2))
-    lifted = module.prism(module.Proj(*origin), module.Rect(24, 28, 68, 52, 0), z0 + 10, z0 + 10 + h)["sil"]
-    floating = office.replace(m.group(0), m.group(0).replace(f'data-z="{m.group(1)}"', f'data-z="{z0 + 10:g}"').replace(m.group(3), lifted), 1)
-
-    first_box = re.search(r'<g data-box [^>]*>.*?</g>', office, re.S).group(0)
-    booth_tag = re.search(r'<g data-role="tag" data-name="Booth".*?</g>', office, re.S).group(0)
-
-    # Inline SVG spans style the label without changing its visible name.
-    with tempfile.TemporaryDirectory(prefix="verify-label-spans-") as tmp:
-        for label, replacement in (
-            ("styled span", '<tspan font-weight="600">Open office</tspan>'),
-            ("mixed nested span text", 'Open <tspan>of<tspan>fi</tspan>ce</tspan>'),
-            ("undrawn title and desc", 'Open office<title>Open office tag</title><desc>Desks</desc>'),
-        ):
-            path = Path(tmp) / "label-span.html"
-            path.write_text(office.replace(">Open office</text>", ">" + replacement + "</text>", 1), encoding="utf-8")
-            code, output = run(str(path))
-            if code != 0:
-                failures.append(f"{label} failed: {output}")
-            else:
-                print(f"OK: {label} retains the declared name")
-
-    cases = {
-        "silhouette vertex moved": (
-            once(r'(data-box [^>]*><path data-role="silhouette" d="M )(-?\d+(?:\.\d+)?)', shift(3), office),
-            "silhouette vertex 0"),
-        "plate corner arc sweeps the wrong way": (
-            once(r'(data-plate [^>]*><path data-role="silhouette" d="M [^"]*?A \d+(?:\.\d+)? \d+(?:\.\d+)? 0 0 )1', r"\g<1>0", campus),
-            "corner arc flags"),
-        "box outside the plate": (
-            once(r'(data-plate data-rect="0 0 )360', r"\g<1>300", office),
-            "stands outside the plate"),
-        "two boxes share floor": (
-            once(r'(data-box data-rect=")24 28 68 52', r"\g<1>84 28 128 52", office),
-            "overlap on the plate"),
-        "box painted out of order": (
-            office.replace(first_box, "", 1).replace("</g>\n        <g data-role=\"tag\"", first_box + "</g>\n        <g data-role=\"tag\"", 1)
-            if office.count(first_box) == 1 else office,
-            "but painted after it"),
-        "tag off its plan point": (
-            once(r'(<g data-role="tag" data-name="Kitchen"[^>]*><rect x=")(-?\d+(?:\.\d+)?)', shift(10), office),
-            "its plan point projects to"),
-        "two tags overlap": (crowded, "overlap"),
-        "three-word tag": (
-            office.replace('data-name="Open office"', 'data-name="Open plan office"').replace(">Open office</text>", ">Open plan office</text>"),
-            "keep tags to one or two"),
-        "room with no tag": (office.replace(booth_tag, "", 1), "has 0 tags"),
-        "room with two tags": (office.replace(booth_tag, booth_tag + booth_tag, 1), "has 2 tags"),
-        "tag text disagrees with its name": (
-            once(r'(<g data-role="tag" data-name="Lobby".*?>)Lobby(</text>)', r"\1Foyer\2", office, re.S),
-            "disagrees with its data-name"),
-        "second focal element": (
-            once(r'(data-room data-name="Kitchen")', r"\1 data-focal", office),
-            "focal elements"),
-        "transform moves a box": (
-            once(r'(<g data-box )', r'\1transform="translate(0 -8)" ', office),
-            "carries transform="),
-        "style positions a box": (
-            once(r'(<g data-box )', r'\1style="translate: 0 -8px" ', office),
-            "carries style="),
-        "room tag on another room": (wrong_room, "must sit inside its room"),
-        "building tag on another roof": (wrong_roof, "must sit inside its roof"),
-        "box floating off the plate": (floating, "it must stand on the plate top"),
-        "silhouette missing": (
-            once(r'data-box ([^>]*)><path data-role="silhouette"', r'data-box \1><path data-role="outline"', office),
-            "has no data-role=silhouette"),
-    }
-
-    with tempfile.TemporaryDirectory() as tmp:
-        for name, (source, expect) in cases.items():
-            path = Path(tmp) / f"example-axonometric-plan-{re.sub(r'[^a-z]+', '-', name)}.html"
-            path.write_text(source, encoding="utf-8")
-            code, output = run(str(path))
-            if code == 0:
-                failures.append(f"mutation passed: {name}")
-            elif expect not in output:
-                failures.append(f"mutation {name!r} failed for the wrong reason (wanted {expect!r}):\n{output}")
-            else:
-                print(f"OK: fails on {name}")
-
-    # Standard SVG numeric spellings do not change the projected silhouette.
-    with tempfile.TemporaryDirectory(prefix="silhouette-numeric-") as tmp:
-        original = (ASSETS / "example-axonometric-plan-coffee-shop.html").read_text(encoding="utf-8")
-        for signed in (False, True):
-            def reencode_path(match):
-                def number(token):
-                    text = token.group(0)
-                    if text in ("0", "1"):
-                        return text  # SVG arc flags are single digits, not numbers.
-                    encoded = format(Decimal(text), "E")
-                    return ("+" if signed and not encoded.startswith("-") else "") + encoded
-                return match.group(1) + re.sub(r"-?\d+(?:\.\d+)?", number, match.group(2)) + match.group(3)
-            encoded = re.sub(r'(<path\b[^>]*?\bd=")([^"]+)(")', reencode_path, original)
-            path = Path(tmp) / "numeric.html"
-            path.write_text(encoded, encoding="utf-8")
-            code, output = run(str(path))
-            if code:
-                failures.append(f"valid scientific path spelling (signed={signed}) rejected: {output}")
-            else:
-                print(f"OK: scientific path spelling, signed={signed}")
-
-    code, _ = run()
-    if code != 2:
-        failures.append(f"usage error should exit 2, got {code}")
-    else:
-        print("OK: usage error exits 2")
-
-    if failures:
-        print("\nFAIL verify-axonometric-plan tests:")
-        for failure in failures:
-            print(f"  - {failure}")
-        return 1
-    print(f"\nOK: verify-axonometric-plan passes {len(SHIPPED)} shipped files and fails all {len(cases)} mutations")
-    return 0
+def scientific(source, sign):
+    """The same numbers in E notation; arc flags stay single digits."""
+    def number(m):
+        if m[0] in ("0", "1"):
+            return m[0]
+        word = format(Decimal(m[0]), "E")
+        return word if word.startswith("-") else sign + word
+    return re.sub(r'( d=")([^"]+)', lambda m: m[1] + re.sub(r"-?\d+(?:\.\d+)?", number, m[2]), source)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+NUMBER = r"(-?\d+(?:\.\d+)?)"
+OFFICE_TAG = re.search(r'<g data-role="tag" data-name="Office".*?</g>', plan())[0]
+t = Cases("verify-axonometric-plan")
+
+t.passes("an honest plan", plan())
+for case, shown in (("a styled span", '<tspan font-weight="600">Office</tspan>'),
+                    ("nested spans", "Of<tspan>fi<tspan>ce</tspan></tspan>"),
+                    ("a title and desc, which are not drawn", "Office<title>Tag</title><desc>Desks</desc>")):
+    t.passes(case + " keeps the tag's name", plan().replace(">Office</text>", f">{shown}</text>"))
+for sign in ("", "+"):
+    t.passes(f"path numbers in E notation {sign}", scientific(plan(), sign))
+
+for case, source, phrase in (
+    ("silhouette vertex moved", spoil(r'(data-box [^>]*><path [^>]*?d="M )' + NUMBER, add(3)),
+     "silhouette vertex 0"),
+    ("plate arc swept the wrong way", spoil(r'(data-plate [^>]*><path [^>]*?A [\d.]+ [\d.]+ 0 0 )1', r"\g<1>0"),
+     "corner arc flags"),
+    ("box outside the plate", spoil(r'(data-plate data-rect="0 0 )300', r"\g<1>200"), "stands outside the plate"),
+    ("two boxes share floor", spoil(r'(data-box data-rect=")80 20 120 50', r"\g<1>40 20 80 50"),
+     "overlap on the plate"),
+    ("box painted out of order", plan(SHELF + DESK + SHED + TREE), "but painted after it"),
+    ("tag off its plan point", spoil(r'(data-name="Lab" data-at[^>]*><rect x=")' + NUMBER, add(10)),
+     "its plan point projects to"),
+    ("two tags overlap", plan(Office=(200, 170, 8)), "overlap"),
+    ("three-word tag", plan().replace('data-name="Office"', 'data-name="Open plan office"').replace(
+        ">Office</text>", ">Open plan office</text>"), "keep tags to one or two"),
+    ("room with no tag", plan().replace(OFFICE_TAG, ""), "has 0 tags"),
+    ("room with two tags", plan().replace(OFFICE_TAG, OFFICE_TAG * 2), "has 2 tags"),
+    ("tag text disagrees with its name", spoil(r">Lab</text>", ">Foyer</text>"), "disagrees with its data-name"),
+    ("tag for nothing", spoil(r"(</g></svg>)", tag("Attic", (100, 200, 8)) + r"\1"), "names no room or building"),
+    ("room without a name", spoil(r'(data-room) data-name="Lab"', r"\1"), "no data-name"),
+    ("two focal elements", plan().replace("data-room ", "data-room data-focal "), "focal elements"),
+    ("transform on a box", spoil(r"(<g data-box )", r'\1transform="translate(0 -8)" '), "carries transform="),
+    ("style on a box", spoil(r"(<g data-box )", r'\1style="translate: 0 -8px" '), "carries style="),
+    ("room tag on another room", plan(Office=(250, 210, 8)), "must sit inside its room"),
+    ("building tag on another roof", plan(Shed=(100, 100, 38)), "must sit inside its roof"),
+    ("box floating off the plate", plan(box(Rect(20, 20, 60, 50), 30, z=TOP + 10) + SHELF + SHED + TREE),
+     "must stand on the plate top"),
+    ("silhouette missing", spoil(r'(data-box [^>]*><path data-role=)"silhouette"', r'\1"outline"'),
+     "no data-role=silhouette"),
+    ("height is not a number", spoil(r'data-h="30"', 'data-h="NaN"'), "needs a number"),
+    ("no plate", spoil(r"data-plate ", ""), "expected one <g data-plate>"),
+    ("no plan", spoil(r"data-axo-plan ", ""), "expected one <g data-axo-plan>"),
+):
+    t.fails(case, source, phrase)
+
+t.shipped()
+t.command()
+sys.exit(t.done())

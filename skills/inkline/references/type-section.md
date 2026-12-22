@@ -19,7 +19,7 @@
 - **Walls:** two solid `ink` walls, 6px, from roof slab to footing. The footing projects 12px past each wall.
 - **Rooms:** each storey is tiled left to right by 1–4 rooms. A room stands on its storey's floor and is its own value × scale tall. Above-grade rooms fill `base` (white); below-grade rooms take `ink @ 0.05`, the same "hidden work" tint the service blueprint uses below its visibility line.
 - **Slack:** the headroom over a shorter room is a dashed `ink @ 0.30` rectangle inset 4px, labelled `slack N ms` in mono 8 when it is at least 28px tall.
-- **Labels:** room name in IBM Plex Sans 600 12px, value in Plex Mono 9px `muted` one line below. A room under 40px tall prints both on one line (`Gateway auth · 28 ms`).
+- **Labels:** room name in IBM Plex Sans 600 12px, value in Paper Mono 9px `muted` one line below. A room under 40px tall prints both on one line (`Gateway auth · 28 ms`).
 - **Level markers:** in the left margin, one per floor line: the grade (`±0`) and each storey's far floor (the floor of the next storey up for `above`, the storey's own floor for `below`). A dotted extension line to the wall, a filled datum triangle at x=148, the level name in mono 8 `muted` above, the signed running total in mono 10 `ink` 600 below (`+144 ms`, `−248 ms`). Use the true minus sign.
 - **Scale bar and title block:** under the building. The scale bar alternates ink and base segments over a round length (100 ms). The title block names the cut (`SECTION A–A`), the subject, and the total, which equals the sum of every storey.
 - **Focal room (≤1):** the room the figure exists to show. Accent fill `rgba(13,122,106,0.12)` (dark: `rgba(76,196,173,0.18)`), accent stroke, accent label.
@@ -31,7 +31,7 @@ The site this was inspired by lets the reader move across an ink drawing and see
 
 - After the ink, add one `<g data-role="blueprint" class="bp" aria-hidden="true" clip-path="url(#<slug>-bp-closed)">`, where `<slug>-bp-closed` is a `clipPath` holding a zero-size rect. The presentation attribute keeps the layer **shut** wherever CSS does not run: SVG export, PNG export, feed readers.
 - Inside it, draw the construction drawing in the **dark skin tokens** (`paper #1b2733`, lines `rgba(247,245,240,0.70)`, a 20px grid at `0.10`): the same slabs and rooms as outlines, a room id and height in each room, a chain of storey dimension strings on the right, overall above- and below-grade dimensions, the detail parts dimensioned at the inset, and the datum in `accent`. Every dimension text carries `data-dim-of` and `data-value`.
-- After the blueprint, paint ten transparent hover bays (`class="bay bay-i"`, 100px wide, full height). CSS opens the lens over the hovered bay and its two neighbours: `.diagram-container:has(.bay-4:hover) .bp { clip-path: inset(0 40% 0 30%); }`.
+- After the blueprint, paint ten transparent hover bays (`class="bay bay-i"`, 100px wide, full height). CSS opens the lens over the hovered bay and its two neighbours: `.plate:has(.bay-4:hover) .bp { clip-path: inset(0 40% 0 30%); }`.
 - A labelled checkbox above the figure (`Show the whole blueprint`) sets `clip-path: none` for keyboard and touch readers. The bays are not focusable; the figure stays `role="img"`.
 - The ink layer of this variant may take the sketchy filter ([primitive-sketchy.md](primitive-sketchy.md)) on the structure group only, never on text: hand-drawn presentation drawing over a crisp construction drawing. That is the whole idea.
 
@@ -75,5 +75,5 @@ These rules are executable: `scripts/verify-section.py` reads the declarations a
 
 - `assets/example-section.html`: minimal light. *Where 428 ms goes: one checkout request, cut in section*. Grade is the network edge, 2 storeys above and 4 below, payments focal with Detail A (fraud score 120 of 180 ms).
 - `assets/example-section-dark.html`: minimal dark, same data.
-- `assets/example-section-full.html`: full editorial, with subtitle, three varied-width cards and a footer.
+- `assets/example-section-full.html`: full editorial, with subtitle, three remarks and a footer.
 - `assets/example-section-blueprint.html`: the blueprint lens. Sketchy ink on top, dimensioned blueprint underneath, no JavaScript.

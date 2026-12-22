@@ -1,60 +1,51 @@
-# Bar / Column Chart
+# Bar / column chart
 
-**Best for:** comparing discrete quantities across categories or time intervals — sprint velocity, monthly revenue, feature adoption, cohort counts. Use when each category has a single numeric value and the comparison between bars is the primary message — or, in the dumbbell variant below, exactly two values whose difference is the message.
+**Best for:** one value per category or period, where comparing the sizes is the message: story points per sprint, revenue per month, adoption per feature. The **dumbbell** variant compares exactly two values per category. Suits counts and quantities compared between cohorts, teams or time intervals.
 
-**See instead:** How one value is spread → **Distribution** (`type-distribution.md`).
+**Not this type:**
 
-## Layout conventions
+- A change over a continuous trend → **Line** (`type-line.md`).
+- How one value is spread → **Distribution** (`type-distribution.md`).
+- Signed steps from one total to another → **Waterfall** (`type-waterfall.md`).
+- Parts of a whole with many cells → **Treemap** (`type-treemap.md`).
 
-- **Orientation:** Vertical bars (columns) are default. Horizontal bars are appropriate when category labels are long or you have more than 8 categories.
-- **Plot area margins:** left 80px (y-axis labels), bottom 60px (x-axis labels), top 40px, right 40px — inside a `0 0 1000 500` viewBox.
-- **Bar count cap:** 4–8 bars. More than 8 → group into periods or split into two charts.
-- **Bar width:** ≥ 50% of the column pitch (the gap should never exceed the bar). Typical: pitch=110px, bar=72px.
-- **Y-axis gridlines:** 4–6 horizontal lines at regular intervals. Stroke `ink @ 0.08` (very faint), 0.8px. X-axis baseline at `ink @ 0.25`, 1px.
-- **Y-axis labels:** right-aligned `arrow-label` role 8px in `muted`, at x=72 (8px left of the plot area).
-- **X-axis labels:** centered below each bar, `node-name` role 11px 600 for category names.
-- **Value labels:** `arrow-label` role 8px above each bar. Focal bar label in `accent`; others in `muted`.
-- **Focal bar:** 1 bar max in accent fill/stroke. All others in `muted @ 0.15` fill + `muted` stroke.
-- **Y-axis line:** thin vertical `<line>` at x=80 from y=40 to y=420.
+## Layout
 
-### Bar element pattern
+- `viewBox="0 0 1000 520"`. Plot x 80 to 960, y 40 to 420.
+- 4 to 8 bars. Beyond that, group or split. Use horizontal bars when the labels are long.
+- Columns are at least half the pitch (the example: 80px on 124px).
+- The value axis starts at zero. 4 to 6 gridlines `ink @ 0.08`, axis and baseline `ink @ 0.25`. Tick labels in `arrow-label` 8px, right edge at x=72.
+- Category names in `node-name` 11px 600, centred under each bar. Do not rotate them past 45 degrees.
+- Every bar prints its value in `arrow-label` 8px above it.
+- One focal bar at most. No 3D or shadows.
+
+Each bar sits on a `paper` rect of the same size. The focal bar uses `accent @ 0.12`, `accent` stroke and an `accent` value.
 
 ```svg
-<!-- Opaque paper mask prevents bleed from background -->
-<rect x="X" y="Y" width="W" height="H" fill="{paper}"/>
-<!-- Bar body -->
-<rect x="X" y="Y" width="W" height="H" fill="{muted @ 0.15}" stroke="{muted}" stroke-width="1"/>
-<!-- Value label above bar -->
-<text x="X+W/2" y="Y-8" fill="{muted}" font-size="8" font-family="{arrow-label}" text-anchor="middle">VALUE</text>
+<rect x="99" y="192" width="72" height="228" fill="{paper}"/>
+<rect x="99" y="192" width="72" height="228" fill="{muted @ 0.15}" stroke="{muted}" stroke-width="1"/>
+<text x="135" y="184" fill="{muted}" font-size="8" font-family="{arrow-label}" text-anchor="middle">72</text>
 ```
-
-Focal bar: replace fill with `accent @ 0.12`, stroke with `accent`, label fill with `accent`.
 
 ## Pie and donut requests
 
-Inkline has no pie type: angles are hard to compare, and a sorted bar reads faster. Draw a pie or donut request as a horizontal bar chart sorted by value, with each share labeled as a percentage. For 2–4 shares of one whole, a single 100% stacked bar also works. Say in one line that the pie was drawn as bars and why.
+Inkline has no pie type, because angles are hard to compare. Draw the request as horizontal bars sorted by value, each labelled with its percentage. For 2 to 4 shares, one 100% stacked bar also works. Tell the user in one line that the pie became bars and why.
 
-## Anti-patterns
+## Grouped and stacked
 
-- More than 8 bars without grouping (illegible at normal scale).
-- Truncated y-axis (not starting at 0) — distorts the magnitude comparison.
-- Accent on more than 1 bar ("everything is important" = nothing is).
-- 3-D bar extrusion — no shadows, no depth.
-- Category labels rotated more than 45°; prefer short labels or horizontal chart instead.
+- **Grouped:** at most 2 series. `accent` for the primary, `series-1` for the other.
+- **Stacked:** `accent` for the focal segment, muted tints for the rest, total printed above each stack.
 
-## Variants
+## Dumbbell
 
-- **Grouped bars:** two bars per category, side by side. Use `accent` for the primary series and `series-1` for the secondary. Max 2 groups.
-- **Stacked bars:** segments stacked to total. Use `accent` for the focal segment; muted tints for others. Document the total at the top of each stack.
-- **Dumbbell:** one row per category, two dots on a single shared horizontal scale joined by a hairline. Use it for a two-state comparison where the *distance* between the ends is the message — before/after, two cohorts, target vs actual. Two series only; a third dot makes the connector meaningless and the figure is a dot plot.
+One row per category, two dots on one horizontal scale, joined by a line. The distance is the message: before and after, two cohorts, target and actual. Two series only.
 
 ### Dumbbell layout
 
-- **Orientation:** horizontal only. Rows stack downward and the value axis runs left → right; a vertical dumbbell forces rotated category labels.
-- **Plot area:** left margin 200px for row labels — this replaces the 80px margin above — so `x` 200→960, `y` 40→420 inside `0 0 1000 500`. Row labels right-aligned at x=188, `node-name` role 11px 600 `ink` (the category-label size this type already uses).
-- **Rows:** the 4–8 bar count cap applies. Pitch and origin are fixed per row count so the block stays inside the plot band — a 64px pitch from y=96 overflows y=420 at seven rows:
+- Horizontal only. Rows go down, values go right. Plot x 200 to 960, y 40 to 420. Row names in `node-name` 11px 600, right edge at x=188.
+- 4 to 8 rows:
 
-  | rows | pitch | first row `y` | last row `y` |
+  | rows | pitch | first row y | last row y |
   | --- | --- | --- | --- |
   | 4 | 88 | 96 | 360 |
   | 5 | 64 | 96 | 352 |
@@ -62,27 +53,16 @@ Inkline has no pie type: angles are hard to compare, and a sorted bar reads fast
   | 7 | 52 | 72 | 384 |
   | 8 | 48 | 68 | 404 |
 
-- **Gridlines:** vertical at each tick, `ink @ 0.08` 0.8px, spanning y 56→408. At the domain floor the axis line replaces the gridline rather than doubling it: `ink @ 0.25` 1px, y 40→420.
-- **Tick labels:** centered under each gridline at y=440, `arrow-label` role 8px `muted`.
-- **Axis title:** the value axis carries the family's axis label — `eyebrow` role 7px `muted`, `letter-spacing="0.14em"`, centered at x=580, y=456, below the tick labels and clear of the legend rule. A horizontal axis takes the un-rotated form the scatter x-axis uses, not the `rotate(-90 24 230)` form the column charts apply to their y-axis. The category axis needs no title: the row labels name themselves.
-- **Dots:** r=6, positioned by value. Style by *series*: the reference end hollow (paper fill, `muted` stroke 1.5px), the focal end solid `accent` with a 1px `ink` stroke. Both marks therefore have a boundary above 3:1 even though the accent fill is not — see below. Fill weight, not hue, carries the pairing.
-- **Accent marks the series, not a focal row.** The solid dot repeats on every row — the one place this variant departs from the one-accent rule above, because the two ends must be told apart in each pair. Do not additionally accent a "most changed" row; the sort order already carries rank.
-- **Connector:** `ink @ 0.55` 1px (`rgba(27,39,51,0.55)` under the default light skin, the value `scripts/verify-dumbbell.py` checks), declared before both dots so the dots cap it. It is not the axis hairline: the connector is what says *these two dots are one row*, so it has to clear 3:1 (0.55 gives 3.19:1; the 0.25 the axis uses gives 1.60:1).
-- **Endpoint positions round, they never snap.** `x = 200 + (v − floor) ÷ (ceil − floor) × 760`, with `floor` and `ceil` set by the axis rule below, rounded to the nearest integer pixel — at most 0.5px, below one rendered pixel. Data coordinates are exempt from the 4px grid; snapping them moves the data.
-- **Value labels sit outside the pair, placed by geometry rather than by series.** A focal value *below* its reference reverses the dots, so derive `x_left = min(x_ref, x_focal)` and `x_right = max(x_ref, x_focal)`: left label right-anchored at `x_left − 12`, right label left-anchored at `x_right + 12`, both baseline `y + 4`, `arrow-label` role 8px `muted`, each still carrying its own series' value. Keying the offsets to start/end instead puts both labels *inside* the pair on every decreasing row.
-- **Floor exception.** A value sitting on the domain floor lands its label at x=188, right-anchored on baseline `y + 4` — exactly the category label's anchor and baseline, so the two texts overlap. When `x_left − 12 < 200`, centre that label above its dot at baseline `y − 10` instead.
-- **Legend:** two keys on the legend row — hollow dot, then solid dot, each with its series name. Circular keys centre at `cy=493`, the centre of the bar legend's 10px key rect at y=488, so both sit on the 497 text baseline. The row order goes in the legend or the source line, right-aligned on the same row.
-
-**Why the dots differ by fill, not hue.** The focal bar pattern above (12% tint + accent stroke) does not transfer to a 6px dot: the 12% tint across a 6px-radius disc contributes roughly 14 square pixels of colour, so the mark reads as its stroke alone and the pair separates by hue only. A solid accent dot against a hollow one separates by shape, survives greyscale and colour-vision deficiency, and leaves hue as redundant encoding.
-
-**Non-text contrast: the boundary carries it, not the fill.** The default accent clears the 3:1 WCAG 1.4.11 asks of a graphical object (4.71:1 on light paper, 5.21:1 on dark), but an onboarded accent may not, and shape redundancy does not waive that floor, because the reader still has to see the mark's edge and the line joining the pair. So neither is left to the accent: the solid endpoint takes a 1px `ink` stroke (11.82:1 against paper) and the connector takes 55% ink on light, 40% on dark (3.19:1 and 3.24:1). The hollow end already cleared it via its `muted` stroke at 6.11:1 light and 7.07:1 dark. `scripts/verify-dumbbell.py` asserts all four, so a later tint change cannot quietly drop one under the line. The hollow/solid shape difference stays as redundant encoding for greyscale and colour-vision deficiency — do not collapse the two dots to a single fill.
-
-**Minimum drawn gap — never clamp it.** Both dots carry `r="6"`; the hollow one paints out to 6.75 because its 1.5px stroke straddles the path, so the marks touch at 12.75px of centre separation and below about 16px the pair reads as one blob — on a 0–100 domain across 760px, a data gap of 2.1 units. Do **not** widen the separation to clear it: moving a dot off its scaled position breaks the shared-scale rule below. Keep the true positions and shrink both marks (r=4 touches at 8.75px), or print the two values and mark the row as too close to resolve.
-
-### Dumbbell element pattern
+- Vertical gridlines `ink @ 0.08` from y 56 to 408. At `floor` the axis line (`ink @ 0.25`, y 40 to 420) replaces the gridline. Tick labels at y=440. Axis title in `eyebrow` 7px, centred at x=580, y=456.
+- Position: `x = 200 + (v - floor) / (ceil - floor) * 760`, rounded to a whole pixel. Never snap it to the 4px grid.
+- Dots `r=6`. Reference end: hollow (`paper` fill, `muted` 1.5px stroke). Focal end: solid `accent` with a 1px `ink` stroke. The shape difference survives greyscale, and the ink stroke keeps 3:1 whatever the accent is.
+- The accent marks the series and so repeats on every row. Do not also highlight one row.
+- Connector `ink @ 0.55`, 1px, drawn before the dots (`rgba(27,39,51,0.55)` in the default light skin).
+- Value labels sit outside the pair: the left dot's label ends at `x_left - 12`, the right dot's starts at `x_right + 12`, both at `y + 4`. Choose left and right by position, not by series, so decreasing rows work. If `x_left - 12 < 200`, centre the left label above its dot at `y - 10`.
+- Legend: a hollow key and a solid key, centred at cy=493, plus the row order.
+- Dark theme: axis `ink @ 0.20`, connector `ink @ 0.40` (`rgba(247,245,240,0.40)`). Take `ink` from the dark column of [`style-guide.md`](style-guide.md). Light ink is dark paper and would vanish.
 
 ```svg
-<!-- One row. Connector first so the dots cap it; labels outside the pair. -->
 <line x1="458" y1="96" x2="740" y2="96" stroke="{ink @ 0.55}" stroke-width="1"/>
 <circle cx="458" cy="96" r="6" fill="{paper}" stroke="{muted}" stroke-width="1.5"/>
 <circle cx="740" cy="96" r="6" fill="{accent}" stroke="{ink}" stroke-width="1"/>
@@ -91,22 +71,23 @@ Inkline has no pie type: angles are hard to compare, and a sorted bar reads fast
 <text x="188" y="100" fill="{ink}" font-size="11" font-weight="600" font-family="{node-name}" text-anchor="end">Platform</text>
 ```
 
-Values 34 and 71 on a 0–100 domain compute to 458.4 and 739.6, rounded to 458 and 740. Had this row fallen instead, the accent dot would sit on the left; the two anchors stay tied to left and right, and each label carries its own series' value.
-
-**Dark theme.** Dots and labels keep their roles and take the dark column of [`style-guide.md`](style-guide.md): hollow `paper` fill with a `muted` stroke, solid `accent` with an `ink` stroke, labels `muted`. **The hairline opacities change too:** gridlines `ink @ 0.08`, axis `ink @ 0.20`, connector `ink @ 0.40` (`rgba(247,245,240,0.40)` under the default dark skin). The connector stays heavier than the axis, for the same 3:1 reason. Resolve `ink` against the dark column, never the light one: in the default skin light `ink` *is* dark `paper`, so a connector, gridline, or axis carried over from light composites to exactly 1.000:1 and the gap encoding and the scale both vanish.
-
 ### Dumbbell honesty rules
 
-- **Never truncate the value axis.** `floor` and `ceil` follow the data's range, never its observed extremes — taking `min` and `max` as the bounds *is* the truncation. With `lo` and `hi` the smallest and largest values, the four cases are exhaustive: `lo >= 0` anchors `floor = 0` and rounds `ceil` up past `hi` (including fractional data smaller than a fixed absolute tolerance); `hi <= 0` anchors `ceil = 0` and rounds `floor` down past `lo`; `lo < 0 < hi` brackets both sides, and zero then falls inside the plot — give it a line at its scaled position in the axis-line weight, since it is what every gap is read against. The fourth case is the one a sign-based rule drops: **when every value is zero**, `lo == hi == 0` would make `ceil - floor` zero and the position formula divide by zero, so take a finite fallback span (`floor = 0`, `ceil = 1` in the data's unit) and let every dot sit on the floor, which is the truth. Data that merely *touches* zero is covered by the first two cases, not a special one. `scripts/verify-dumbbell.py` implements this and proves finite coordinates for all four. The plot width is fixed, so narrowing the domain raises px-per-unit and draws every gap wider: across the same 760px, an 8-point gap is 61px on a 0–100 axis and 152px on a 40–80 axis. Ratios *between* rows survive the zoom — what inflates is each gap's size against the frame, which is how a reader judges whether a gap is large. The gap is the entire claim, which makes this the most common way a dumbbell lies.
-- **Both dots share one scale and one unit.** Label both endpoints with their real values. Labelling only the focal end asks the reader to take the geometry on trust.
-- **The connector is a gap, not a trajectory.** It encodes the distance between two values and nothing about what lies between them — no intermediate points, no rate, no guarantee the change was monotonic. Do not narrate it as movement.
-- **State the row order** in the legend or source line: by one endpoint, by signed change, by absolute change, or by an order the subject supplies (chronological, geographic, ordinal). "By gap" alone is ambiguous — say signed or absolute. What is not allowed is an unstated order, which reads as arbitrary.
-- **A row missing an endpoint is disclosed, never imputed and never silently dropped.** Removing incomplete categories without saying so changes the population being compared. Either draw the known end and name the missing value, or drop the row *and* record which rows went and why — a lone dot is otherwise indistinguishable from two coincident dots, which is to say from a genuine zero gap.
+- **Do not truncate the axis.** Never use the observed minimum and maximum as bounds. With data from `lo` to `hi`, take the first case that fits:
+  - all zero: `floor = 0`, `ceil = 1`;
+  - `lo >= 0`: `floor = 0`, `ceil` rounded up past `hi`;
+  - `hi <= 0`: `ceil = 0`, `floor` rounded down past `lo`;
+  - mixed signs: round both outward and draw an axis-weight line at zero.
+- Both dots share one scale and unit, and both values are printed.
+- The line is a gap, not a path. Say nothing about what happened between.
+- State the row order (which endpoint, signed or absolute change, or the subject's own order).
+- Disclose a row with a missing end: draw the known dot and name the gap, or drop the row and say which.
+- Dots closer than 16px read as one. Do not push them apart: shrink both, or mark the row as too close to resolve.
 
-Two of these rules live in a formula rather than a drawing, so they are executable: `scripts/verify-dumbbell.py` resolves the domain over every sign case and asserts finite coordinates and 3:1 marks, and `scripts/test-verify-dumbbell.py` exercises both polarities — including all-zero and zero-touching data, and the sub-3:1 treatments this replaced. The checker reads the tokens out of this file, so prose and thresholds cannot drift apart. A shipped dumbbell example would additionally owe a check of drawn positions against the values printed at them.
+`scripts/verify-dumbbell.py` checks the domain cases, the 3:1 marks and that this file names the connector values; `scripts/test-verify-dumbbell.py` tests it. No dumbbell example ships, so drawn positions are not checked: check them by hand.
 
 ## Examples
 
-- `assets/example-bar.html` — minimal light
-- `assets/example-bar-dark.html` — minimal dark
-- `assets/example-bar-full.html` — full editorial
+- `assets/example-bar.html`: minimal light
+- `assets/example-bar-dark.html`: minimal dark
+- `assets/example-bar-full.html`: full editorial

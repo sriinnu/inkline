@@ -1,224 +1,108 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TypeScript monorepo dependency graph · Dependency</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>The clock and the internet need each other</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #1b2733;
-      --color-ink:     #f7f5f0;
-      --color-muted:   #c3c8cc;
-      --color-accent:  #4cc4ad;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Dependency · Inkline</p>
-    <h1>TypeScript monorepo dependency graph</h1>
-
-    <svg viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dependency-dark-title dependency-dark-desc">
-      <title id="dependency-dark-title">TypeScript monorepo dependency graph</title>
-      <desc id="dependency-dark-desc">Ranked dependency graph of a TypeScript monorepo showing shared-types as the highest fan-in package with four dependents, and one back-edge cycle from utils into shared-types.</desc>
-      <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-          <polygon points="0 0, 8 3, 0 6" fill="#c3c8cc"/>
-        </marker>
-        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-          <polygon points="0 0, 8 3, 0 6" fill="#4cc4ad"/>
-        </marker>
-        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-          <polygon points="0 0, 8 3, 0 6" fill="#8b9cf0"/>
-        </marker>
-      </defs>
-
-      <rect width="100%" height="100%" fill="#1b2733"/>
-
-      <!-- Rank labels (left margin) -->
-      <text x="40" y="108" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">RANK 0</text>
-      <text x="40" y="228" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">RANK 1</text>
-      <text x="40" y="348" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">RANK 2</text>
-      <text x="40" y="468" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">RANK 3</text>
-
-      <!-- Connectors drawn before boxes -->
-      <!-- web -> api (straight, same column) -->
-      <line x1="400" y1="136" x2="400" y2="200" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- web -> ui-kit (elbow, bridged over the web->api crossing at x=400) -->
-      <path d="M 360,136 V 152 Q 360,160 368,160 H 392 a 8,8 0 0,1 16,0 H 552 Q 560,160 560,168 V 200" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- admin -> ui-kit (straight, same column) -->
-      <line x1="600" y1="136" x2="600" y2="200" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- admin -> api (elbow, bridged over the web->ui-kit crossing) -->
-      <path d="M 640,136 V 168 Q 640,176 632,176 H 568 a 8,8 0 0,0 -16,0 H 448 Q 440,176 440,184 V 200" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- api -> shared-types (straight, same column) -->
-      <line x1="400" y1="256" x2="400" y2="320" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- api -> db (elbow, routed at y=304 - 16px below the ui-kit->shared-types elbow at y=288 so the two never run colinear) -->
-      <path d="M 440,256 V 296 Q 440,304 448,304 H 592 Q 600,304 600,312 V 320" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- ui-kit -> shared-types (elbow, bridges the api->shared-types crossing at x=400 and the api->db vertical at x=440) -->
-      <path d="M 572,256 V 280 Q 572,288 564,288 H 448 a 8,8 0 0,0 -16,0 H 408 a 8,8 0 0,0 -16,0 H 368 Q 360,288 360,296 V 320" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- ui-kit -> tokens (elbow, routed around the outside via the left margin, at y=272 - 16px clear of the ui-kit->shared-types elbow at y=288 so the two never run parallel closer than 12px; bridges the ui-kit->shared-types vertical at x=572, the api->shared-types crossing at x=400, and the api->db vertical at x=440) -->
-      <path d="M 628,256 V 264 Q 628,272 620,272 H 580 a 8,8 0 0,0 -16,0 H 448 a 8,8 0 0,0 -16,0 H 408 a 8,8 0 0,0 -16,0 H 188 Q 180,272 180,280 V 460 Q 180,468 188,468 H 220" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- db -> shared-types (straight, same row) -->
-      <line x1="520" y1="348" x2="480" y2="348" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- shared-types -> utils (elbow) -->
-      <path d="M 372,376 V 400 Q 372,408 380,408 H 492 Q 500,408 500,416 V 440" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-      <!-- shared-types -> zod (elbow) -->
-      <path d="M 428,376 V 388 Q 428,396 436,396 H 692 Q 700,396 700,404 V 440" fill="none" stroke="#c3c8cc" stroke-width="1" marker-end="url(#arrow)"/>
-
-      <!-- Cycle back-edge: utils -> shared-types, routed below the tokens/utils row and above the legend hairline -->
-      <!-- Hop on the accent (dashed, less-important) stroke where it crosses the ui-kit->tokens connector at (196,468) -->
-      <path d="M 440,496 V 500 Q 440,508 432,508 H 204 Q 196,508 196,500 V 476 a 8,8 0 0,0 0,-16 V 356 Q 196,348 204,348 H 320" fill="none" stroke="#4cc4ad" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-accent)"/>
-      <rect x="204" y="504" width="40" height="12" rx="2" fill="#1b2733"/>
-      <text x="224" y="513" fill="#4cc4ad" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CYCLE</text>
-
-      <!-- web -->
-      <rect x="320" y="80" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="320" y="80" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="328" y="86" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="342" y="95" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">APP</text>
-      <rect x="444" y="88" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="458" y="97" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">0 IN</text>
-      <text x="400" y="114" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">web</text>
-      <text x="400" y="130" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">apps/web</text>
-
-      <!-- admin -->
-      <rect x="520" y="80" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="520" y="80" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="528" y="86" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="542" y="95" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">APP</text>
-      <rect x="644" y="88" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="658" y="97" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">0 IN</text>
-      <text x="600" y="114" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">admin</text>
-      <text x="600" y="130" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">apps/admin</text>
-
-      <!-- api -->
-      <rect x="320" y="200" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="320" y="200" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="328" y="206" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="342" y="215" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SVC</text>
-      <rect x="444" y="208" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="458" y="217" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2 IN</text>
-      <text x="400" y="234" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">api</text>
-      <text x="400" y="250" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">services/api</text>
-
-      <!-- ui-kit -->
-      <rect x="520" y="200" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="520" y="200" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="528" y="206" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="542" y="215" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PKG</text>
-      <rect x="644" y="208" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="658" y="217" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2 IN</text>
-      <text x="600" y="234" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">ui-kit</text>
-      <text x="600" y="250" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">packages/ui-kit</text>
-
-      <!-- shared-types (highest fan-in) -->
-      <rect x="320" y="320" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="320" y="320" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="328" y="326" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="342" y="335" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PKG</text>
-      <rect x="444" y="328" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="458" y="337" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">4 IN</text>
-      <text x="400" y="354" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">shared-types</text>
-      <text x="400" y="370" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">packages/shared-types</text>
-
-      <!-- db -->
-      <rect x="520" y="320" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="520" y="320" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="528" y="326" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="542" y="335" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SVC</text>
-      <rect x="644" y="328" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="658" y="337" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1 IN</text>
-      <text x="600" y="354" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">db</text>
-      <text x="600" y="370" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">services/db</text>
-
-      <!-- tokens (leaf) -->
-      <rect x="220" y="440" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="220" y="440" width="160" height="56" rx="6" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="0.8"/>
-      <rect x="228" y="446" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="242" y="455" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PKG</text>
-      <rect x="344" y="448" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="358" y="457" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1 IN</text>
-      <text x="300" y="474" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">tokens</text>
-      <text x="300" y="490" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">packages/tokens</text>
-
-      <!-- utils (holds the outgoing cycle edge) -->
-      <rect x="420" y="440" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="420" y="440" width="160" height="56" rx="6" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <rect x="428" y="446" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="442" y="455" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PKG</text>
-      <rect x="544" y="448" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="558" y="457" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1 IN</text>
-      <text x="500" y="474" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">utils</text>
-      <text x="500" y="490" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">packages/utils</text>
-
-      <!-- zod (external) -->
-      <rect x="620" y="440" width="160" height="56" rx="6" fill="#1b2733"/>
-      <rect x="620" y="440" width="160" height="56" rx="6" fill="rgba(247,245,240,0.03)" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
-      <rect x="628" y="446" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="642" y="455" fill="#f7f5f0" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
-      <rect x="744" y="448" width="28" height="12" rx="2" fill="transparent" stroke="rgba(247,245,240,0.40)" stroke-width="0.8"/>
-      <text x="758" y="457" fill="#f7f5f0" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle">1 IN</text>
-      <text x="700" y="474" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">zod</text>
-      <text x="700" y="490" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">v3.23 · npm</text>
-
-      <!-- Legend strip -->
-      <line x1="40" y1="524" x2="960" y2="524" stroke="rgba(247,245,240,0.10)" stroke-width="0.8"/>
-      <text x="40" y="540" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-      <rect x="40" y="556" width="16" height="12" rx="2" fill="rgba(247,245,240,0.04)" stroke="#f7f5f0" stroke-width="1"/>
-      <text x="64" y="565" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Internal package</text>
-
-      <rect x="192" y="556" width="16" height="12" rx="2" fill="rgba(247,245,240,0.03)" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
-      <text x="216" y="565" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">External / third-party</text>
-
-      <rect x="380" y="556" width="16" height="12" rx="2" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="0.8"/>
-      <text x="404" y="565" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Leaf (no outgoing)</text>
-
-      <line x1="552" y1="562" x2="580" y2="562" stroke="#4cc4ad" stroke-width="1.2" stroke-dasharray="5,4"/>
-      <text x="588" y="565" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Cycle (back-edge)</text>
-
-      <text x="700" y="565" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">Badges show fan-in — a tree can't express convergence.</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>The clock and the internet need each other</h1>
+      <p class="kicker">Dependency graph</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 568" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dependency-dark-title dependency-dark-desc">
+        <title id="dependency-dark-title">The clock and the internet need each other</title>
+        <desc id="dependency-dark-desc">Weather station modules by what they depend on. Everything points down except one edge: the clock depends on the uplink, which depends on TLS, which depends on the clock.</desc>
+        <defs>
+          <marker id="dependency-dark-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c3c8cc"/></marker>
+          <marker id="dependency-dark-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4cc4ad"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#1b2733"/>
+        <path d="M 460 104 L 460 128 Q 460 136 452 136 L 228 136 Q 220 136 220 144 L 220 168" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 500 104 L 500 168" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 540 104 L 540 128 Q 540 136 548 136 L 772 136 Q 780 136 780 144 L 780 168" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 200 224 L 200 288" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 460 224 L 460 248 Q 460 256 452 256 L 248 256 Q 240 256 240 264 L 240 288" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 480 224 L 480 408" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 780 224 L 780 288" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 780 344 L 780 368 Q 780 376 772 376 L 528 376 Q 520 376 520 384 L 520 408" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 220 344 L 220 408" fill="none" stroke="#c3c8cc" stroke-width="1.2" marker-end="url(#dependency-dark-m-muted)"/>
+        <path d="M 580 436 L 912 436 Q 920 436 920 428 L 920 204 Q 920 196 912 196 L 860 196" fill="none" stroke="#4cc4ad" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#dependency-dark-m-accent)"/>
+        <rect x="876" y="311" width="36" height="12" fill="#1b2733"/>
+        <text x="908" y="320" fill="#4cc4ad" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="end">CYCLE</text>
+        <rect x="420" y="48" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="420" y="48" width="160" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="500" y="74" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">station</text>
+        <text x="500" y="88" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">main loop</text>
+        <rect x="140" y="168" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="140" y="168" width="160" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="220" y="194" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">screen</text>
+        <text x="220" y="208" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">e-paper pages</text>
+        <rect x="420" y="168" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="420" y="168" width="160" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="500" y="194" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">readings</text>
+        <text x="500" y="208" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">every 5 minutes</text>
+        <rect x="700" y="168" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="700" y="168" width="160" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="780" y="194" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">uplink</text>
+        <text x="780" y="208" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">sends to the club</text>
+        <text x="852" y="182" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2 IN</text>
+        <rect x="140" y="288" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="140" y="288" width="160" height="56" rx="6" fill="rgba(247,245,240,0.03)" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <text x="220" y="314" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">i2c</text>
+        <text x="220" y="328" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">sensor bus</text>
+        <text x="292" y="302" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2 IN</text>
+        <rect x="700" y="288" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="700" y="288" width="160" height="56" rx="6" fill="rgba(247,245,240,0.03)" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <text x="780" y="314" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">tls</text>
+        <text x="780" y="328" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">checks certificates</text>
+        <rect x="140" y="408" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="140" y="408" width="160" height="56" rx="6" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="1"/>
+        <text x="220" y="434" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">board</text>
+        <text x="220" y="448" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">vendor sdk</text>
+        <rect x="420" y="408" width="160" height="56" rx="6" fill="#1b2733"/>
+        <rect x="420" y="408" width="160" height="56" rx="6" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="500" y="434" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">clock</text>
+        <text x="500" y="448" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">what time is it</text>
+        <text x="572" y="422" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2 IN</text>
+        <text x="620" y="468" fill="#c3c8cc" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">it needs the internet to learn the time,</text>
+        <text x="620" y="488" fill="#c3c8cc" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">and the time to trust the internet</text>
+        <line x1="40" y1="520" x2="960" y2="520" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="544" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="535" width="24" height="12" rx="2" fill="#263646" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="152" y="544" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Our code</text>
+        <rect x="219.2" y="535" width="24" height="12" rx="2" fill="rgba(247,245,240,0.03)" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <text x="251.2" y="544" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Library</text>
+        <rect x="313" y="535" width="24" height="12" rx="2" fill="rgba(247,245,240,0.05)" stroke="#c3c8cc" stroke-width="1"/>
+        <text x="345" y="544" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Leaf</text>
+        <line x1="390.6" y1="541" x2="414.6" y2="541" stroke="#c3c8cc" stroke-width="1.4"/>
+        <text x="422.6" y="544" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Depends on what it points at</text>
+        <line x1="597.8" y1="541" x2="621.8" y2="541" stroke="#4cc4ad" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="629.8" y="544" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Closes a cycle</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

@@ -1,222 +1,107 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Article request · Sequence</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Borrowing a book at the kiosk</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Sequence · Inkline</p>
-    <h1>Article request, cold cache</h1>
-
-    <svg viewBox="0 0 1000 584" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sequence-title sequence-desc">
-      <title id="sequence-title">Article request, cold cache</title>
-      <desc id="sequence-desc">Sequence diagram showing a cold-cache article request moving from reader and browser through Cloudflare to an Astro origin and analytics beacon.</desc>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Borrowing a book at the kiosk</h1>
+      <p class="kicker">Sequence</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 564" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sequence-title sequence-desc">
+        <title id="sequence-title">Borrowing a book at the kiosk</title>
+        <desc id="sequence-desc">A reader scans a card at a kiosk. The kiosk asks the catalogue who it is and records the loan, opens the gate, and then sends a receipt by mail without waiting.</desc>
         <defs>
-          <!-- Dot grid background -->
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-          </pattern>
-
-          <!-- Arrow markers -->
-          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-            <polygon points="0 0, 8 3, 0 6" fill="#475a6b"/>
-          </marker>
-          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-            <polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/>
-          </marker>
-          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-            <polygon points="0 0, 8 3, 0 6" fill="#3b4fb8"/>
-          </marker>
+          <marker id="sequence-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
+          <marker id="sequence-m-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d7a6a"/></marker>
+          <marker id="sequence-m-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#3b4fb8"/></marker>
+          <marker id="sequence-m-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#475a6b" stroke-width="1.2"/></marker>
         </defs>
-
-        <!-- Background: paper + dot grid -->
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- =================================================================
-             LIFELINES — dashed vertical lines from each actor, behind everything.
-             Actor lifeline x-coords: 128, 352, 584, 800
-             ================================================================= -->
-        <line x1="128" y1="128" x2="128" y2="488" stroke="rgba(27,39,51,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
-        <line x1="352" y1="128" x2="352" y2="488" stroke="rgba(27,39,51,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
-        <line x1="584" y1="128" x2="584" y2="488" stroke="rgba(27,39,51,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
-        <line x1="800" y1="128" x2="800" y2="488" stroke="rgba(27,39,51,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
-
-        <!-- =================================================================
-             ACTIVATION BARS — w=8 rects on lifelines showing control duration.
-             Drawn before message arrows so arrows land on their edges.
-             ================================================================= -->
-        <!-- Cloudflare activation: receives at y=176, responds at y=408 -->
-        <rect x="348" y="180" width="8" height="232" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="0.8"/>
-        <!-- Astro activation: called at y=232, returns at y=352 -->
-        <rect x="580" y="236" width="8" height="120" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="0.8"/>
-
-        <!-- =================================================================
-             MESSAGE ARROWS — time flows top→down.
-             Draw before labels so label masks cover the line.
-             ================================================================= -->
-
-        <!-- M1: Reader → Cloudflare  (HTTPS request · link-blue) -->
-        <line x1="128" y1="176" x2="352" y2="176" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
-
-        <!-- M2: Cloudflare → Astro  (cache miss · muted) -->
-        <line x1="352" y1="232" x2="580" y2="232" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-
-        <!-- M3: Astro self-message  (render MDX · muted U-loop) -->
-        <path d="M 588 284 L 624 284 L 624 316 L 588 316" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#arrow)"/>
-
-        <!-- M4: Astro → Cloudflare  (return HTML · muted dashed) -->
-        <line x1="580" y1="352" x2="356" y2="352" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-
-        <!-- M5: Cloudflare → Reader  (primary success · coral) -->
-        <line x1="348" y1="408" x2="128" y2="408" stroke="#0d7a6a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
-
-        <!-- M6: Reader → Analytics  (async beacon · muted dashed) -->
-        <line x1="128" y1="464" x2="800" y2="464" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-
-        <!-- =================================================================
-             MESSAGE LABELS — each with an opaque paper-colored mask.
-             ================================================================= -->
-
-        <!-- M1 label -->
-        <rect x="188" y="160" width="104" height="12" rx="2" fill="#f7f5f0"/>
-        <text x="240" y="170" fill="#3b4fb8" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GET /ARTICLES/SLUG</text>
-
-        <!-- M2 label -->
-        <rect x="416" y="216" width="100" height="12" rx="2" fill="#f7f5f0"/>
-        <text x="466" y="226" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CACHE MISS · ORIGIN</text>
-
-        <!-- M3 label (to the right of the self-loop) -->
-        <rect x="632" y="292" width="72" height="12" rx="2" fill="#f7f5f0"/>
-        <text x="668" y="302" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">RENDER MDX</text>
-
-        <!-- M4 label -->
-        <rect x="420" y="336" width="96" height="12" rx="2" fill="#f7f5f0"/>
-        <text x="468" y="346" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">200 · HTML + MAX-AGE</text>
-
-        <!-- M5 label (coral · primary response) -->
-        <rect x="192" y="392" width="96" height="12" rx="2" fill="#f7f5f0"/>
-        <text x="240" y="402" fill="#0d7a6a" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">200 · EDGE-CACHED</text>
-
-        <!-- M6 label (placed between Astro and Analytics lifelines, a clear gap) -->
-        <rect x="648" y="448" width="96" height="12" rx="2" fill="#f7f5f0"/>
-        <text x="696" y="458" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PAGEVIEW BEACON</text>
-
-        <!-- =================================================================
-             ACTOR BOXES — drawn after arrows/labels.
-             Each actor: 144–160 wide × 56 tall. Centers: 128, 352, 584, 800.
-             ================================================================= -->
-
-        <!-- Actor 1: Reader (external / soft) -->
-        <rect x="56" y="72" width="144" height="56" rx="6" fill="#f7f5f0"/>
-        <rect x="56" y="72" width="144" height="56" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
-        <rect x="64" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(86,104,122,0.40)" stroke-width="0.8"/>
-        <text x="78" y="89" fill="#56687a" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
-        <text x="128" y="104" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Reader</text>
-        <text x="128" y="119" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">Browser</text>
-
-        <!-- Actor 2: Cloudflare (cloud / muted) -->
-        <rect x="280" y="72" width="144" height="56" rx="6" fill="#f7f5f0"/>
-        <rect x="280" y="72" width="144" height="56" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-        <rect x="288" y="80" width="32" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.22)" stroke-width="0.8"/>
-        <text x="304" y="89" fill="#56687a" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EDGE</text>
-        <text x="352" y="104" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Cloudflare</text>
-        <text x="352" y="119" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">Pages · cache</text>
-
-        <!-- Actor 3: Astro Origin (focal / coral) -->
-        <rect x="504" y="72" width="160" height="56" rx="6" fill="#f7f5f0"/>
-        <rect x="504" y="72" width="160" height="56" rx="6" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"/>
-        <rect x="512" y="80" width="32" height="12" rx="2" fill="transparent" stroke="rgba(13,122,106,0.50)" stroke-width="0.8"/>
-        <text x="528" y="89" fill="#0d7a6a" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ORIG</text>
-        <text x="584" y="104" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Astro Origin</text>
-        <text x="584" y="119" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">SSR + MDX</text>
-
-        <!-- Actor 4: Analytics (optional / dashed) -->
-        <rect x="728" y="72" width="144" height="56" rx="6" fill="#f7f5f0"/>
-        <rect x="728" y="72" width="144" height="56" rx="6" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.22)" stroke-width="1" stroke-dasharray="4,3"/>
-        <rect x="736" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.22)" stroke-width="0.8"/>
-        <text x="750" y="89" fill="#56687a" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ASY</text>
-        <text x="800" y="104" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Analytics</text>
-        <text x="800" y="119" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">Beacon · async</text>
-
-        <!-- =================================================================
-             LEGEND — horizontal strip at the bottom.
-             Separator at y=504, eyebrow at y=520, items at y=540–548.
-             ================================================================= -->
-        <line x1="56" y1="504" x2="944" y2="504" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <text x="56" y="520" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-        <!-- Item 1: Actor swatch (coral focal) -->
-        <rect x="56" y="540" width="14" height="10" rx="2" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"/>
-        <text x="76" y="548" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Focal actor</text>
-
-        <!-- Item 2: Activation bar swatch -->
-        <rect x="188" y="536" width="4" height="18" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="200" y="548" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Activation</text>
-
-        <!-- Item 3: Request arrow (link-blue) -->
-        <line x1="308" y1="546" x2="336" y2="546" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
-        <text x="344" y="548" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">HTTP request</text>
-
-        <!-- Item 4: Return / async (muted dashed) -->
-        <line x1="476" y1="546" x2="504" y2="546" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-        <text x="512" y="548" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Return / async</text>
-
-        <!-- Item 5: Primary response (coral) -->
-        <line x1="652" y1="546" x2="680" y2="546" stroke="#0d7a6a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
-        <text x="688" y="548" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Primary response</text>
-
+        <line x1="120" y1="88" x2="120" y2="500" stroke="rgba(27,39,51,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <rect x="48" y="32" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="48" y="32" width="144" height="56" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="120" y="58" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Reader</text>
+        <text x="120" y="72" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">library card</text>
+        <line x1="360" y1="88" x2="360" y2="500" stroke="rgba(27,39,51,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <rect x="288" y="32" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="288" y="32" width="144" height="56" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="360" y="58" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Kiosk</text>
+        <text x="360" y="72" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">by the door</text>
+        <line x1="600" y1="88" x2="600" y2="500" stroke="rgba(27,39,51,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <rect x="528" y="32" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="528" y="32" width="144" height="56" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="600" y="58" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Catalogue</text>
+        <text x="600" y="72" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">every copy</text>
+        <line x1="840" y1="88" x2="840" y2="500" stroke="rgba(27,39,51,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <rect x="768" y="32" width="144" height="56" rx="6" fill="#f7f5f0"/>
+        <rect x="768" y="32" width="144" height="56" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <text x="840" y="58" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Mail</text>
+        <text x="840" y="72" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">sends receipts</text>
+        <rect x="356" y="128" width="8" height="352" fill="#f7f5f0"/>
+        <rect x="356" y="128" width="8" height="352" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="0.8"/>
+        <rect x="596" y="176" width="8" height="144" fill="#f7f5f0"/>
+        <rect x="596" y="176" width="8" height="144" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="0.8"/>
+        <rect x="836" y="416" width="8" height="40" fill="#f7f5f0"/>
+        <rect x="836" y="416" width="8" height="40" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="0.8"/>
+        <line x1="120" y1="136" x2="356" y2="136" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#sequence-m-link)"/>
+        <rect x="210.8" y="117" width="58.4" height="12" fill="#f7f5f0"/>
+        <text x="240" y="126" fill="#3b4fb8" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">SCAN CARD</text>
+        <line x1="364" y1="184" x2="596" y2="184" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#sequence-m-link)"/>
+        <rect x="442.4" y="165" width="75.2" height="12" fill="#f7f5f0"/>
+        <text x="480" y="174" fill="#3b4fb8" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">WHO IS THIS?</text>
+        <line x1="596" y1="232" x2="364" y2="232" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#sequence-m-muted)"/>
+        <rect x="445.2" y="213" width="69.6" height="12" fill="#f7f5f0"/>
+        <text x="480" y="222" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">2 BOOKS OUT</text>
+        <line x1="364" y1="280" x2="596" y2="280" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#sequence-m-link)"/>
+        <rect x="439.6" y="261" width="80.8" height="12" fill="#f7f5f0"/>
+        <text x="480" y="270" fill="#3b4fb8" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">LEND THIS ONE</text>
+        <line x1="596" y1="312" x2="364" y2="312" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#sequence-m-muted)"/>
+        <rect x="448" y="293" width="64" height="12" fill="#f7f5f0"/>
+        <text x="480" y="302" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">DUE 14 MAY</text>
+        <line x1="356" y1="368" x2="120" y2="368" stroke="#0d7a6a" stroke-width="1.4" marker-end="url(#sequence-m-accent)"/>
+        <rect x="208" y="349" width="64" height="12" fill="#f7f5f0"/>
+        <text x="240" y="358" fill="#0d7a6a" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">GATE OPENS</text>
+        <line x1="364" y1="424" x2="836" y2="424" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#sequence-m-open)"/>
+        <rect x="456.4" y="405" width="47.2" height="12" fill="#f7f5f0"/>
+        <text x="480" y="414" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">RECEIPT</text>
+        <text x="136" y="420" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">the gate never waits for the mail</text>
+        <line x1="40" y1="520" x2="960" y2="520" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="544" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="541" x2="144" y2="541" stroke="#3b4fb8" stroke-width="1.4"/>
+        <text x="152" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Request</text>
+        <line x1="213.8" y1="541" x2="237.8" y2="541" stroke="#475a6b" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="245.8" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Reply</text>
+        <line x1="296.8" y1="541" x2="320.8" y2="541" stroke="#0d7a6a" stroke-width="1.4"/>
+        <text x="328.8" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">What the reader came for</text>
+        <line x1="482.40000000000003" y1="541" x2="506.40000000000003" y2="541" stroke="#475a6b" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#sequence-m-open)"/>
+        <text x="514.4" y="544" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Sent, nobody waits</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

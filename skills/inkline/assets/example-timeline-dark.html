@@ -1,135 +1,114 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Product milestones · Timeline</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>A bakery becomes a library</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #1b2733;
-      --color-ink:     #f7f5f0;
-      --color-muted:   #c3c8cc;
-      --color-accent:  #4cc4ad;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Timeline · Inkline</p>
-    <h1>Product launch · fourteen months</h1>
-
-    <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="timeline-dark-title timeline-dark-desc">
-      <title id="timeline-dark-title">Product launch · fourteen months</title>
-      <desc id="timeline-dark-desc">Timeline showing product milestones from the first post in February 2025 through three design versions and the schematic skill in April 2026.</desc>
-        <defs>
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(247,245,240,0.10)"/>
-          </pattern>
-        </defs>
-
+  <main class="sheet">
+    <header class="masthead">
+      <h1>A bakery becomes a library</h1>
+      <p class="kicker">Timeline</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 392" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="timeline-dark-title timeline-dark-desc">
+        <title id="timeline-dark-title">A bakery becomes a library</title>
+        <desc id="timeline-dark-desc">Timeline of 2025: keys on 20 January, the floor gives way on 3 March, new floor on 19 May, shelves on 7 July, books on 25 August, first loan on 4 October and loan 5,000 on 12 December.</desc>
         <rect width="100%" height="100%" fill="#1b2733"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- Year markers (background) -->
-        <text x="60" y="340" fill="rgba(247,245,240,0.06)" font-size="72" font-weight="600" font-family="'IBM Plex Mono', monospace">2025</text>
-        <text x="700" y="340" fill="rgba(247,245,240,0.06)" font-size="72" font-weight="600" font-family="'IBM Plex Mono', monospace">2026</text>
-
-        <!-- Baseline -->
-        <line x1="80" y1="240" x2="920" y2="240" stroke="rgba(150,146,138,0.45)" stroke-width="1"/>
-
-        <!-- Year boundary tick (between 2025 and 2026) -->
-        <line x1="680" y1="232" x2="680" y2="248" stroke="rgba(247,245,240,0.20)" stroke-width="1"/>
-        <text x="680" y="260" fill="#93a3b1" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">JAN '26</text>
-
-        <!-- Start / end caps -->
-        <line x1="80" y1="232" x2="80" y2="248" stroke="rgba(247,245,240,0.20)" stroke-width="1"/>
-        <line x1="920" y1="232" x2="920" y2="248" stroke="rgba(247,245,240,0.20)" stroke-width="1"/>
-
-        <!-- Event 1: FEB 2025 · First post (below) -->
-        <line x1="100" y1="240" x2="100" y2="296" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
-        <circle cx="100" cy="240" r="4" fill="#f7f5f0"/>
-        <text x="100" y="312" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">FEB 2025</text>
-        <text x="100" y="328" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">First post</text>
-
-        <!-- Event 2: APR 2025 · Design v1 (above) -->
-        <line x1="240" y1="184" x2="240" y2="240" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
-        <circle cx="240" cy="240" r="4" fill="#f7f5f0"/>
-        <text x="240" y="156" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">APR 2025</text>
-        <text x="240" y="172" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Design v1</text>
-
-        <!-- Event 3: SEP 2025 · Design v2 (below) -->
-        <line x1="500" y1="240" x2="500" y2="296" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
-        <circle cx="500" cy="240" r="4" fill="#f7f5f0"/>
-        <text x="500" y="312" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">SEP 2025</text>
-        <text x="500" y="328" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Design v2</text>
-        <text x="500" y="344" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">typography pass</text>
-
-        <!-- Event 4: JAN 2026 · Design v3 (above, coral major) -->
-        <line x1="740" y1="160" x2="740" y2="240" stroke="#4cc4ad" stroke-width="1"/>
-        <circle cx="740" cy="240" r="6" fill="#4cc4ad"/>
-        <text x="740" y="128" fill="#4cc4ad" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">JAN 2026</text>
-        <text x="740" y="148" fill="#f7f5f0" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Design v3</text>
-        <text x="740" y="164" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">complexity budget</text>
-
-        <!-- Event 5: APR 2026 · now · Inkline skill (below, coral) -->
-        <line x1="900" y1="240" x2="900" y2="296" stroke="#4cc4ad" stroke-width="1"/>
-        <circle cx="900" cy="240" r="6" fill="#4cc4ad"/>
-        <text x="900" y="312" fill="#4cc4ad" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">APR 2026 · NOW</text>
-        <text x="900" y="328" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Schematic skill</text>
-        <text x="900" y="344" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">eight diagram types</text>
-
-        <!-- Legend -->
-        <line x1="40" y1="376" x2="960" y2="376" stroke="rgba(247,245,240,0.10)" stroke-width="0.8"/>
-        <text x="40" y="392" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-        <circle cx="52" cy="408" r="4" fill="#f7f5f0"/>
-        <text x="68" y="412" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Event</text>
-
-        <circle cx="148" cy="408" r="6" fill="#4cc4ad"/>
-        <text x="164" y="412" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Major milestone</text>
-
-        <text x="296" y="412" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">Spacing is proportional to real elapsed time.</text>
+        <rect x="220.38" y="187" width="177.21" height="10" fill="rgba(76,196,173,0.12)"/>
+        <line x1="80" y1="192" x2="920" y2="192" stroke="#f7f5f0" stroke-width="1"/>
+        <line x1="80" y1="188" x2="80" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="151.34" y1="188" x2="151.34" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="215.78" y1="188" x2="215.78" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="287.12" y1="188" x2="287.12" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="356.16" y1="188" x2="356.16" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="427.51" y1="188" x2="427.51" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="496.55" y1="188" x2="496.55" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="567.89" y1="188" x2="567.89" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="639.23" y1="188" x2="639.23" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="708.27" y1="188" x2="708.27" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="779.62" y1="188" x2="779.62" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="848.66" y1="188" x2="848.66" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <line x1="920" y1="188" x2="920" y2="196" stroke="rgba(247,245,240,0.40)" stroke-width="1"/>
+        <text x="115" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">J</text>
+        <text x="186.34" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">F</text>
+        <text x="250.78" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">M</text>
+        <text x="322.12" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">A</text>
+        <text x="391.16" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">M</text>
+        <text x="462.51" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">J</text>
+        <text x="531.55" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">J</text>
+        <text x="602.89" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">A</text>
+        <text x="674.23" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">S</text>
+        <text x="743.27" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">O</text>
+        <text x="814.62" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">N</text>
+        <text x="883.66" y="212" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">D</text>
+        <line x1="123.73" y1="184" x2="123.73" y2="116" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <circle cx="123.73" cy="192" r="4" fill="#f7f5f0" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="123.73" y="76" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">20 Jan</text>
+        <text x="123.73" y="92" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Keys handed over</text>
+        <text x="123.73" y="106" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">an empty bakery</text>
+        <line x1="220.38" y1="220" x2="220.38" y2="252" stroke="rgba(76,196,173,0.50)" stroke-width="1"/>
+        <circle cx="220.38" cy="192" r="6" fill="#4cc4ad" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="220.38" y="268" fill="#4cc4ad" font-size="9" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">3 Mar</text>
+        <text x="220.38" y="284" fill="#f7f5f0" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Floor gives way</text>
+        <text x="220.38" y="298" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">eleven weeks lost</text>
+        <line x1="397.59" y1="184" x2="397.59" y2="116" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <circle cx="397.59" cy="192" r="4" fill="#f7f5f0" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="397.59" y="76" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">19 May</text>
+        <text x="397.59" y="92" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">New floor in</text>
+        <text x="397.59" y="106" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">oak, second hand</text>
+        <line x1="510.36" y1="220" x2="510.36" y2="252" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <circle cx="510.36" cy="192" r="4" fill="#f7f5f0" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="510.36" y="268" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">7 Jul</text>
+        <text x="510.36" y="284" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Shelves up</text>
+        <text x="510.36" y="298" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">built by the choir</text>
+        <line x1="623.12" y1="184" x2="623.12" y2="116" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <circle cx="623.12" cy="192" r="4" fill="#f7f5f0" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="623.12" y="76" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">25 Aug</text>
+        <text x="623.12" y="92" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Books arrive</text>
+        <text x="623.12" y="106" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">4,200 in two vans</text>
+        <line x1="715.18" y1="220" x2="715.18" y2="252" stroke="rgba(76,196,173,0.50)" stroke-width="1"/>
+        <circle cx="715.18" cy="192" r="6" fill="#4cc4ad" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="715.18" y="268" fill="#4cc4ad" font-size="9" font-weight="600" font-family="'Paper Mono', monospace" text-anchor="middle">4 Oct</text>
+        <text x="715.18" y="284" fill="#f7f5f0" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">First loan</text>
+        <text x="715.18" y="298" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">to a six-year-old</text>
+        <line x1="873.97" y1="184" x2="873.97" y2="116" stroke="rgba(247,245,240,0.30)" stroke-width="1"/>
+        <circle cx="873.97" cy="192" r="4" fill="#f7f5f0" stroke="#1b2733" stroke-width="1.5"/>
+        <text x="873.97" y="76" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">12 Dec</text>
+        <text x="873.97" y="92" fill="#f7f5f0" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Loan 5,000</text>
+        <text x="873.97" y="106" fill="#c3c8cc" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">a Friday</text>
+        <line x1="40" y1="340" x2="960" y2="340" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="364" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <circle cx="132" cy="361" r="5" fill="#4cc4ad"/>
+        <text x="152" y="364" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">The setback and the opening</text>
+        <circle cx="333.8" cy="361" r="4" fill="#f7f5f0"/>
+        <text x="353.8" y="364" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Other dates</text>
+        <rect x="437.2" y="355" width="24" height="12" rx="2" fill="rgba(76,196,173,0.12)"/>
+        <text x="469.2" y="364" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Closed for repair</text>
+        <text x="960" y="380" fill="#c3c8cc" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2025, ONE DAY IS 2.3 PX. SAMPLE DATA</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

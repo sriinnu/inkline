@@ -1,255 +1,204 @@
 #!/usr/bin/env python3
-"""Verify axonometric plans against the geometry they declare.
+"""Check that an axonometric plan draws the boxes it declares, in an order that reads true.
 
-The plate and every box (wall, furniture, building, tree) declare their model
-box (``data-rect``, ``data-z``, ``data-h`` or ``data-t``). This checker
-reprojects each one with iso(x, y, z) = [x - y, (x + y) / 2 - z], using the
-projection in verify-exploded.py rather than the example builder, and fails on:
-
-- a silhouette vertex, corner arc, or arc flag off the projection of its box;
-- a box outside the plate, or two box footprints that overlap;
-- paint order: a box drawn after one that sits in front of it on screen;
-- a box that floats above or sinks into the plate;
-- a tag that is not centred on the plan point it declares, a tag whose
-  point is not inside the room or on the roof it names, two tags that
-  overlap, a tag longer than two words, a room or building with no tag or
-  with two;
-- more than one focal room or building, an SVG transform, or a style
-  attribute anywhere in the figure.
-
-    python3 scripts/verify-axonometric-plan.py --all
-    python3 scripts/verify-axonometric-plan.py skills/inkline/assets/example-axonometric-plan.html
+<g data-axo-plan data-origin="x y"> holds one plate, the boxes standing on it, rooms and
+name tags; references/type-axonometric-plan.md states the contract. The projection is the
+one verify-exploded.py checks with, not the builder's.
 """
-
-from __future__ import annotations
-
-import argparse
-import importlib.util
-import math
+import importlib
 import sys
+from collections import Counter
+from dataclasses import dataclass
+from itertools import combinations, permutations
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "skills/inkline/assets"
-TOL = 0.05
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # for runs under `python -I`
+import chartcheck as cc
+
+vx = importlib.import_module("verify-exploded")
+TOL = vx.TOL
 TRUNK = 8  # a tree canopy stands this far above the plate on its trunk
 
-_spec = importlib.util.spec_from_file_location("verify_exploded", Path(__file__).with_name("verify-exploded.py"))
-vx = importlib.util.module_from_spec(_spec)
-sys.modules[_spec.name] = vx
-_spec.loader.exec_module(vx)
+
+@dataclass
+class Box:
+    tag: cc.Tag
+    who: str
+    rect: tuple[float, ...]
+    z: float
+    h: float
 
 
-def numbers(text, count, what, errors):
-    vals = vx.NUMBER.findall(text or "")
-    if len(vals) != count:
-        errors.append(f"{what} must be {count} numbers; found {text!r}")
-        return None
-    return tuple(float(v) for v in vals)
+def rect_of(tag: cc.Tag, who: str, report: cc.Report) -> tuple[float, ...] | None:
+    rect = vx.numbers(tag.get("data-rect"), 5)
+    if rect is None:
+        report(tag, f"{who} data-rect must be 5 numbers; it declares {tag.get('data-rect')!r}")
+    return rect
 
 
-def check_silhouette(el, origin, rect, z0, z1, what, errors):
-    sil = next((c for c in el.walk() if c.tag == "path" and c.attrs.get("data-role") == "silhouette"), None)
-    if sil is None:
-        errors.append(f"{what} has no data-role=silhouette path")
-        return
-    want, want_arcs = vx.expected_silhouette(origin, rect, z0, z1)
-    try:
-        got, got_arcs, arcs = vx.parse_path(sil.attrs.get("d", ""))
-    except (ValueError, IndexError) as exc:
-        errors.append(f"{what} silhouette is unreadable ({exc})")
-        return
-    if len(got) != len(want) or got_arcs != want_arcs:
-        errors.append(f"{what} silhouette has {len(got)} vertices; its box projects to {len(want)}")
-        return
-    for i, (g, w) in enumerate(zip(got, want)):
-        if abs(g[0] - w[0]) > TOL or abs(g[1] - w[1]) > TOL:
-            errors.append(f"{what} silhouette vertex {i} is at {g}; iso() of its box puts it at ({w[0]:.2f}, {w[1]:.2f})")
-            return
-    r = rect[4]
-    for rx, ry, rotation, large, sweep in arcs:
-        if abs(rx - r * math.sqrt(2)) > TOL or abs(ry - r / math.sqrt(2)) > TOL:
-            errors.append(f"{what} corner arc {rx:g}x{ry:g} is not the 2:1 ellipse of radius {r:g}")
-            return
-        if rotation != 0 or large != 0 or sweep != 1:
-            errors.append(f"{what} corner arc flags are rotation {rotation:g}, large-arc {large:g}, sweep {sweep:g}; a projected corner is 0 0 1")
-            return
-
-
-def behind(a, b):
-    return a[2] <= b[0] + 1e-6 or a[3] <= b[1] + 1e-6
-
-
-def screen_box(origin, rect, z0, z1):
-    poly = vx.silhouette_poly(origin, rect, z0, z1)
-    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def overlaps(a, b):
+def overlap(a, b) -> bool:
+    """Two (x0, y0, x1, y1, ...) rectangles that share area."""
     return a[0] < b[2] - TOL and b[0] < a[2] - TOL and a[1] < b[3] - TOL and b[1] < a[3] - TOL
 
 
-def verify_source(source: str, name: str) -> list[str]:
-    errors: list[str] = []
-    tree = vx.Tree()
-    tree.feed(source)
-    roots = [el for el in tree.root.walk() if el.tag == "g" and "data-axo-plan" in el.attrs]
-    if len(roots) != 1:
-        return [f"{name}: expected one <g data-axo-plan>; found {len(roots)}"]
-    fig = roots[0]
-    origin = numbers(fig.attrs.get("data-origin"), 2, f"{name}: data-origin", errors)
-    if origin is None:
-        return errors
+def behind(a, b) -> bool:
+    return a[2] <= b[0] + 1e-6 or a[3] <= b[1] + 1e-6
 
-    for el in [fig, *fig.walk()]:
-        for attr in ("transform", "style"):
-            if attr in el.attrs:
-                errors.append(f"{name}: <{el.tag}> carries {attr}={el.attrs[attr]!r}; position comes from projected coordinates")
 
-    plates = [el for el in fig.walk() if el.tag == "g" and "data-plate" in el.attrs]
-    if len(plates) != 1:
-        return errors + [f"{name}: expected one <g data-plate>; found {len(plates)}"]
-    plate_el = plates[0]
-    plate = numbers(plate_el.attrs.get("data-rect"), 5, f"{name}: plate data-rect", errors)
-    pt = vx.num(plate_el.attrs.get("data-t"), f"{name}: plate data-t", errors)
-    if plate is None or pt is None:
-        return errors
-    check_silhouette(plate_el, origin, plate, 0, pt, f"{name}: plate", errors)
-
-    order = {id(el): i for i, el in enumerate(fig.walk())}
+def read_boxes(figure: cc.Tag, origin, report: cc.Report) -> list[Box]:
     boxes = []
-    for el in fig.walk():
-        if el.tag != "g" or "data-box" not in el.attrs:
+    for tag in vx.below(figure):
+        if tag.name != "g" or "data-box" not in tag:
             continue
-        rect = numbers(el.attrs.get("data-rect"), 5, f"{name}: box data-rect", errors)
-        z = vx.num(el.attrs.get("data-z"), f"{name}: box data-z", errors)
-        h = vx.num(el.attrs.get("data-h"), f"{name}: box data-h", errors)
-        if rect is None or z is None or h is None:
-            continue
-        label = el.attrs.get("data-name") or f"{el.attrs.get('data-kind', 'box')} at {rect[:4]}"
-        boxes.append(dict(el=el, rect=rect, z=z, h=h, label=label, kind=el.attrs.get("data-kind", ""),
-                          name=el.attrs.get("data-name", ""), focal="data-focal" in el.attrs))
-        check_silhouette(el, origin, rect, z, z + h, f"{name}: {label}", errors)
+        who = tag.get("data-name") or f"the {tag.get('data-kind', 'box')} with data-rect {tag.get('data-rect')!r}"
+        rect = rect_of(tag, who, report)
+        values = vx.attributes(tag, ("data-z", "data-h"), who, report)
+        if rect and values:
+            boxes.append(Box(tag, who, rect, *values))
+            vx.check_silhouette(tag, origin, rect, values[0], values[0] + values[1], who, report)
+    return boxes
 
-    # Boxes stand on the plate top (a canopy on its trunk), inside the plate, and never share floor area.
-    plate_top = 0 + pt
-    for b in boxes:
-        want_z = plate_top + (TRUNK if b["kind"] == "tree" else 0)
-        if abs(b["z"] - want_z) > TOL:
-            errors.append(f"{name}: {b['label']} sits at z {b['z']:g}; it must stand on the plate top at z {want_z:g}")
-        x0, y0, x1, y1, _ = b["rect"]
+
+def check_footing(boxes: list[Box], plate, top: float, report: cc.Report) -> None:
+    for box in boxes:
+        stands = top + (TRUNK if box.tag.get("data-kind") == "tree" else 0)
+        if abs(box.z - stands) > TOL:
+            report(box.tag, f"{box.who} declares z {box.z:g}; it must stand on the plate top at z {stands:g}")
+        x0, y0, x1, y1, _ = box.rect
         if x0 < plate[0] - TOL or y0 < plate[1] - TOL or x1 > plate[2] + TOL or y1 > plate[3] + TOL:
-            errors.append(f"{name}: {b['label']} stands outside the plate")
-    for i, a in enumerate(boxes):
-        for b in boxes[i + 1:]:
-            ar, br = a["rect"], b["rect"]
-            if ar[0] < br[2] - TOL and br[0] < ar[2] - TOL and ar[1] < br[3] - TOL and br[1] < ar[3] - TOL:
-                errors.append(f"{name}: {a['label']} and {b['label']} overlap on the plate")
+            report(box.tag, f"{box.who} stands outside the plate: {box.rect[:4]} against {plate[:4]}")
+    for one, two in combinations(boxes, 2):
+        if overlap(one.rect, two.rect):
+            report(two.tag, f"{one.who} and {two.who} overlap on the plate")
 
-    # Paint order: whatever is behind on screen is drawn first.
-    for a in boxes:
-        sa = screen_box(origin, a["rect"], a["z"], a["z"] + a["h"])
-        for b in boxes:
-            if a is b:
-                continue
-            sb = screen_box(origin, b["rect"], b["z"], b["z"] + b["h"])
-            if overlaps(sa, sb) and behind(a["rect"], b["rect"]) and not behind(b["rect"], a["rect"]):
-                if order[id(a["el"])] > order[id(b["el"])]:
-                    errors.append(f"{name}: {a['label']} is behind {b['label']} but painted after it")
 
-    # Tags: centred on their point, one per named room or building, never overlapping.
-    tags = []
-    places: dict[str, list] = {}
-    for el in fig.walk():
-        if el.tag != "g" or el.attrs.get("data-role") != "tag":
+def check_paint_order(boxes: list[Box], origin, report: cc.Report) -> None:
+    """Whatever is behind on screen is painted first."""
+    screen = {}
+    for box in boxes:
+        xs, ys = zip(*vx.silhouette_poly(origin, box.rect, box.z, box.z + box.h))
+        screen[box.tag] = min(xs), min(ys), max(xs), max(ys)
+    for (i, far), (j, near) in permutations(enumerate(boxes), 2):
+        hides = overlap(screen[far.tag], screen[near.tag])
+        if i > j and hides and behind(far.rect, near.rect) and not behind(near.rect, far.rect):
+            report(far.tag, f"{far.who} is behind {near.who} but painted after it")
+
+
+def read_tags(drawing, figure: cc.Tag, origin, report: cc.Report) -> list:
+    """(name, tag element, plan point, backing rectangle) for each name tag."""
+    found = []
+    for group in vx.below(figure):
+        if group.name != "g" or group.get("data-role") != "tag":
             continue
-        at = numbers(el.attrs.get("data-at"), 3, f"{name}: tag data-at", errors)
-        rect = next((c for c in el.walk() if c.tag == "rect"), None)
-        text = next((c for c in el.walk() if c.tag == "text" and c.attrs.get("data-role") == "name"), None)
-        if at is None or rect is None or text is None:
-            errors.append(f"{name}: a tag needs data-at, a backing rect, and a data-role=name text")
+        at = vx.numbers(group.get("data-at"), 3)
+        back, text = vx.first(group, "rect"), vx.first(group, "text", "name")
+        if at is None or back is None or text is None:
+            report(group, "a tag needs data-at with 3 numbers, a backing rect, and a data-role=name text")
             continue
-        x, y = origin[0] + at[0] - at[1], origin[1] + (at[0] + at[1]) / 2 - at[2]
-        rx, ry = float(rect.attrs.get("x", "nan")), float(rect.attrs.get("y", "nan"))
-        rw, rh = float(rect.attrs.get("width", "nan")), float(rect.attrs.get("height", "nan"))
-        label = text.text.strip()
-        if abs(rx + rw / 2 - x) > TOL or abs(ry - (y - 16)) > TOL:
-            errors.append(f"{name}: tag {label!r} sits at ({rx + rw / 2:g}, {ry:g}); its plan point projects to ({x:.2f}, {y - 16:.2f})")
-        if len(label.split()) > 2:
-            errors.append(f"{name}: tag {label!r} has {len(label.split())} words; keep tags to one or two")
-        if el.attrs.get("data-name") != label:
-            errors.append(f"{name}: tag text {label!r} disagrees with its data-name {el.attrs.get('data-name')!r}")
-        tags.append((label, (rx, ry, rx + rw, ry + rh)))
-        places[label] = places.get(label, []) + [at]
-    for i, (la, ra) in enumerate(tags):
-        for lb, rb in tags[i + 1:]:
-            if overlaps(ra, rb):
-                errors.append(f"{name}: tags {la!r} and {lb!r} overlap")
-    named = [el.attrs["data-name"] for el in fig.walk() if el.tag == "g" and "data-room" in el.attrs]
-    named += [b["name"] for b in boxes if b["kind"] == "building"]
-    counts = {}
-    for label, _ in tags:
-        counts[label] = counts.get(label, 0) + 1
-    for n in named:
-        if counts.get(n, 0) != 1:
-            errors.append(f"{name}: {n!r} has {counts.get(n, 0)} tags; each room or building gets exactly one")
-    for label in counts:
-        if label not in named:
-            errors.append(f"{name}: tag {label!r} names no room or building")
-
-    # Each tag stands on the thing it names: inside its room on the floor, or on its building's roof.
-    targets = {}
-    for el in fig.walk():
-        if el.tag == "g" and "data-room" in el.attrs:
-            rect = numbers(el.attrs.get("data-rect"), 5, f"{name}: room data-rect", errors)
-            if rect is not None:
-                targets[el.attrs["data-name"]] = (rect, plate_top, "room")
-    for b in boxes:
-        if b["kind"] == "building":
-            targets[b["name"]] = (b["rect"], b["z"] + b["h"], "roof")
-    for label, points in places.items():
-        if label not in targets:
+        name = drawing.shown.get(text, "").strip()
+        sides = vx.attributes(back, ("x", "y", "width", "height"), f"tag {name!r}", report)
+        if not sides:
             continue
-        rect, z, where = targets[label]
-        for at in points:
-            inside = rect[0] + TOL < at[0] < rect[2] - TOL and rect[1] + TOL < at[1] < rect[3] - TOL
-            if not inside or abs(at[2] - z) > TOL:
-                errors.append(f"{name}: tag {label!r} stands at {at}; it must sit inside its {where} {rect[:4]} at z {z:g}")
+        x, y, width, height = sides
+        px, py = origin[0] + at[0] - at[1], origin[1] + (at[0] + at[1]) / 2 - at[2]
+        if abs(x + width / 2 - px) > TOL or abs(y - (py - 16)) > TOL:
+            report(back, f"tag {name!r} is drawn with its top centre at ({x + width / 2:g}, {y:g}); "
+                         f"its plan point projects to ({px:.2f}, {py:.2f}), which puts it at ({px:.2f}, {py - 16:.2f})")
+        if len(name.split()) > 2:
+            report(text, f"tag {name!r} has {len(name.split())} words; keep tags to one or two")
+        if group.get("data-name") != name:
+            report(text, f"the tag shows {name!r}, which disagrees with its data-name {group.get('data-name')!r}")
+        found.append((name, group, at, (x, y, x + width, y + height)))
+    return found
 
-    focal = [el for el in fig.walk() if el.tag == "g" and "data-focal" in el.attrs]
+
+def check_tags(drawing, figure: cc.Tag, boxes: list[Box], origin, top: float, report: cc.Report) -> None:
+    tags = read_tags(drawing, figure, origin, report)
+    for (one, _, _, area), (two, group, _, other) in combinations(tags, 2):
+        if overlap(area, other):
+            report(group, f"tags {one!r} and {two!r} overlap")
+
+    # What a tag may name: a room, standing on the floor, or a building, standing on its roof.
+    named, places = [], {}
+    for room in vx.below(figure):
+        if room.name != "g" or "data-room" not in room:
+            continue
+        name = room.get("data-name")
+        if not name:
+            report(room, "a data-room group has no data-name")
+            continue
+        named.append(name)
+        rect = rect_of(room, f"room {name!r}", report)
+        if rect:
+            places[name] = rect, top, "room"
+    for box in boxes:
+        if box.tag.get("data-kind") == "building":
+            name = box.tag.get("data-name", "")
+            named.append(name)
+            places[name] = box.rect, box.z + box.h, "roof"
+
+    count = Counter(name for name, *_ in tags)
+    for name in named:
+        if count[name] != 1:
+            report(figure, f"{name!r} has {count[name]} tags; each room or building gets exactly one")
+    for name, group, at, _ in tags:
+        if name not in named:
+            report(group, f"tag {name!r} names no room or building")
+        if name not in places:
+            continue
+        rect, z, where = places[name]
+        inside = rect[0] + TOL < at[0] < rect[2] - TOL and rect[1] + TOL < at[1] < rect[3] - TOL
+        if not inside or abs(at[2] - z) > TOL:
+            report(group, f"tag {name!r} declares data-at {at}; it must sit inside its {where} {rect[:4]} at z {z:g}")
+
+
+def claims(page: cc.Page) -> bool:
+    return True  # a file named for this check that has no plan is a finding, not a skip
+
+
+def inspect(page: cc.Page, report: cc.Report) -> None:
+    drawing = vx.Drawing(page.path, page.source)
+    figures = drawing.all("g", having="data-axo-plan")
+    if len(figures) != 1:
+        report(None, f"expected one <g data-axo-plan>; found {len(figures)}")
+        return
+    figure = figures[0]
+    origin = vx.numbers(figure.get("data-origin"), 2)
+    if origin is None:
+        report(figure, f"data-origin must be 2 numbers; the figure declares {figure.get('data-origin')!r}")
+        return
+    everything = [figure, *vx.below(figure)]
+    for tag in everything:
+        for attr in ("transform", "style"):
+            if attr in tag:
+                report(tag, f"<{tag.name}> carries {attr}={tag.get(attr)!r}; position comes from projected coordinates")
+
+    plates = [t for t in everything if t.name == "g" and "data-plate" in t]
+    if len(plates) != 1:
+        report(figure, f"expected one <g data-plate>; found {len(plates)}")
+        return
+    plate = rect_of(plates[0], "the plate", report)
+    thickness = vx.attributes(plates[0], ("data-t",), "the plate", report)
+    if not plate or not thickness:
+        return
+    top = thickness[0]
+    vx.check_silhouette(plates[0], origin, plate, 0, top, "the plate", report)
+
+    boxes = read_boxes(figure, origin, report)
+    check_footing(boxes, plate, top, report)
+    check_paint_order(boxes, origin, report)
+    check_tags(drawing, figure, boxes, origin, top, report)
+    focal = [t for t in everything if t.name == "g" and "data-focal" in t]
     if len(focal) > 1:
-        errors.append(f"{name}: {len(focal)} focal elements; the accent goes on one room or building")
-    return errors
+        report(focal[1], f"{len(focal)} focal elements; the accent goes on one room or building")
 
 
-def verify(path: Path) -> list[str]:
-    try:
-        display = path.resolve().relative_to(ROOT).as_posix()
-    except ValueError:
-        display = str(path)
-    return verify_source(path.read_text(encoding="utf-8"), display)
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify axonometric plan geometry.")
-    parser.add_argument("files", nargs="*", type=Path)
-    parser.add_argument("--all", action="store_true", help="check every shipped example-axonometric-plan*.html")
-    args = parser.parse_args()
-    files = sorted(ASSETS.glob("example-axonometric-plan*.html")) if args.all else args.files
-    if not files:
-        parser.error("name files or pass --all")
-    errors = []
-    for path in files:
-        errors += verify(path)
-    if errors:
-        print(f"FAIL axonometric plan: {len(errors)} problem(s)")
-        for error in errors:
-            print(f"  - {error}")
-        return 1
-    print(f"OK axonometric plan: {len(files)} file(s) match their declared geometry")
-    return 0
+def main(argv: list[str]) -> int:
+    if "--all" in argv:
+        shipped = sorted(cc.EXAMPLES.glob("example-axonometric-plan*.html"))
+        argv = [a for a in argv if a != "--all"] + [str(p) for p in shipped]
+    return cc.run("axonometric plan", claims, inspect, "the drawing matches the declared boxes", argv)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

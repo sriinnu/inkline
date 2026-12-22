@@ -1,82 +1,43 @@
-# Radar / Spider
+# Radar / spider chart
 
-**Best for:** comparing 3–5 entities across 3–5 quantitative criteria on a single normalized 0–N scale. Capability matrices, product or backend evaluations, framework/team scorecards. Where a comparison table starts running out of horizontal room, radar makes the shape of each option legible at a glance.
+**Best for:** comparing the shape of 3 to 5 entities across 3 to 5 criteria on one 0 to N scale: storage backends, framework scorecards, capability reviews. Suits a product or option evaluation on normalized scores.
 
-## Layout conventions
+**Not this type:**
 
-- **N axes (3–5).** Equally spaced on a regular polygon-N. First axis at the top (`-90°`), going clockwise. **Above 5 → split or use a comparison table.**
-- **Five concentric grid rings** at fractions `0.2 / 0.4 / 0.6 / 0.8 / 1.0` of the radius. Drawn as closed polygons connecting the axis vertices at that fraction. Inner four at `rule` 0.10 opacity, outer ring at `rule-solid` 0.20 (a hint stronger to anchor the chart).
-- **Axis spokes** from center to each outer vertex. `rule-solid` 0.20 opacity. **No arrowheads.**
-- **Axis labels:** one word per spoke (Jobs-minimal). `node-name` role 11px weight 600. Place 16px outside the outer ring along the axis vector. Top/bottom = `text-anchor="middle"`; right side = `start`; left side = `end`.
-- **Scale ticks** (e.g. `2 4 6 8 10`) only on the **first (top) axis** — putting numbers on every spoke clutters the chart fast. `arrow-label` role 8px, `muted`, anchored end at `cx − 6`.
-- **Series polygon:** stroke 1.5px at the series color, fill the same color at `0.18` opacity (`0.22` in dark). Stroke 1.8px on the focal series — a subtle weight bump.
-- **Vertex dots:** **only on the focal series**, `r=4` filled with the series color. Non-focal series are stroke-and-fill only. This is the load-bearing rule that keeps the chart readable at 4–5 series.
-- **Drawing order:** dots-pattern bg → grid rings → axis spokes → axis labels → scale ticks → non-focal series (smallest area first) → focal series → focal vertex dots → legend.
-- **Legend:** horizontal strip at the bottom (per the global rule). Swatch is a 16×8 rectangle (matches the polygon stroke+fill, not a circle), then the entity name. ~140px between entries. Optional italic tail on the right with the rationale (`"One accent. Position is the signal — color reserved for the recommended option."`).
+- Two entities, or one value each → **Bar** (`type-bar.md`).
+- One series over a cycle → **Polar** (`type-polar.md`).
+- More than 5 criteria or entities, or criteria that cannot be normalised: use a table.
 
-## Math
+## Layout
 
-For axis `i` (0-indexed) of `N`, value `v` on scale `S`, center `(cx, cy)`, outer radius `R`:
+The example uses centre `(500, 232)`, `R=160`, scale 10.
 
-```
-angle = -π/2 + 2π · i / N
-x = cx + (v / S) · R · cos(angle)
-y = cy + (v / S) · R · sin(angle)
-```
+- Axis `i` of `N` at `-90° + i·360/N`, clockwise from the top. A value `v` sits at `(cx + (v/S)·R·cos, cy + (v/S)·R·sin)`, rounded to a whole pixel.
+- Five polygon rings at 0.2 steps: `ink @ 0.10`, the outer one `ink @ 0.20`. Spokes `ink @ 0.20`. No arrowheads.
+- Axis names: `node-name` 11px 600, short, 16px beyond the outer ring. Anchor `middle` at top or bottom, `start` on the right, `end` on the left.
+- Scale numbers on the top axis only, `arrow-label` 8px `muted`, right edge at `cx - 6`.
+- The grid starts at 0. Normalise every criterion to the same scale first, with the same direction meaning "better".
 
-A series with values `[v0, v1, ..., v(N-1)]` becomes a `<polygon>` with `points="x0,y0 x1,y1 ..."`.
+For N=5 at `(500, 232)`, the outer vertices are `500,80 652,191 594,369 406,369 348,191`. Scale each offset from the centre by `v/S`.
 
-### Pre-computed reference (N=5, cx=500, cy=240, R=160, S=10, integer-rounded)
+## Series
 
-| Fraction `f` | i=0 (top) | i=1 | i=2 | i=3 | i=4 |
-|---|---|---|---|---|---|
-| 0.2 | 500,208 | 530,230 | 519,266 | 481,266 | 470,230 |
-| 0.4 | 500,176 | 561,220 | 538,292 | 462,292 | 439,220 |
-| 0.6 | 500,144 | 591,211 | 556,317 | 444,317 | 409,211 |
-| 0.8 | 500,112 | 622,201 | 575,343 | 425,343 | 378,201 |
-| 1.0 | 500,80  | 652,191 | 594,369 | 406,369 | 348,191 |
+| Series | Stroke | Fill | Dots |
+|---|---|---|---|
+| Focal (one) | `accent` 1.8px | `accent @ 0.18` | `r=4` on each vertex |
+| Others | `series-1` to `series-4`, 1.5px | same colour `@ 0.18` | none |
 
-For an arbitrary value `v` on axis `i`, take the unit offset from the row above for that axis (e.g. axis 1: offset `(152, -49)` from center) and scale by `v/S`. **Drop coords as integers — fractional pixels in SVG render fine, but integers keep the file scannable.**
-
-### Worked example (N=5)
-
-Series `[9, 8, 9, 9, 9]` on a 0–10 scale becomes:
+In dark mode the fill opacity is 0.22. Colours are in [`style-guide.md` § Series palette](style-guide.md#series-palette-multi-series-chart-types-only). Draw non-focal series first, smallest area first, then the focal one and its dots.
 
 ```svg
-<polygon points="500,96 622,201 585,356 415,356 363,196"
-         fill="{accent @ 0.18}" stroke="{accent}" stroke-width="1.8"/>
+<polygon points="500,96 622,201 585,356 415,356 363,196" fill="{accent @ 0.18}" stroke="{accent}" stroke-width="1.8"/>
+<circle cx="500" cy="96" r="4" fill="{accent}"/>
 ```
 
-Each vertex: `center + (v/10) · (outer_i − center)`, rounded to the nearest pixel.
-
-## Series palette
-
-The skill's "1-focal" rule still holds: `accent` is reserved for the focal series, and a small editorial palette (`series-1` through `series-5`, defined in [`style-guide.md`](style-guide.md)) covers the non-focal series. Don't reach for free-form colors.
-
-| Slot | Token | Hue |
-|---|---|---|
-| Focal | `accent` | the skin's accent |
-| 1 | `series-1` | sage |
-| 2 | `series-2` | dusty-blue |
-| 3 | `series-3` | mustard |
-| 4 | `series-4` | rust-brown |
-| 5 | `series-5` | slate |
-
-Light and dark values for every slot live in [`style-guide.md` § Series palette](style-guide.md#series-palette-multi-series-chart-types-only).
-
-## Anti-patterns
-
-- **More than 5 series** → mush. Split into two charts (e.g. "best by latency" + "best by ops") or switch to a comparison table.
-- **Axes on inconsistent native scales** (one 0–100, another 0–1) without normalization. **Always normalize to 0–N first** — radar polygons compare *shapes*, not absolute values.
-- **Zero-baseline tricks** — starting the inner ring at v=5 to amplify differences. The grid starts at 0; if differences look small, that's the truthful reading.
-- **Dots on every series.** Only the focal carries dots. Adding them to all 4–5 series turns the chart into a bead curtain.
-- **Radar with 2 series** — a comparison bar chart or a 2-row table is clearer.
-- **Non-quantitative axes.** All axes must be measurable on the same normalized scale. "Speed" + "color" + "year" mixes don't belong on a radar.
-- **Mono-font axis labels.** Names go in the `node-name` sans family (the global rule). Mono is for technical sublabels only.
-- **Rainbow palette.** Even with the new `series-*` tokens, you don't need all 5 in one chart — use only as many as you have non-focal entities.
+Legend: a bottom strip with a 16×8 swatch (series fill and stroke) and the name for each.
 
 ## Examples
 
-- `assets/example-radar.html` — minimal light. 4 storage backends × 5 workload dimensions, MinIO focal.
-- `assets/example-radar-dark.html` — minimal dark, same data.
-- `assets/example-radar-full.html` — full editorial: container framing + 4 cards (one per backend) with varied widths + footer.
+- `assets/example-radar.html`: minimal light, four storage backends on five workload criteria
+- `assets/example-radar-dark.html`: minimal dark
+- `assets/example-radar-full.html`: full editorial with a card per backend

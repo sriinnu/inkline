@@ -1,34 +1,32 @@
 # Core SVG primitives
 
-Routed from SKILL.md §6. SKILL.md keeps the six connector rules as one line each, the arrow roles, and a one-line node box summary. This file holds the markup and the long form of every rule. The copied template already carries the background rect, the commented dotted-paper pattern, and all three arrow markers, so load this file when you need exact markup or a rule's edge cases.
+SKILL.md §6 states these in short. This file has the markup and the edge cases. A copied template already holds the background rect, the optional dot pattern and the three arrow markers, so read this when you need exact markup. Primitives of one type, such as lifelines or lanes, are in that type's reference.
 
-Type-specialized primitives (lifeline, activation bar, region) live in the relevant type reference linked in SKILL.md §3.
+## Placeholders
 
-Snippets here and in every type reference name colors and fonts by role, never by value: `{ink}`, `{muted}`, `{paper}`, `{accent}`, `{link}`, `{soft}` for colors, `{ink @ 0.10}` for a role at an opacity, and `{title}`, `{node-name}`, `{sublabel}`, `{eyebrow}`, `{arrow-label}`, `{callout}` for font families. Resolve each against the active skin in [`style-guide.md`](style-guide.md) before emitting: `{ink @ 0.10}` becomes the `ink` color as `rgba(r,g,b,0.10)`, and `{sublabel}` becomes that role's full family stack. Uppercase names (`X`, `FILL`, `STROKE`) are geometry and per-node values you compute.
+Snippets here and in the type references name colours and fonts by role. `{ink}`, `{paper}`, `{muted}`, `{soft}`, `{accent}` and `{link}` are colours; `{ink @ 0.10}` is that colour as `rgba()` at 0.10. `{title}`, `{node-name}`, `{sublabel}`, `{eyebrow}`, `{arrow-label}` and `{callout}` are font stacks. Resolve them from [`style-guide.md`](style-guide.md) before you write the file. Uppercase names such as `X` and `W` are geometry you compute.
 
-## Background
+## Paint order and background
 
-**Default: clean paper, no dot pattern.** Single `<rect>` filled with `paper`. Don't wrap the diagram in a secondary container background — the diagram sits directly on the page.
+Draw in this order: background, zones, connectors, labels, nodes, legend. Lines then pass under boxes.
 
 ```svg
 <rect width="100%" height="100%" fill="{paper}"/>
 ```
 
-**Optional: dotted paper variant.** When a long-form editorial diagram benefits from textured ground (essays, hero diagrams on a dedicated page), opt in by adding the `dots` pattern and a second rect:
+That plain fill is the default, with no container box behind the figure. For an essay or a stand-alone hero figure you may add dots. Leave them out inside a product page, slide or card, where they read as noise.
 
 ```svg
-<defs>
-  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-    <circle cx="1" cy="1" r="0.9" fill="{ink @ 0.10}"/>
-  </pattern>
-</defs>
-<rect width="100%" height="100%" fill="{paper}"/>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+  <circle cx="1" cy="1" r="0.9" fill="{ink @ 0.10}"/>
+</pattern>
+<!-- after the paper rect -->
 <rect width="100%" height="100%" fill="url(#dots)" opacity="0.6"/>
 ```
 
-Don't use the dot pattern when the diagram sits inside a product page, slide, or card — the texture compounds with surrounding chrome and reads as noise.
+## Arrow markers
 
-## Arrow markers (define all three, always)
+Define all three, even if one goes unused.
 
 ```svg
 <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
@@ -42,105 +40,84 @@ Don't use the dot pattern when the diagram sits inside a product page, slide, or
 </marker>
 ```
 
-| Arrow | Stroke | When |
+| Connector | Stroke | Meaning |
 |---|---|---|
-| Default | `muted` | Internal, generic |
-| Accent | `accent` | Primary / highlighted / headline |
-| Link-blue | `link` | HTTP/API calls, external systems |
-| Dashed | `stroke-dasharray="5,4"` + any color | Optional, passive, return, async |
-
-**Draw arrows before boxes** so z-order puts lines behind nodes.
+| Default | `muted` | An ordinary internal connection |
+| Accent | `accent` | The one path the figure is about |
+| Link | `link` | An HTTP or API call, or an external system |
+| Dashed | any of the above, `stroke-dasharray="5,4"` | Optional, passive, return or asynchronous |
 
 ## Mandatory connector rules
 
-Threads of one bundle have a written exception to rules 1, 3 and 4: [primitive-threads.md](primitive-threads.md#exceptions-to-the-connector-rules).
+All six hold for every figure. Bundles of threads have a written exception to rules 1, 3 and 4: [primitive-threads.md](primitive-threads.md#exceptions-to-the-connector-rules).
 
-These six rules are **non-negotiable**. Run the pre-output checklist (SKILL.md §9) to verify before producing any diagram.
+From a repository checkout, `python3 <repo-root>/scripts/verify-geometry.py <file>` reports diagonal segments, segments riding a node border, ports near a corner, ports too close together, stacked strokes and clipped label masks. The rest you check by eye.
 
-1. **Rounded right-angle (orthogonal) connectors are mandatory.** Never use diagonal `<line>` or straight slanted paths between nodes that don't share an x or y axis. Every bend must be a quarter-arc with `r=8` (or `r=6` minimum for tight layouts). See `references/type-architecture.md` for the elbow-path formula. Reserve plain straight `<line>` only for connections whose endpoints share the same x or y coordinate. Diagonal connectors are an automatic fail. A connector also leaves and enters each box perpendicular to the edge it touches, at a port on the straight part of that edge at least 8px from a corner. A horizontal segment that starts on a top or bottom edge, or a vertical one that starts on a side edge, runs along the border behind the node fill and reads as an arrow coming out of the corner. From a repository checkout, `python3 <repo-root>/scripts/verify-geometry.py <file>` reports diagonal connectors, border-riding segments, and corner ports.
+1. **Right angles with rounded bends.** Ends that share an x or a y may use a straight line. Any other pair gets horizontal and vertical segments joined by quarter arcs of radius 8, or 6 where space is tight. The elbow formula is in [type-architecture.md](type-architecture.md). A connector meets a box at a right angle, on the straight part of an edge, at least 8px from a corner. It never runs along a border: the node fill would hide it and the arrow would seem to start at the corner.
 
-2. **Label-to-connector margin: 6–10px gap, always.** A label must never sit *on* its arrow — the connector must remain visible. Place the label centered above (or beside, for vertical segments) the line with a **minimum 6px gap** between the bottom of the label's mask rect and the connector stroke. The opaque mask rect prevents the arrow from bleeding through, but the *visible* gap between mask edge and line preserves the reader's ability to trace the connection. If the label is large enough that 6px feels cramped, push it to 8–10px. Never let the mask rect touch or overlap the stroke.
+2. **A label keeps 6 to 10px clear of its line.** The gap is between the edge of the label's mask and the stroke, above a horizontal segment or beside a vertical one. The mask never touches the stroke.
 
-3. **No overlapping connectors.** Two connectors must never share the same stroke path, run parallel on top of each other, or be drawn on top of each other for any segment. When two orthogonal arrows must cross at a single point, apply the **bridge / hop** primitive (see `references/type-architecture.md` § Crossing arrows). When two arrows naturally want to overlap, offset their routing by ≥12px so each line is independently traceable. If you find yourself stacking connectors, redesign the layout — it means two nodes are too close, or the diagram is over budget (split into overview + detail).
+3. **No shared strokes.** Two connectors never lie on top of each other for any stretch. Route them at least 12px apart. Where two must cross, draw a hop on the less important one ([type-architecture.md § Crossing arrows](type-architecture.md)). If lines keep stacking, the layout is too tight or the figure needs splitting.
 
-4. **Shared edge → fan the attach points.** When two or more connectors enter or exit the *same edge* of a box, each must have its own distinct attach point along that edge — **no two connectors may share a single point on a box**. Spread the attach points evenly along the edge with **≥12px** between adjacent points (8px minimum for very small boxes). Routing rules:
-   - For N connectors on an edge of length L, attach point `k` (1..N) sits at offset `L * k / (N + 1)` from the edge's leading corner.
-   - When the connectors fan out to destinations on different sides, route each one orthogonally from its own attach point — no merging strokes near the box.
-   - When two parallel connectors run in the same direction, keep them ≥12px apart along their entire length, not just at the attach point. Each arrow must remain independently traceable end-to-end.
+4. **One port for each connector.** Connectors on the same edge get their own points, at least 12px apart (8px on a very small box). On an edge of length `L` with `N` connectors, put point `k` at `L * k / (N + 1)`. Parallel runs stay 12px apart along their whole length.
 
-   No connector may hide another. If you can't tell two arrows apart at a glance, the layout has failed.
+5. **Do not pass behind an unrelated box.** Route around it. The one exception is a layer bar or footer service that lies across the only straight path. Then dash the stroke (`stroke-dasharray="4,3"`), put the label near the source, and let no arrowhead touch the box in between.
 
-5. **A connector must not pass behind a box that isn't its source or destination — except when the box is geometrically unavoidable on a direct orthogonal path.** Reroute around intervening boxes by default. The only legitimate exception is when a cross-cutting node (e.g., a footer service, a horizontal layer bar) physically sits between the connector's source and destination on the only straight path between them. In that exception:
-   - The stroke must be **dashed** (e.g., `stroke-dasharray="4,3"`) to signal "transit, not interaction" — it tells the reader the intervening box is not an endpoint.
-   - The label sits at the **visible end** of the connector (typically near the source) so it doesn't fall behind the intervening box.
-   - No marker (arrowhead) may land on the intervening box's edge — the marker resolves at the true destination only.
-
-   When in doubt, reroute. The exception exists for the narrow case where rerouting is geometrically impossible, not as a shortcut to avoid layout work.
-
-6. **A label mask must not overlap a node drawn after it.** Compare their bounds after supported group and element `translate()` offsets, in the shared canvas rather than separate panel-local coordinates. Rule 2 keeps the label off its own connector; this one keeps it off the boxes. Because nodes are painted after labels, a mask that lands partly inside a node is covered by the node fill and the text renders as a fragment sitting on the node border. Place the label on a segment of the connector that runs through open canvas — for a connector leaving a node's right edge, that means clearing the node's `x + width` before the mask starts. A mask fully *inside* a node is a badge chip and is fine; a mask overlapping a zone container is fine too, since zones are painted first. From a repository checkout, verify with `python3 <repo-root>/scripts/verify-geometry.py <file>`.
+6. **A label mask does not overlap a node drawn after it.** The node fill would cut the text in half. Compare positions on the shared canvas, after any `translate()`. Leaving a node's right edge, start the mask past `x + width`. A mask wholly inside a node is a badge and is fine; so is one over a zone, which is painted earlier.
 
 ## Node box — full pattern
 
-```svg
-<!-- 1. Opaque paper mask — prevents arrows bleeding through transparent fills -->
-<rect x="X" y="Y" width="W" height="H" rx="6" fill="{paper}"/>
-<!-- 2. Styled box -->
-<rect x="X" y="Y" width="W" height="H" rx="6" fill="FILL" stroke="STROKE" stroke-width="1"/>
-<!-- 3. Rectangular type tag (rx=2, NOT a pill) -->
-<rect x="X+8" y="Y+6" width="28" height="12" rx="2" fill="transparent" stroke="STROKE@0.40" stroke-width="0.8"/>
-<text x="X+22" y="Y+15" fill="STROKE@0.8" font-size="7" font-family="{eyebrow}"
-      text-anchor="middle" letter-spacing="0.08em">API</text>
-<!-- 4. Node name (node-name role, sans: human-readable) -->
-<text x="CX" y="CY+2" fill="{ink}" font-size="12" font-weight="600"
-      font-family="{node-name}" text-anchor="middle">Node Name</text>
-<!-- 5. Technical sublabel (sublabel role, mono) -->
-<text x="CX" y="CY+18" fill="{muted}" font-size="9"
-      font-family="{sublabel}" text-anchor="middle">tech:port</text>
-```
-
-## Arrow labels — always mask, always with margin
-
-Every arrow label needs an opaque rect behind it. Without one it bleeds through the line. **And the label must sit with a visible gap above the connector — never on top of it.**
+A store 160 wide and 64 high with its top left corner at 240,120. `{fill}` and `{stroke}` come from the [node type table](style-guide.md#node-type--treatment).
 
 ```svg
-<!-- Mask sits 14px above the arrow (8px text height + 6px gap). Stroke is at ARROW_Y. -->
-<rect x="MID_X-18" y="ARROW_Y-20" width="36" height="12" rx="2" fill="{paper}"/>
-<text x="MID_X" y="ARROW_Y-11" fill="{soft}" font-size="8"
-      font-family="{arrow-label}" text-anchor="middle" letter-spacing="0.06em">WRITE</text>
+<!-- opaque mask, then the styled box: no line shows through a translucent fill -->
+<rect x="240" y="120" width="160" height="64" rx="6" fill="{paper}"/>
+<rect x="240" y="120" width="160" height="64" rx="6" fill="{fill}" stroke="{stroke}"/>
+<!-- type tag, 8 in and 6 down; square-ish corners, not a pill -->
+<rect x="248" y="126" width="28" height="12" rx="2" fill="none" stroke="{stroke}" stroke-width="0.8"/>
+<text x="262" y="135" text-anchor="middle" font-family="{eyebrow}" font-size="7"
+      letter-spacing="0.08em" fill="{stroke}">DB</text>
+<!-- name and technical sublabel, centred on the box -->
+<text x="320" y="154" text-anchor="middle" font-family="{node-name}" font-size="12"
+      font-weight="600" fill="{ink}">Order store</text>
+<text x="320" y="170" text-anchor="middle" font-family="{sublabel}" font-size="9"
+      fill="{muted}">Postgres · :5432</text>
 ```
 
-Rules:
+## Arrow labels
 
-- ≤14 characters, all-caps, centered on segment midpoint.
-- **Mandatory 6–10px gap** between the bottom of the mask rect and the arrow stroke. The connector must remain visible — a label that hides its own arrow is a hard fail.
-- Never `writing-mode` vertical.
-- For vertical segments, place the label to the side (not on the line) with the same 6–10px horizontal gap.
-
-**Font substitution.** Don't estimate per-character widths — use the `style-guide.md` budget (0.60em sans / 0.62em mono per char). A production run sized mono labels at ~0.47em/char and clipped twice; the calibrated budget fits both the default skin's mono face (IBM Plex Mono) and the common substituted mono faces (Menlo, Courier New, Monaco, all ≈0.60em). Previews via `rsvg`/`inkscape` can't fetch the injected Google Fonts, so verify with `python3 <repo-root>/scripts/verify-geometry.py` — it checks masks against later-painted nodes, not text fit; holding the budget is yours.
-
-## Legend — horizontal strip at the bottom
-
-**Never put the legend inside the diagram area.** Place as a horizontal strip after all nodes, with a hairline separator:
+A label on a horizontal connector that runs at y=152 into the box above. The mask ends 8px over the line.
 
 ```svg
-<line x1="30" y1="LEGEND_Y-8" x2="VIEWBOX_W-30" y2="LEGEND_Y-8"
-      stroke="{ink @ 0.10}" stroke-width="0.8"/>
-<text x="30" y="LEGEND_Y+8" fill="{muted}" font-size="8" font-family="{eyebrow}"
-      letter-spacing="0.14em">LEGEND</text>
-<!-- Items — horizontal row, ~160px apart -->
+<rect x="162" y="132" width="36" height="12" rx="2" fill="{paper}"/>
+<text x="180" y="141" text-anchor="middle" font-family="{arrow-label}" font-size="8"
+      letter-spacing="0.06em" fill="{soft}">WRITES</text>
 ```
 
-Expand SVG `viewBox` height by ~60px.
+- At most 14 characters, uppercase, centred on the segment, never vertical.
+- Every label has a mask.
+- Size the mask at 0.60em for each sans character and 0.62em for each mono character. Narrower guesses clip. The same figures fit the usual fallback mono faces.
+- Command-line renderers such as `rsvg` and `inkscape` cannot load Google Fonts. No script checks that text fits its mask, so look at the render.
+
+## Legend
+
+Put it in a strip under the figure, never among the nodes, and add about 60px to the `viewBox` height. For a 960 wide figure with the strip at y=560:
+
+```svg
+<line x1="32" y1="552" x2="928" y2="552" stroke="{rule}" stroke-width="0.8"/>
+<text x="32" y="568" font-family="{eyebrow}" font-size="8" letter-spacing="0.14em"
+      fill="{muted}">LEGEND</text>
+```
+
+Items follow in one row, about 160px apart.
 
 ## Accessible SVG contract
 
-SKILL.md §12 lists these six points one line each; this is the long form.
+`scripts/self_check.py` checks this.
 
-Every diagram is an accessible figure by default:
-
-1. Its `<svg>` carries `role="img"` and `aria-labelledby` naming the diagram's `<title>` and `<desc>`.
-2. `<title>` is the first child of `<svg>`, before `<defs>`. Assistive technology may ignore a title placed later.
-3. The IDs are prefixed per diagram and variant: `<slug>-title` / `<slug>-desc`, where the slug matches the file (`loop`, `loop-dark`, `loop-full`). Bare `title` / `desc` IDs are banned — two inline diagrams would otherwise share one ID, and the second could be announced with the first's name. Each naming ID must also be unique across the whole document, including non-SVG elements; the packaged `scripts/self_check.py` rejects these collisions.
-4. `<title>` is the short name of the subject — roughly the page `<h1>`, and about 60 characters or fewer.
-5. `<desc>` is one sentence stating what the diagram shows in terms a reader needs without the image. Describe the content, not the geometry: “Org chart showing a command center routing work to specialist agents and escalation owners,” not “A box at the top with five boxes below it.” A shape-by-shape narration is worse than no useful description.
-6. Decorative-only SVG, such as the specimen glyphs in `assets/icons.html`, carries `aria-hidden="true"` instead.
+1. The `<svg>` has `role="img"`, and `aria-labelledby` names its `<title>` and then its `<desc>`.
+2. `<title>` is the first child, before `<defs>`. Some assistive technology ignores a later one.
+3. IDs are `<slug>-title` and `<slug>-desc`, with the slug of the file (`loop`, `loop-dark`, `loop-full`). Bare `title` and `desc` are banned: two inline figures would share them and one could be announced with the other's name. The IDs are unique across the whole document.
+4. `<title>` names the subject in about 60 characters, much like the `<h1>`.
+5. `<desc>` says in one sentence what a reader learns, not what shapes are drawn. "Three threats and three consequences around a production database exposure, with the barriers on each path" helps; "a circle with boxes on both sides" does not.
+6. A purely decorative SVG, such as a glyph specimen, has `aria-hidden="true"` instead.

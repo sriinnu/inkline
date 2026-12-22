@@ -1,326 +1,164 @@
 #!/usr/bin/env python3
-"""Adversarial tests for verify-service-blueprint.py — both polarities.
-
-Per ADR 0005, a geometric contract in this repo is a checker plus fixtures
-that prove it fires when it should and stays quiet when it shouldn't. Every
-mutation below is a blueprint that still renders perfectly — the defects are
-layer, visibility, grid, and census lies, which is exactly what no other gate
-reads.
-
-Usage: python3 scripts/test-verify-service-blueprint.py
-Exit: 0 all pass, 1 a case failed.
-"""
-
+"""Cases for verify-service-blueprint.py: one honest blueprint, spoiled one way at a time."""
 from __future__ import annotations
 
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CHECKER = ROOT / "scripts/verify-service-blueprint.py"
-GOOD = ROOT / "skills/inkline/assets/example-service-blueprint.html"
-SHIPPED = sorted(GOOD.parent.glob("example-service-blueprint*.html"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from casekit import HERE, Cases
+
+INK, TINT, ACCENT = "#1b2733", "rgba(27,39,51,0.06)", "#0d7a6a"
+ROWS = {"evidence": (80, 48), "customer": (128, 64), "frontstage": (200, 64),
+        "backstage": (272, 64), "support": (344, 48)}
+CUSTOMER, BACK = ("customer", 1), ("backstage", 1)
 
 
-def run(*args: str, timeout: float | None = None) -> tuple[int, str]:
-    result = subprocess.run(
-        [sys.executable, str(CHECKER), *args],
-        capture_output=True,
-        timeout=timeout,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    return result.returncode, (result.stdout or "") + (result.stderr or "")
+def tag(name: str, attrs: dict, body: str | None = None) -> str:
+    """An element; an attribute set to None is left out."""
+    said = " ".join(f'{k}="{v}"' for k, v in attrs.items() if v is not None)
+    return f"<{name} {said}/>" if body is None else f"<{name} {said}>{body}</{name}>"
 
 
-def write(directory: Path, name: str, source: str) -> Path:
-    path = directory / name
-    path.write_text(source, encoding="utf-8")
-    return path
+def chart(stages=3, width=208, layers=tuple(ROWS), cells=None, heads=None, line=None, labels=None,
+          extra="", before="", after="", css="", more="", paper="#f7f5f0") -> str:
+    """The honest blueprint. `cells`, `heads` and `line` overwrite attributes,
+    keyed by (layer, stage number) or stage number; a cell set to None is not
+    drawn. `extra` lands on the first customer cell."""
+    cells, heads, labels = cells or {}, heads or {}, labels or {}
+    marks = [tag("rect", {"x": 96 + 224 * i, "y": 24, "width": width, "height": 48, "fill": "none",
+                          "data-stage": f"s{i}", **heads.get(i, {})}) for i in range(stages)]
+    end = 96 + 224 * (stages - 1) + width
+    for role, y in (("interaction", 196), ("visibility", 268), ("internal-interaction", 340)):
+        attrs = {"x1": 96, "y1": y, "x2": end, "y2": y, "stroke": "rgba(27,39,51,0.55)", "data-role": role}
+        marks.append(tag("line", attrs | (line or {} if role == "visibility" else {})))
+    for layer in layers:
+        y, height = ROWS[layer]
+        row = []
+        for i in range(stages):
+            changed = cells.get((layer, i), {})
+            if changed is None:
+                continue
+            x, name = 96 + 224 * i, f"{layer} {i}"
+            chosen = (layer, i) == BACK
+            attrs = {"x": x, "y": y, "width": width, "height": height, "data-stage": f"s{i}", "data-name": name,
+                     "fill": "rgba(13,122,106,0.12)" if chosen else TINT, "stroke": ACCENT if chosen else INK,
+                     "data-focal": "true" if chosen else None} | changed
+            own = extra if (layer, i) == ("customer", 0) else ""
+            row.append(tag("rect", attrs).replace("<rect ", f"<rect {own} ", 1))
+            row.append(tag("text", {"x": x + 104, "y": y + 36}, labels.get((layer, i), attrs["data-name"])))
+        marks.append(tag("g", {"data-blueprint-layer": layer}, "\n".join(row)))
+    body = "\n".join(marks)
+    return (f"<!DOCTYPE html><style>:root {{ --color-paper: {paper}; --color-accent: {ACCENT}; }}\n"
+            f"svg {{ width: 100% }} {css}</style><svg>\n{before}{body}{more}{after}</svg>")
+
+
+def sheet(rule: str) -> str:
+    return chart(css=rule, extra='class="wide" id="first"')
+
+
+# (case, drawing, phrases that one finding must hold)
+WRONG = (
+    ("two rows trade names", chart().replace('"customer">', '"hold">').replace('"frontstage">', '"customer">')
+        .replace('"hold">', '"frontstage">'), ("layer order", "frontstage, customer")),
+    ("a required row is absent", chart(layers=("customer", "backstage")), ("layer order", "no frontstage row")),
+    ("an unknown row", chart().replace('"support">', '"partner">'), ("'partner' is not one of",)),
+    ("one cell reaches into the next row", chart(cells={CUSTOMER: {"height": 90}}),
+        ("layer order", "'customer 1'", "y=218")),
+    ("a cell outside every row", chart(more=tag("rect", {"x": 96, "y": 400, "width": 208, "height": 48,
+        "data-stage": "s0", "data-name": "loose"})), ("'loose' is not inside",)),
+    ("a cell with no height", chart(cells={CUSTOMER: {"height": None}}), ("'customer 1' has no finite y",)),
+    ("a cell with an infinite x", chart(cells={CUSTOMER: {"x": "inf"}}), ("'s1' has no finite x",)),
+    ("no visibility line", chart(line={"data-role": "rule"}), ("visibility", "found 0")),
+    ("two visibility lines", chart(more=tag("line", {"data-role": "visibility"})), ("visibility", "found 2")),
+    ("a line with no end", chart(line={"x2": None}), ("lacks finite x1, x2",)),
+    ("a sloping line", chart(line={"y2": 272}), ("must be horizontal",)),
+    ("a short line", chart(line={"x2": 500}), ("must span the stages",)),
+    ("the line above the customer row", chart(line={"y1": 50, "y2": 50}), ("y=50", "frontstage bottom")),
+    ("a customer cell below the line", chart(cells={CUSTOMER: {"y": 400}}),
+        ("visibility: customer cell 'customer 1'", "below the line")),
+    ("a support cell above the line", chart(cells={("support", 1): {"y": 80}}),
+        ("support cell 'support 1' starts", "above the line")),
+    ("a single-quoted cell below the line", chart().replace('y="80"', "y='400'", 1),
+        ("visibility: evidence cell 'evidence 0'",)),
+    ("a see-through line", chart(line={"opacity": 0}), ("contrast is 1.000:1",)),
+    ("a faint line", chart(line={"stroke-opacity": 0.5}), ("contrast is", "asks 3:1")),
+    ("a pale line", chart(line={"stroke": "#ddd"}), ("contrast is",)),
+    ("a line with no colour", chart(line={"stroke": "currentColor"}), ("not a hex or rgba()",)),
+    ("a hidden line", chart(line={"visibility": "hidden"}), ("hidden by display or visibility",)),
+    ("a line of no width", chart(line={"stroke-width": 0}), ("draws nothing",)),
+    ("an opacity that is no number", chart(line={"opacity": "half"}), ("is not a number from 0 to 1",)),
+    ("paint set in a style", chart(line={"style": "opacity: 0"}), ("inline style sets opacity",)),
+    ("no paper colour", chart(paper="white"), ("no --color-paper",)),
+    ("no stage headers", chart(heads={i: {"data-stage": None} for i in range(3)}), ("no rect declares",)),
+    ("a stage declared twice", chart(heads={2: {"data-stage": "s1"}}), ("second header", "'s1'")),
+    ("seven stages", chart(stages=7), ("at most 6 stages",)),
+    ("one wider column", chart(heads={1: {"width": 210}}), ("column widths must be equal",)),
+    ("one wider gutter", chart(heads={2: {"x": 560}}), ("gutters must be equal",)),
+    ("overlapping columns", chart(width=240), ("columns overlap",)),
+    ("a cell of an unknown stage", chart(cells={CUSTOMER: {"data-stage": "s9"}}), ("'s9'", "has no header")),
+    ("a cell off its column", chart(cells={CUSTOMER: {"x": 344}}), ("stage grid", "x=344", "x=320")),
+    ("a cell into the next stage", chart(cells={CUSTOMER: {"width": 400}}), ("past its stage column",)),
+    ("a required cell is missing", chart(cells={BACK: None}), ("census", "'s1' has no backstage cell")),
+    ("two cells in one place", chart(cells={("evidence", 1): {"data-stage": "s0"}}),
+        ("census: a second evidence cell",)),
+    ("a blank name", chart(cells={CUSTOMER: {"data-name": " "}}), ("blank data-name",)),
+    ("two focal cells", chart(cells={CUSTOMER: {"data-focal": "true"}}), ("2 cells set data-focal",)),
+    ("a second accent cell", chart(cells={CUSTOMER: {"stroke": ACCENT}}),
+        ("'customer 1' is painted with the accent",)),
+    ("the dark accent counts too", chart(cells={CUSTOMER: {"fill": "rgb(76,196,173)"}}),
+        ("painted with the accent",)),
+    ("an accent set in a style", chart(cells={CUSTOMER: {"style": f"fill: {ACCENT}"}}),
+        ("painted with the accent",)),
+    ("the focal cell's own colour on another", chart(cells={BACK: {"fill": "#abc"},
+        CUSTOMER: {"fill": "#aabbcc"}}), ("'customer 1' is painted with the accent",)),
+    ("the print disagrees", chart(labels={CUSTOMER: "Call support"}), ("printed", "'Call support'")),
+    ("a name only in a tooltip", chart(labels={CUSTOMER: "<title>customer 1</title>"}), ("printed",)),
+    ("a label moved away", chart().replace("<text ", '<text transform="translate(0 500)" ', 1),
+        ("the text 'evidence 0'", "its own transform")),
+    ("a header moved", chart(heads={0: {"transform": "translate(40 0)"}}), ("stage header 's0'", "transform")),
+    ("a rule line moved", chart(line={"transform": "translate(0 9)"}), ("the visibility line", "transform")),
+    ("an inline width", chart(cells={CUSTOMER: {"style": "width:400px"}}), ("sets its size in CSS", "width")),
+) + tuple((f"sized by {rule}", sheet(rule), ("stylesheet rule", "resize a cell")) for rule in (
+    "rect[data-stage] { height: 300px }",
+    ".wide { width: 400px }",
+    "svg g > #first { width: 400px }",
+    'rect[data-name="customer 1"] { width: 400px }',
+    ":is(rect, circle) { width: 400px }",
+    '[fill="#ffffff"] { width: 400px }',
+    "@media print { div, rect:not(.x) { height: 1px } }",
+))
+
+# Rules that size the page around the figure, or nothing that is drawn.
+HARMLESS = (
+    ".frame { max-width: 1280px; width: 100% }",
+    'div[class="diagram-container"] { width: 100% }',
+    ':is(div[class="diagram-container"], section) { width: 100% }',
+    '[data-note="6\\" preview"].frame { width: 100% }',
+    ".frame rect.absent { height: 9px }",
+    "rect { stroke-width: 2px }",
+)
 
 
 def main() -> int:
-    source = GOOD.read_text(encoding="utf-8")
-    failures: list[str] = []
-
-    for path in SHIPPED:
-        code, output = run(str(path))
-        if code != 0:
-            failures.append(f"shipped example failed: {path.name}\n{output}")
-        else:
-            print(f"OK: shipped {path.name} passes")
-    code, output = run("--all")
-    if code != 0:
-        failures.append(f"--all failed on the shipped set\n{output}")
-    else:
-        print("OK: --all passes on the shipped set")
-
-    cases = (
-        (
-            "swap two layers: customer and frontstage labels trade places",
-            'data-blueprint-layer="customer"',
-            'data-blueprint-layer="frontstage-hold"',
-            "layer order",
-            True,
-        ),
-        (
-            "drop the visibility line",
-            '<line x1="96" y1="268" x2="1200" y2="268" stroke="rgba(27,39,51,0.55)" stroke-width="2" data-role="visibility"/>',
-            "",
-            "visibility",
-            False,
-        ),
-        (
-            "put the visibility line above the customer row",
-            '<line x1="96" y1="268" x2="1200" y2="268" stroke="rgba(27,39,51,0.55)" stroke-width="2" data-role="visibility"/>',
-            '<line x1="96" y1="50" x2="1200" y2="50" stroke="rgba(27,39,51,0.55)" stroke-width="2" data-role="visibility"/>',
-            "visibility",
-            False,
-        ),
-        (
-            "shift one cell off its column",
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            '<rect x="568" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            "stage grid",
-            False,
-        ),
-        (
-            "drop a backstage cell",
-            '<rect x="96" y="272" width="208" height="64" rx="4" fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="1" data-stage="sign-up" data-name="CRM write"/>',
-            "",
-            "census",
-            False,
-        ),
-        (
-            "two focal cells",
-            'data-stage="sign-up" data-name="Welcome"',
-            'data-stage="sign-up" data-name="Welcome" data-focal="true"',
-            "focal",
-            False,
-        ),
-        (
-            "seven stages",
-            '<rect x="96" y="24" width="208" height="48" fill="none" data-stage="sign-up"/>',
-            '<rect x="96" y="24" width="208" height="48" fill="none" data-stage="sign-up"/>\n'
-            '      <rect x="96" y="24" width="208" height="48" fill="none" data-stage="extra-six"/>\n'
-            '      <rect x="96" y="24" width="208" height="48" fill="none" data-stage="extra-seven"/>',
-            "at most 6 stages",
-            False,
-        ),
-        (
-            "CSS translate on a cell",
-            "  </style>",
-            '    [data-name] { transform: translateY(80px); }\n  </style>',
-            "CSS 'transform' declaration",
-            False,
-        ),
-        (
-            "move one customer cell below the visibility line",
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            '<rect x="544" y="400" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            "visibility: customer cell 'Retry payment'",
-            False,
-        ),
-        (
-            "widen one cell into the next stage",
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            '<rect x="544" y="128" width="400" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            "runs past its stage column",
-            False,
-        ),
-        (
-            "transparent visibility line",
-            'stroke-width="2" data-role="visibility"/>',
-            'stroke-width="2" opacity="0" data-role="visibility"/>',
-            "visibility: stroke contrast",
-            False,
-        ),
-        (
-            "second cell painted with the accent but no data-focal",
-            'fill="rgba(27,39,51,0.06)" stroke="#475a6b" stroke-width="1" data-stage="sign-up" data-name="CRM write"',
-            'fill="rgba(13,122,106,0.12)" stroke="#0d7a6a" stroke-width="1" data-stage="sign-up" data-name="CRM write"',
-            "painted with the accent",
-            False,
-        ),
-        (
-            "cell label moved by a transform",
-            '<text x="648" y="164"',
-            '<text x="648" y="164" transform="translate(0,500)"',
-            "text carries transform",
-            False,
-        ),
-        (
-            "stage header moved by a transform",
-            '<rect x="96" y="24" width="208" height="48" fill="none" data-stage="sign-up"/>',
-            '<rect x="96" y="24" width="208" height="48" fill="none" data-stage="sign-up" transform="translate(40,0)"/>',
-            "stage header carries transform",
-            False,
-        ),
-        (
-            "cell label inside a translated group",
-            '<text x="648" y="164"',
-            '<g transform="translate(0,500)"><text x="648" y="164"',
-            "text carries ancestor transform",
-            False,
-        ),
-        (
-            "printed text disagrees with data-name",
-            ">Retry payment</text>",
-            ">Call support</text>",
-            "printed",
-            False,
-        ),
-        (
-            "cell widened by an inline CSS width",
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment" style="width:400px"/>',
-            "sets its size in CSS",
-            False,
-        ),
-        (
-            "cells stretched by a stylesheet height",
-            "  </style>",
-            "    rect[data-stage] { height: 300px; }\n  </style>",
-            "CSS 'height' declaration can resize",
-            False,
-        ),
-        (
-            "classed cell widened from the stylesheet",
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment"/>',
-            '<rect x="544" y="128" width="208" height="64" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="hit-limit" data-name="Retry payment" class="wide"/><style>.wide { width: 400px; }</style>',
-            "CSS 'width' declaration can resize",
-            False,
-        ),
-        (
-            "cell widened by a selector with a quoted space",
-            "  </style>",
-            '    rect[data-name="Retry payment"] { width: 400px; }\n  </style>',
-            "CSS 'width' declaration can resize",
-            False,
-        ),
-        (
-            "cells widened through :is()",
-            "  </style>",
-            "    :is(rect, circle) { width: 400px; }\n  </style>",
-            "CSS 'width' declaration can resize",
-            False,
-        ),
-        (
-            "cells widened by an attribute selector with a hash in its value",
-            "  </style>",
-            '    [fill="#ffffff"] { width: 400px; }\n  </style>',
-            "CSS 'width' declaration can resize",
-            False,
-        ),
-    )
-
-    with tempfile.TemporaryDirectory() as tmp:
-        directory = Path(tmp)
-        mutated = source
-        # First case is a two-step swap.
-        step = mutated.replace('data-blueprint-layer="customer"', 'data-blueprint-layer="frontstage-hold"', 1)
-        step = step.replace('data-blueprint-layer="frontstage"', 'data-blueprint-layer="customer"', 1)
-        step = step.replace('data-blueprint-layer="frontstage-hold"', 'data-blueprint-layer="frontstage"', 1)
-        name, _old, _new, fragment, _ = cases[0]
-        if step == mutated:
-            failures.append(f"could not build the {name!r} fixture")
-        else:
-            path = write(directory, "swap-layers.html", step)
-            code, output = run(str(path))
-            if code == 0 or fragment not in output:
-                failures.append(
-                    f"{name}: expected a finding containing {fragment!r}, got:\n{output}"
-                )
-            else:
-                print(f"OK: {name} fails by name")
-
-        for name, old, new, fragment, _swap in cases[1:]:
-            if old not in mutated:
-                failures.append(f"could not build the {name!r} fixture (anchor missing)")
-                continue
-            path = write(directory, name.replace(" ", "-") + ".html", mutated.replace(old, new, 1))
-            code, output = run(str(path))
-            if code == 0 or fragment not in output:
-                failures.append(
-                    f"{name}: expected a finding containing {fragment!r}, got:\n{output}"
-                )
-            else:
-                print(f"OK: {name} fails by name")
-
-        # Sizing HTML around the figure is page layout, not a mark, even when
-        # the selector uses an attribute.
-        wrapper = source.replace(
-            "  </style>", '    div[class="diagram-container"] { width: 100%; }\n  </style>', 1
-        )
-        if wrapper == source:
-            failures.append("could not build the HTML-wrapper fixture")
-        else:
-            code, output = run(str(write(directory, "html-wrapper-width.html", wrapper)))
-            if code != 0:
-                failures.append(f"HTML-only attribute selector was rejected:\n{output}")
-            else:
-                print("OK: HTML-only attribute selector passes")
-
-        # Alternatives inside :is() that only name HTML are page layout too.
-        is_wrapper = source.replace(
-            "  </style>",
-            '    :is(div[class="diagram-container"], section) { width: 100%; }\n  </style>',
-            1,
-        )
-        code, output = run(str(write(directory, "html-is-wrapper-width.html", is_wrapper)))
-        if code != 0:
-            failures.append(f":is() over HTML-only alternatives was rejected:\n{output}")
-        else:
-            print("OK: :is() over HTML-only alternatives passes")
-
-        # An escaped quote inside an attribute value does not end the value.
-        escaped_wrapper = source.replace(
-            "  </style>", '    [data-note="6\\" preview"].frame { width: 100%; }\n  </style>', 1
-        )
-        code, output = run(str(write(directory, "escaped-quote-wrapper.html", escaped_wrapper)))
-        if code != 0:
-            failures.append(f"escaped-quote wrapper rule was rejected:\n{output}")
-        else:
-            print("OK: escaped-quote wrapper rule passes")
-
-        # Every column widened past the spacing: the gutters stay equal but
-        # are negative, so neighbouring stages overlap.
-        overlap = source.replace('width="208"', 'width="240"').replace(
-            'x2="1200" y2="268"', 'x2="1232" y2="268"'
-        )
-        if overlap == source:
-            failures.append("could not build the overlapping-columns fixture")
-        else:
-            code, output = run(str(write(directory, "overlapping-columns.html", overlap)))
-            if code == 0 or "columns overlap" not in output:
-                failures.append(f"overlapping columns: expected 'columns overlap', got:\n{output}")
-            else:
-                print("OK: overlapping columns fail by name")
-
-        # Single-quoted attributes are valid SVG; a cell written that way
-        # must still be checked. Evidence cells are not in the census, so a
-        # skipped one could sit below the line without any finding.
-        retry = '<rect x="96" y="80" width="208" height="48" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1" data-stage="sign-up" data-name="Welcome email"/>'
-        moved = retry.replace('y="80"', 'y="400"').replace('"', "'")
-        if retry not in source:
-            failures.append("could not build the single-quoted-cell fixture (anchor missing)")
-        else:
-            code, output = run(str(write(directory, "single-quoted-cell.html", source.replace(retry, moved, 1))))
-            if code == 0 or "visibility: evidence cell 'Welcome email'" not in output:
-                failures.append(f"single-quoted cell: expected a visibility finding, got:\n{output}")
-            else:
-                print("OK: single-quoted cell below the line fails by name")
-
-    if failures:
-        print("FAIL")
-        for item in failures:
-            print(item)
-        return 1
-    print("OK service-blueprint verifier: shipped files pass, named mutations fail")
-    return 0
+    t = Cases("verify-service-blueprint")
+    t.shipped()
+    t.passes("an honest blueprint", chart())
+    t.passes("only the three required rows", chart(layers=("customer", "frontstage", "backstage")))
+    t.passes("an empty cell that says so", chart(cells={CUSTOMER: {"data-name": "—"}}))
+    t.passes("an unnamed underlay beneath the focal cell",
+             chart(more=f'<g data-blueprint-layer="backstage"><rect x="320" y="272" fill="{ACCENT}"/></g>'))
+    for case, source, phrases in WRONG:
+        t.fails(case, source, *phrases)
+    for rule in HARMLESS:
+        t.passes(f"harmless {rule}", sheet(rule))
+    t.movers(chart, "cell 'customer 0'")
+    t.command()
+    script = str(HERE / "verify-service-blueprint.py")
+    every = subprocess.run([sys.executable, "-I", script, "--all"], capture_output=True)
+    t.holds("--all passes on the shipped set", every.returncode == 0, every.stdout)
+    return t.done()
 
 
 if __name__ == "__main__":

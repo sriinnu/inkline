@@ -1,123 +1,85 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI app stack · Layer hierarchy</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Where a shelf price comes from</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Layer stack · Inkline</p>
-    <h1>AI app stack · Where the work actually happens</h1>
-
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="layers-title layers-desc">
-      <title id="layers-title">AI app stack · Where the work actually happens</title>
-      <desc id="layers-desc">Layer stack showing model weights, SDK, prompts, agent harness, and UI surface, with the agent harness highlighted as the focal layer.</desc>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Where a shelf price comes from</h1>
+      <p class="kicker">Layer stack</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="layers-title layers-desc">
+        <title id="layers-title">Where a shelf price comes from</title>
+        <desc id="layers-desc">Five layers from shelf label to supplier feed. Each asks the one below. The shop system is where a local offer can differ from the chain's list price.</desc>
         <defs>
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-          </pattern>
+          <marker id="layers-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
         </defs>
-
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- Direction column (left margin) -->
-        <text x="60" y="68" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">ABSTRACTION</text>
-        <line x1="80" y1="80" x2="80" y2="400" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
-        <polygon points="76,80 84,80 80,72" fill="#475a6b"/>
-        <text x="60" y="416" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">SILICON</text>
-
-        <!-- Stack container hairlines (top + bottom edges) -->
-        <line x1="120" y1="80" x2="960" y2="80" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <line x1="120" y1="400" x2="960" y2="400" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-
-        <!-- L5 — UI (top layer, near-white fill) -->
-        <rect x="120" y="80" width="840" height="64" fill="#ffffff"/>
-        <line x1="120" y1="144" x2="960" y2="144" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <text x="140" y="116" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">L5</text>
-        <text x="260" y="118" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif">UI surface</text>
-        <text x="940" y="118" fill="#475a6b" font-size="10" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.08em">chat, editor, canvas</text>
-
-        <!-- L4 — Agent harness (FOCAL, coral tint + coral stroke) -->
-        <rect x="120" y="144" width="840" height="64" fill="rgba(13,122,106,0.08)"/>
-        <rect x="120" y="144" width="840" height="64" fill="none" stroke="#0d7a6a" stroke-width="1"/>
-        <text x="140" y="180" fill="#0d7a6a" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em" font-weight="600">L4</text>
-        <text x="260" y="182" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Agent harness</text>
-        <text x="940" y="182" fill="#0d7a6a" font-size="10" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.08em">tools, memory, loop</text>
-
-        <!-- L3 — Prompt layer -->
-        <rect x="120" y="208" width="840" height="64" fill="#f7f5f0"/>
-        <line x1="120" y1="272" x2="960" y2="272" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <text x="140" y="244" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">L3</text>
-        <text x="260" y="246" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Prompt layer</text>
-        <text x="940" y="246" fill="#475a6b" font-size="10" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.08em">system, few-shot, caching</text>
-
-        <!-- L2 — SDK -->
-        <rect x="120" y="272" width="840" height="64" fill="#ece9e1"/>
-        <line x1="120" y1="336" x2="960" y2="336" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
-        <text x="140" y="308" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">L2</text>
-        <text x="260" y="310" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif">SDK / client</text>
-        <text x="940" y="310" fill="#475a6b" font-size="10" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.08em">auth, retries, streaming</text>
-
-        <!-- L1 — Model -->
-        <rect x="120" y="336" width="840" height="64" fill="#ece9e1"/>
-        <text x="140" y="372" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">L1</text>
-        <text x="260" y="374" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Model weights</text>
-        <text x="940" y="374" fill="#475a6b" font-size="10" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.08em">opus, sonnet, haiku</text>
-
-        <!-- Caption -->
-        <text x="120" y="456" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">FOCAL LAYER</text>
-        <text x="240" y="456" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">The harness is where most product differentiation actually lives — tools, memory, and the loop that stitches model calls into useful work.</text>
+        <rect x="112" y="40" width="848" height="68" fill="#ffffff"/>
+        <text x="136" y="78" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">L5</text>
+        <text x="184" y="79" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Shelf label</text>
+        <text x="392" y="78" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">what you read</text>
+        <text x="936" y="78" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">minutes behind</text>
+        <rect x="112" y="108" width="848" height="68" fill="rgba(27,39,51,0.04)"/>
+        <text x="136" y="146" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">L4</text>
+        <text x="184" y="147" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Till</text>
+        <text x="392" y="146" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">what you pay</text>
+        <text x="936" y="146" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">asks the shop</text>
+        <line x1="112" y1="108" x2="960" y2="108" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
+        <rect x="112" y="176" width="848" height="68" fill="rgba(13,122,106,0.10)"/>
+        <text x="136" y="214" fill="#0d7a6a" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">L3</text>
+        <text x="184" y="215" fill="#0d7a6a" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Shop system</text>
+        <text x="392" y="214" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">local offers live here</text>
+        <text x="936" y="214" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">one per shop</text>
+        <line x1="112" y1="176" x2="960" y2="176" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
+        <rect x="112" y="244" width="848" height="68" fill="rgba(27,39,51,0.04)"/>
+        <text x="136" y="282" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">L2</text>
+        <text x="184" y="283" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Chain catalogue</text>
+        <text x="392" y="282" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">the list price</text>
+        <text x="936" y="282" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">changes at 02:00</text>
+        <line x1="112" y1="244" x2="960" y2="244" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
+        <rect x="112" y="312" width="848" height="68" fill="#ffffff"/>
+        <text x="136" y="350" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">L1</text>
+        <text x="184" y="351" fill="#1b2733" font-size="16" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Supplier feed</text>
+        <text x="392" y="350" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">cost and pack size</text>
+        <text x="936" y="350" fill="#475a6b" font-size="10" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">arrives weekly</text>
+        <line x1="112" y1="312" x2="960" y2="312" stroke="rgba(27,39,51,0.12)" stroke-width="1"/>
+        <rect x="112" y="40" width="848" height="340" rx="6" fill="none" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
+        <rect x="112" y="176" width="848" height="68" fill="none" stroke="#0d7a6a" stroke-width="1.2"/>
+        <path d="M 64 48 L 64 372" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#layers-m-muted)"/>
+        <text x="40" y="32" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">ASKS</text>
+        <line x1="40" y1="416" x2="960" y2="416" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="440" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="431" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="152" y="440" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Two prices meet here: look here first when they differ</text>
+        <line x1="467.6" y1="437" x2="491.6" y2="437" stroke="#475a6b" stroke-width="1.4"/>
+        <text x="499.6" y="440" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Each layer trusts the one below</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

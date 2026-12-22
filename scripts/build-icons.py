@@ -1,477 +1,358 @@
-"""Fetch and normalize the icon set for the inkline skill.
+#!/usr/bin/env python3
+"""Build the icon catalog (references/primitive-icons.md) and gallery (assets/icons.html).
 
-Pulls SVGs from Tabler Icons (MIT), Simple Icons (CC0), log-z/logos (MIT),
-and Devicon (MIT), normalizes them to a 24x24 viewBox using `currentColor`
-so they inherit ink from context, and emits two artifacts:
+Each manifest icon is read from scripts/vendor/icons, or downloaded there once from a
+pinned upstream, and rewritten to paint with `currentColor`. Both outputs are committed.
 
-  - skills/inkline/references/primitive-icons.md  (catalog with snippets)
-  - skills/inkline/assets/icons.html               (visual gallery)
-
-Run:    python scripts/build-icons.py
-Reqs:   stdlib only (urllib, re, pathlib)
-
-Re-run any time the manifest below changes. The generated files are
-committed; users of the skill never need to run this script.
+Run: python scripts/build-icons.py (exit 1 if any icon is missing or unreadable)
 """
 
 from __future__ import annotations
 
-import pathlib
 import re
 import sys
-import urllib.request
 import urllib.error
+import urllib.request
+from pathlib import Path
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
+# `python -I` leaves this folder off sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pageshell  # noqa: E402
 
-MD_OUT = REPO / "skills" / "inkline" / "references" / "primitive-icons.md"
-HTML_OUT = REPO / "skills" / "inkline" / "assets" / "icons.html"
-VENDOR_DIR = REPO / "scripts" / "vendor" / "icons"
+REPO = Path(__file__).resolve().parent.parent
+MD_OUT = REPO / "skills/inkline/references/primitive-icons.md"
+HTML_OUT = REPO / "skills/inkline/assets/icons.html"
+VENDOR_DIR = REPO / "scripts/vendor/icons"
 
+# Upstreams are pinned to a commit or an exact npm version; bump them on purpose.
+_TABLER = "https://raw.githubusercontent.com/tabler/tabler-icons/a4ce1404bc6d24d3c365afe7b258d6bf6f48d62d/icons/"
+_SIMPLE = "https://raw.githubusercontent.com/simple-icons/simple-icons/dc7b10662a0a2cfdfc9305e2a2b06c023c30724a/icons/"
+URLS = {
+    "tabler": (_TABLER + "outline/{id}.svg", _TABLER + "{id}.svg"),
+    "simple": (_SIMPLE + "{id}.svg", "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/{id}.svg"),
+    "logz": ("https://raw.githubusercontent.com/log-z/logos/6881928961b8782c37e4915d81e8f1b8538c062e/website-logos/{id}.svg",),
+    "devicon": ("https://raw.githubusercontent.com/devicons/devicon/6a37858047b0e8d9c9c0e68f4a071fc410652e89/icons/{id}/{id}-{variant}.svg",),
+    "url": ("{id}",),
+}
+# source: (name in credits, licence, repository), in the order the catalog credits them
+CREDITS = {
+    "tabler": ("Tabler Icons", "MIT", "https://github.com/tabler/tabler-icons"),
+    "simple": ("Simple Icons", "CC0", "https://github.com/simple-icons/simple-icons"),
+    "devicon": ("Devicon", "MIT", "https://github.com/devicons/devicon"),
+    "logz": ("log-z/logos", "MIT", "https://github.com/log-z/logos"),
+}
 
-def vendor_path(slot: str, source: str, source_id: str) -> pathlib.Path:
-    """Return the local cache path for a given icon."""
-    if source == "tabler":
-        return VENDOR_DIR / "tabler" / f"{source_id}.svg"
-    if source == "simple":
-        return VENDOR_DIR / "simple" / f"{source_id}.svg"
-    if source == "logz":
-        return VENDOR_DIR / "logz" / f"{source_id}.svg"
-    if source.startswith("devicon"):
-        variant = source.split(":")[1] if ":" in source else "plain"
-        return VENDOR_DIR / "devicon" / f"{source_id}-{variant}.svg"
-    # "url" source — key by slot name so the cache is human-readable
-    safe = re.sub(r"[^\w\-]", "_", slot)
-    return VENDOR_DIR / "url" / f"{safe}.svg"
-
-TABLER_URL = "https://raw.githubusercontent.com/tabler/tabler-icons/a4ce1404bc6d24d3c365afe7b258d6bf6f48d62d/icons/outline/{name}.svg"
-TABLER_URL_FALLBACK = "https://raw.githubusercontent.com/tabler/tabler-icons/a4ce1404bc6d24d3c365afe7b258d6bf6f48d62d/icons/{name}.svg"
-SI_URL = "https://raw.githubusercontent.com/simple-icons/simple-icons/dc7b10662a0a2cfdfc9305e2a2b06c023c30724a/icons/{slug}.svg"
-SI_CDN_URL = "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/{slug}.svg"
-LOGZ_URL = "https://raw.githubusercontent.com/log-z/logos/6881928961b8782c37e4915d81e8f1b8538c062e/website-logos/{name}.svg"
-DEVICON_URL = "https://raw.githubusercontent.com/devicons/devicon/6a37858047b0e8d9c9c0e68f4a071fc410652e89/icons/{name}/{name}-{variant}.svg"
-# Every upstream is pinned to an immutable commit or exact npm version. Bump
-# them deliberately and re-run the build, never by tracking a branch.
-# For "url" source: source_id is the full URL; blurb should note license
-
-
-# (slot_name, source, source_id, blurb)
-# slot_name = what users call the icon
-# source = "tabler" or "simple"
-# source_id = upstream filename / slug (no extension)
-ICONS: dict[str, list[tuple[str, str, str, str]]] = {
-    "Compute": [
-        ("laptop",     "tabler", "device-laptop",        "User laptop or workstation."),
-        ("phone",      "tabler", "device-mobile",        "Mobile phone or tablet client."),
-        ("desktop",    "tabler", "device-desktop",       "Desktop computer."),
-        ("server",     "tabler", "server",               "Physical server or VM host."),
-        ("container",  "tabler", "package",              "Container image or running instance."),
-        ("vm",         "tabler", "cube",                 "Virtual machine."),
-    ],
-    "People": [
-        ("user",       "tabler", "user",                 "End user or single actor."),
-        ("users",      "tabler", "users",                "Group / cohort / team."),
-        ("admin",      "tabler", "user-shield",          "Privileged user / admin."),
-        ("robot",      "tabler", "robot",                "Bot, agent, or automated process."),
-    ],
-    "Network": [
-        ("cloud",         "tabler", "cloud",                  "Cloud provider or boundary."),
-        ("internet",      "tabler", "world",                  "Public internet."),
-        ("cdn",           "tabler", "world-www",              "CDN or edge cache."),
-        ("firewall",      "tabler", "wall",                   "Firewall or perimeter control."),
-        ("vpn",           "tabler", "shield-lock",            "VPN or encrypted tunnel."),
-        ("load-balancer", "tabler", "arrows-split",           "Load balancer / traffic split."),
-        ("gateway",       "tabler", "door-enter",             "API gateway or ingress door."),
-        ("dns",           "tabler", "tag",                    "DNS / name resolution."),
-    ],
-    "Data": [
-        ("database", "tabler", "database",         "Relational or document database."),
-        ("file",     "tabler", "file",             "Generic file."),
-        ("log",      "tabler", "file-text",        "Log file / event stream."),
-        ("queue",    "tabler", "stack-2",          "Message queue / FIFO."),
-        ("cache",    "tabler", "bolt",             "Cache layer."),
-        ("bucket",   "tabler", "bucket",            "Object storage / S3 bucket."),
-        ("backup",   "tabler", "device-floppy",    "Backup or snapshot."),
-        ("search",   "tabler", "search",           "Search index / query."),
-    ],
-    "Kubernetes": [
-        ("pod",        "tabler", "hexagon",                  "Pod (smallest deployable unit)."),
-        ("node",       "tabler", "topology-star",            "Cluster node."),
-        ("service",    "tabler", "world-cog",                "K8s service / virtual endpoint."),
-        ("deployment", "tabler", "rocket",                   "Deployment rollout."),
-        ("ingress",    "tabler", "arrow-right-rhombus",      "Ingress controller / route in."),
-        ("volume",     "tabler", "device-sd-card",           "Persistent volume."),
-    ],
-    "Action": [
-        ("api",      "tabler", "braces",            "API surface / endpoint."),
-        ("request",  "tabler", "arrow-right",       "Outbound request."),
-        ("response", "tabler", "arrow-left",        "Inbound response."),
-        ("sync",     "tabler", "refresh",           "Sync / reconcile loop."),
-        ("lock",     "tabler", "lock",              "Locked / authenticated."),
-        ("key",      "tabler", "key",               "Key / secret."),
-        ("alert",    "tabler", "alert-triangle",    "Warning / paged alert."),
-    ],
-    "DevOps": [
-        ("git-branch", "tabler", "git-branch",   "Branch / fork point."),
-        ("terminal",   "tabler", "terminal",     "Shell / CLI."),
-        ("pipeline",   "tabler", "git-merge",    "CI/CD pipeline."),
-        ("bug",        "tabler", "bug",          "Bug / defect."),
-        ("monitoring", "tabler", "chart-line",   "Metrics / observability."),
-        ("test",       "tabler", "test-pipe",    "Test / experiment."),
-    ],
-    "Brand": [
-        # Stroke-style brand outlines (Tabler) where available — match the rest of the set
-        ("docker",     "tabler", "brand-docker",       "Docker engine / image."),
-        ("terraform",  "tabler", "brand-terraform",    "Terraform IaC."),
-        ("aws",        "tabler", "brand-aws",          "Amazon Web Services."),
-        ("azure",      "tabler", "brand-azure",        "Microsoft Azure."),
-        ("github",     "tabler", "brand-github",       "GitHub."),
-        # Filled silhouettes (Simple Icons) for brands Tabler doesn't ship
-        ("kubernetes", "simple", "kubernetes",         "Kubernetes."),
-        ("gcp",        "simple", "googlecloud",        "Google Cloud."),
-        ("postgres",   "simple", "postgresql",         "PostgreSQL."),
-        ("redis",      "logz",   "redis",              "Redis."),
-        ("nginx",      "simple", "nginx",              "Nginx."),
-        ("gitea",      "simple", "gitea",              "Gitea self-hosted git."),
-        ("keycloak",          "simple", "keycloak",                    "Keycloak identity / SSO."),
-        ("active-directory",  "tabler", "address-book",               "Active Directory / LDAP identity directory."),
-        ("minio",      "simple", "minio",              "MinIO S3-compatible object storage."),
-        ("mysql",      "logz",   "mysql",              "MySQL."),
-        ("oracle",     "simple", "oracle",             "Oracle Database."),
-        ("sqlserver",  "simple", "microsoftsqlserver", "Microsoft SQL Server."),
-        ("sqlite",     "simple", "sqlite",             "SQLite embedded database."),
-        ("hive",       "simple", "apachehive",         "Apache Hive data warehouse."),
-        ("starrocks",  "logz",   "starrocks",          "StarRocks MPP analytical DB."),
-    ],
-    "Data stack": [
-        ("nifi",      "simple", "apachenifi",      "Apache NiFi data flow."),
-        ("airflow",   "simple", "apacheairflow",   "Apache Airflow scheduler / DAG runner."),
-        ("hop",     "url", "https://hop.apache.org/img/hop-logo.svg",                                                                                    "Apache Hop data orchestration / ETL."),
-        ("pentaho", "url", "https://cdn.worldvectorlogo.com/logos/pentaho-2.svg",                                                                          "Pentaho PDI (Kettle) ETL & data integration."),
-        ("dagster", "url", "https://cdn.prod.website-files.com/681399f654933b29e12fb8bd/6a04996c4dd28c8ad73bbf3d_Dagster%20Icon.svg", "Dagster data orchestration platform."),
-        ("trino",     "simple", "trino",           "Trino distributed SQL query engine."),
-        ("superset",  "simple", "apachesuperset",  "Apache Superset BI / dashboards."),
-        ("redash",    "simple", "redash",          "Redash open-source BI & dashboards."),
-        ("tableau",   "simple", "tableau",         "Tableau data visualization."),
-        ("powerbi",   "simple", "powerbi",         "Microsoft Power BI."),
-        ("jupyter",   "simple", "jupyter",         "Jupyter / JupyterLab notebooks."),
-    ],
-    "Language": [
-        ("python", "simple", "python", "Python."),
-        ("r",      "simple", "r",      "R statistical language."),
-        ("sql",    "tabler", "sql",    "SQL / generic relational query."),
-    ],
-    "Statistical tools": [
-        ("spss",    "devicon:plain", "spss",            "IBM SPSS Statistics."),
-        ("sas",     "url", "https://upload.wikimedia.org/wikipedia/commons/1/10/SAS_logo_horiz.svg", "SAS analytics platform."),
-        ("stata",   "url", "https://icon.icepanel.io/Technology/svg/Stata.svg", "Stata statistical software."),
-        ("rstudio", "devicon:plain", "rstudio",         "RStudio / Posit IDE for R and Python."),
-        ("qgis",    "simple",        "qgis",            "QGIS open-source GIS platform."),
-    ],
-    "File formats": [
-        ("excel", "tabler", "file-type-xls",  "Microsoft Excel spreadsheet."),
-        ("csv",   "tabler", "file-type-csv",  "Comma-separated values file."),
-        ("txt",   "tabler", "file-type-txt",  "Plain text file."),
-    ],
+# One icon per line: name [source/]upstream-id | description. No source means tabler.
+# `url/` takes a full address, whose licence has to be checked by hand.
+MANIFEST = {
+    "Compute": """
+        laptop   device-laptop   | User laptop or workstation.
+        phone    device-mobile   | Mobile phone or tablet client.
+        desktop  device-desktop  | Desktop computer.
+        server     server   | Physical server or VM host.
+        container  package  | Container image or running instance.
+        vm         cube     | Virtual machine.
+    """,
+    "People": """
+        user   user         | End user or single actor.
+        users  users        | Group / cohort / team.
+        admin  user-shield  | Privileged user / admin.
+        robot  robot        | Bot, agent, or automated process.
+    """,
+    "Network": """
+        cloud          cloud         | Cloud provider or boundary.
+        internet       world         | Public internet.
+        cdn            world-www     | CDN or edge cache.
+        firewall       wall          | Firewall or perimeter control.
+        vpn            shield-lock   | VPN or encrypted tunnel.
+        load-balancer  arrows-split  | Load balancer / traffic split.
+        gateway        door-enter    | API gateway or ingress door.
+        dns            tag           | DNS / name resolution.
+    """,
+    "Data": """
+        database  database       | Relational or document database.
+        file      file           | Generic file.
+        log       file-text      | Log file / event stream.
+        queue     stack-2        | Message queue / FIFO.
+        cache     bolt           | Cache layer.
+        bucket    bucket         | Object storage / S3 bucket.
+        backup    device-floppy  | Backup or snapshot.
+        search    search         | Search index / query.
+    """,
+    "Kubernetes": """
+        pod         hexagon              | Pod (smallest deployable unit).
+        node        topology-star        | Cluster node.
+        service     world-cog            | K8s service / virtual endpoint.
+        deployment  rocket               | Deployment rollout.
+        ingress     arrow-right-rhombus  | Ingress controller / route in.
+        volume      device-sd-card       | Persistent volume.
+    """,
+    "Action": """
+        api       braces          | API surface / endpoint.
+        request   arrow-right     | Outbound request.
+        response  arrow-left      | Inbound response.
+        sync      refresh         | Sync / reconcile loop.
+        lock      lock            | Locked / authenticated.
+        key       key             | Key / secret.
+        alert     alert-triangle  | Warning / paged alert.
+    """,
+    "DevOps": """
+        git-branch  git-branch  | Branch / fork point.
+        terminal    terminal    | Shell / CLI.
+        pipeline    git-merge   | CI/CD pipeline.
+        bug         bug         | Bug / defect.
+        monitoring  chart-line  | Metrics / observability.
+        test        test-pipe   | Test / experiment.
+    """,
+    # Tabler's stroked brand marks match the set; Simple Icons fills the brands it lacks.
+    "Brand": """
+        docker            brand-docker               | Docker engine / image.
+        terraform         brand-terraform            | Terraform IaC.
+        aws               brand-aws                  | Amazon Web Services.
+        azure             brand-azure                | Microsoft Azure.
+        github            brand-github               | GitHub.
+        kubernetes        simple/kubernetes          | Kubernetes.
+        gcp               simple/googlecloud         | Google Cloud.
+        postgres          simple/postgresql          | PostgreSQL.
+        redis             logz/redis                 | Redis.
+        nginx             simple/nginx               | Nginx.
+        gitea             simple/gitea               | Gitea self-hosted git.
+        keycloak          simple/keycloak            | Keycloak identity / SSO.
+        active-directory  address-book               | Active Directory / LDAP identity directory.
+        minio             simple/minio               | MinIO S3-compatible object storage.
+        mysql             logz/mysql                 | MySQL.
+        oracle            simple/oracle              | Oracle Database.
+        sqlserver         simple/microsoftsqlserver  | Microsoft SQL Server.
+        sqlite            simple/sqlite              | SQLite embedded database.
+        hive              simple/apachehive          | Apache Hive data warehouse.
+        starrocks         logz/starrocks             | StarRocks MPP analytical DB.
+    """,
+    "Data stack": """
+        nifi      simple/apachenifi      | Apache NiFi data flow.
+        airflow   simple/apacheairflow   | Apache Airflow scheduler / DAG runner.
+        hop       url/https://hop.apache.org/img/hop-logo.svg            | Apache Hop data orchestration / ETL.
+        pentaho   url/https://cdn.worldvectorlogo.com/logos/pentaho-2.svg  | Pentaho PDI (Kettle) ETL & data integration.
+        dagster   url/https://cdn.prod.website-files.com/681399f654933b29e12fb8bd/6a04996c4dd28c8ad73bbf3d_Dagster%20Icon.svg | Dagster data orchestration platform.
+        trino     simple/trino           | Trino distributed SQL query engine.
+        superset  simple/apachesuperset  | Apache Superset BI / dashboards.
+        redash    simple/redash          | Redash open-source BI & dashboards.
+        tableau   simple/tableau         | Tableau data visualization.
+        powerbi   simple/powerbi         | Microsoft Power BI.
+        jupyter   simple/jupyter         | Jupyter / JupyterLab notebooks.
+    """,
+    "Language": """
+        python  simple/python  | Python.
+        r       simple/r       | R statistical language.
+        sql     sql            | SQL / generic relational query.
+    """,
+    "Statistical tools": """
+        spss     devicon:plain/spss     | IBM SPSS Statistics.
+        sas      url/https://upload.wikimedia.org/wikipedia/commons/1/10/SAS_logo_horiz.svg | SAS analytics platform.
+        stata    url/https://icon.icepanel.io/Technology/svg/Stata.svg | Stata statistical software.
+        rstudio  devicon:plain/rstudio  | RStudio / Posit IDE for R and Python.
+        qgis     simple/qgis            | QGIS open-source GIS platform.
+    """,
+    "File formats": """
+        excel  file-type-xls  | Microsoft Excel spreadsheet.
+        csv    file-type-csv  | Comma-separated values file.
+        txt    file-type-txt  | Plain text file.
+    """,
 }
 
 
+def _entry(line: str) -> tuple[str, str, str, str]:
+    left, blurb = line.split("|", 1)
+    slot, ref = left.split()
+    source, slash, ident = ref.partition("/")
+    return (slot, source, ident, blurb.strip()) if slash else (slot, "tabler", ref, blurb.strip())
+
+
+ICONS = {category: [_entry(line) for line in text.strip().splitlines()] for category, text in MANIFEST.items()}
+
+
+def vendor_path(slot: str, source: str, source_id: str) -> Path:
+    """Where the downloaded SVG is cached."""
+    kind, _, variant = source.partition(":")
+    if kind == "url":  # an address makes a poor file name, so the icon's own name is used
+        return VENDOR_DIR / kind / (re.sub(r"[^\w\-]", "_", slot) + ".svg")
+    suffix = f"-{variant or 'plain'}" if kind == "devicon" else ""
+    return VENDOR_DIR / kind / f"{source_id}{suffix}.svg"
+
+
 def fetch(url: str) -> str | None:
+    request = urllib.request.Request(url, headers={"User-Agent": "inkline-build/1.0 (https://github.com)"})
     try:
-        req = urllib.request.Request(
-            url, headers={"User-Agent": "inkline-build/1.0 (https://github.com)"}
-        )
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return r.read().decode("utf-8")
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return response.read().decode("utf-8")
     except urllib.error.HTTPError:
         return None
-    except urllib.error.URLError as e:
-        print(f"  network error for {url}: {e}", file=sys.stderr)
+    except urllib.error.URLError as error:
+        print(f"  network error for {url}: {error}", file=sys.stderr)
         return None
 
 
-def fetch_tabler(name: str) -> str | None:
-    return fetch(TABLER_URL.format(name=name)) or fetch(TABLER_URL_FALLBACK.format(name=name))
+def download(source: str, source_id: str) -> str | None:
+    kind, _, variant = source.partition(":")
+    for template in URLS[kind]:
+        raw = fetch(template.format(id=source_id, variant=variant or "plain"))
+        if raw:
+            return raw
+    return None
 
 
-def fetch_simple(slug: str) -> str | None:
-    return fetch(SI_URL.format(slug=slug)) or fetch(SI_CDN_URL.format(slug=slug))
+HEX = r"#[0-9a-fA-F]{3,8}"
+WHITES = {"#fff", "#ffffff", "white", "#fefefe", "#fdfdfd"}
+FILLED = 'fill="currentColor"'
+STROKED = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"'
 
 
-def fetch_logz(name: str) -> str | None:
-    return fetch(LOGZ_URL.format(name=name))
+def _body(raw: str, payload: str, *drop: str) -> str:
+    """What sits inside <svg>, without the named elements."""
+    found = re.search(r"<svg\b[^>]*>(.*?)</svg>", raw, flags=re.DOTALL | re.IGNORECASE)
+    if not found:
+        raise ValueError(f"no <svg> in {payload}")
+    body = found.group(1)
+    for tag in drop:
+        body = re.sub(rf"<{tag}\b[^>]*>.*?</{tag}>", "", body, flags=re.DOTALL | re.IGNORECASE)
+    return body
 
 
-def fetch_devicon(name: str, variant: str = "plain") -> str | None:
-    return fetch(DEVICON_URL.format(name=name, variant=variant))
+def _view_box(raw: str) -> str:
+    found = re.search(r"""\bviewBox\s*=\s*(["'])(.*?)\1""", raw, flags=re.IGNORECASE)
+    return found.group(2).strip() if found else "0 0 128 128"
 
 
-def fetch_url(url: str) -> str | None:
-    return fetch(url)
+def _icon(body: str, paint: str = FILLED, view_box: str = "0 0 24 24") -> str:
+    return (
+        f'<svg aria-hidden="true" width="24" height="24" viewBox="{view_box}" '
+        f'{paint}>{" ".join(body.split())}</svg>'
+    )
 
 
 def normalize_tabler(raw: str) -> str:
-    """Extract inner geometry from a Tabler SVG and wrap with our normalized attrs."""
-    inner = re.search(r"<svg\b[^>]*>(.*?)</svg>", raw, flags=re.DOTALL | re.IGNORECASE)
-    if not inner:
-        raise ValueError("no <svg> in Tabler payload")
-    body = inner.group(1).strip()
-    # Drop tabler-icons class wrapper paths (icon-tabler placeholder path that does nothing)
-    body = re.sub(r'<path\s+stroke="none"[^/]*?/>', "", body)
-    body = re.sub(r"\s+", " ", body).strip()
-    return (
-        '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" '
-        'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" '
-        f'stroke-linejoin="round">{body}</svg>'
-    )
+    body = _body(raw, "Tabler payload")
+    # Tabler's invisible bounding-box path.
+    return _icon(re.sub(r'<path\s+stroke="none"[^/]*?/>', "", body), STROKED)
 
 
 def normalize_simple(raw: str) -> str:
-    """Extract path from a Simple Icons SVG; force fill=currentColor."""
-    inner = re.search(r"<svg\b[^>]*>(.*?)</svg>", raw, flags=re.DOTALL | re.IGNORECASE)
-    if not inner:
-        raise ValueError("no <svg> in Simple Icons payload")
-    body = inner.group(1).strip()
-    body = re.sub(r"\s+", " ", body).strip()
-    return (
-        '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" '
-        f'fill="currentColor">{body}</svg>'
-    )
+    return _icon(_body(raw, "Simple Icons payload"))
 
 
 def normalize_url(raw: str) -> str:
-    """Generic normalizer for directly-fetched SVGs (icepanel, vendor CDNs, etc.).
-    Extracts inner paths, rewrites fill/stroke colours to currentColor,
-    and preserves the original viewBox.
+    """Any other SVG: keep its viewBox, and keep white, which cuts shapes out of two-colour logos."""
 
-    Rules applied:
-    - White / near-white fills (#fff, #ffffff, white) are kept as-is — they
-      act as contrast cutouts in 2-colour logos (e.g. white letter on coloured
-      circle).  Every other colour becomes currentColor.
-    - inline fill/stroke colours are normalized without discarding other styles.
-    - Inkscape layer translate() transforms are stripped (canvas offset artefact).
-    """
-    vb_match = re.search(
-        r'\bviewBox\s*=\s*(["\'])(.*?)\1', raw, flags=re.IGNORECASE
-    )
-    viewbox = vb_match.group(2).strip() if vb_match else "0 0 128 128"
-    inner = re.search(r"<svg\b[^>]*>(.*?)</svg>", raw, flags=re.DOTALL | re.IGNORECASE)
-    if not inner:
-        raise ValueError("no <svg> in payload")
-    body = inner.group(1)
-    body = re.sub(r"<style\b[^>]*>.*?</style>", "", body, flags=re.DOTALL | re.IGNORECASE)
-    body = re.sub(r"<title\b[^>]*>.*?</title>", "", body, flags=re.DOTALL | re.IGNORECASE)
-    body = re.sub(r"<defs\b[^>]*>.*?</defs>",  "", body, flags=re.DOTALL | re.IGNORECASE)
-    # Strip Inkscape canvas-offset translate transforms from group wrappers
-    body = re.sub(r'\btransform="translate\([^"]+\)"', '', body)
+    def paint(colour: str) -> str:
+        return "#fff" if colour.lower() in WHITES else "currentColor"
 
-    def _normalized_fill(value: str) -> str:
-        """Keep white; turn everything else into currentColor."""
-        hex_val = value.lower().strip()
-        if hex_val in ("#fff", "#ffffff", "white", "#fefefe", "#fdfdfd"):
-            return "#fff"
-        return "currentColor"
+    def inline(found: re.Match) -> str:
+        quote, css = found.groups()
+        css = re.sub(rf"(\bfill\s*:\s*)({HEX}|white)\b", lambda m: m[1] + paint(m[2]), css, flags=re.IGNORECASE)
+        css = re.sub(rf"(\bstroke\s*:\s*){HEX}\b", r"\1currentColor", css, flags=re.IGNORECASE)
+        return f"style={quote}{css}{quote}"
 
-    def _normalize_inline_style(match: re.Match) -> str:
-        quote, declarations = match.group(1), match.group(2)
-        declarations = re.sub(
-            r'(\bfill\s*:\s*)(#[0-9a-fA-F]{3,8}|white)\b',
-            lambda fill: f"{fill.group(1)}{_normalized_fill(fill.group(2))}",
-            declarations,
-            flags=re.IGNORECASE,
-        )
-        declarations = re.sub(
-            r'(\bstroke\s*:\s*)#[0-9a-fA-F]{3,8}\b',
-            lambda stroke: f"{stroke.group(1)}currentColor",
-            declarations,
-            flags=re.IGNORECASE,
-        )
-        return f"style={quote}{declarations}{quote}"
-
-    # Normalize supported inline colours while preserving unrelated declarations.
-    body = re.sub(
-        r'style\s*=\s*(["\'])(.*?)\1',
-        _normalize_inline_style,
-        body,
-        flags=re.IGNORECASE,
+    body = _body(raw, "payload", "style", "title", "defs")
+    # Editor canvas offsets would push the drawing outside its own viewBox.
+    body = re.sub(r'\btransform="translate\([^"]+\)"', "", body)
+    rewrites = (
+        (r"""style\s*=\s*(["'])(.*?)\1""", inline),
+        (rf"""\bfill\s*=\s*(["'])({HEX}|white)\1""", lambda m: f'fill="{paint(m[2])}"'),
+        (rf"""\bstroke\s*=\s*(["']){HEX}\1""", 'stroke="currentColor"'),
+        (r"""\bfill\s*=\s*(["'])none\1""", ""),
     )
-    # Rewrite standalone fill="#rrggbb" attributes.
-    body = re.sub(
-        r'\bfill\s*=\s*(["\'])(#[0-9a-fA-F]{3,8}|white)\1',
-        lambda m: f'fill="{_normalized_fill(m.group(2))}"',
-        body,
-        flags=re.IGNORECASE,
-    )
-    body = re.sub(
-        r'\bstroke\s*=\s*(["\'])#[0-9a-fA-F]{3,8}\1',
-        'stroke="currentColor"',
-        body,
-        flags=re.IGNORECASE,
-    )
-    body = re.sub(
-        r'\bfill\s*=\s*(["\'])none\1',
-        '',
-        body,
-        flags=re.IGNORECASE,
-    )
-    body = re.sub(r"\s+", " ", body).strip()
-    return (
-        f'<svg aria-hidden="true" width="24" height="24" viewBox="{viewbox}" '
-        f'fill="currentColor">{body}</svg>'
-    )
+    for pattern, replacement in rewrites:
+        body = re.sub(pattern, replacement, body, flags=re.IGNORECASE)
+    return _icon(body, view_box=_view_box(raw))
 
 
 def normalize_devicon(raw: str) -> str:
-    """Devicon SVGs have colored fills and a 128x128 or 32x32 viewBox.
-    Strip fills/classes and rewrite to 24x24 currentColor."""
-    viewbox_match = re.search(
-        r'\bviewBox\s*=\s*(["\'])(.*?)\1', raw, flags=re.IGNORECASE
-    )
-    viewbox = viewbox_match.group(2).strip() if viewbox_match else "0 0 128 128"
-    inner = re.search(r"<svg\b[^>]*>(.*?)</svg>", raw, flags=re.DOTALL | re.IGNORECASE)
-    if not inner:
-        raise ValueError("no <svg> in Devicon payload")
-    body = inner.group(1)
-    body = re.sub(r"<style\b[^>]*>.*?</style>", "", body, flags=re.DOTALL | re.IGNORECASE)
-    body = re.sub(r"<title\b[^>]*>.*?</title>", "", body, flags=re.DOTALL | re.IGNORECASE)
-    body = re.sub(r'\bfill="#[0-9a-fA-F]{3,8}"', 'fill="currentColor"', body)
-    body = re.sub(r'\bstroke="#[0-9a-fA-F]{3,8}"', 'stroke="currentColor"', body)
-    body = re.sub(r'\bclass="[^"]*"', 'fill="currentColor"', body)
-    body = re.sub(r"\s+", " ", body).strip()
-    return (
-        f'<svg aria-hidden="true" width="24" height="24" viewBox="{viewbox}" '
-        f'fill="currentColor">{body}</svg>'
-    )
+    body = _body(raw, "Devicon payload", "style", "title")
+    body = re.sub(rf'\b(fill|stroke)="{HEX}"', r'\1="currentColor"', body)
+    return _icon(re.sub(r'\bclass="[^"]*"', FILLED, body), view_box=_view_box(raw))
 
 
 def normalize_logz(raw: str) -> str:
-    """log-z/logos SVGs are 100x100 with embedded <style> + class-based fills.
-    Strip the style block and rewrite class refs so the icon inherits currentColor."""
-    inner = re.search(r"<svg\b[^>]*>(.*?)</svg>", raw, flags=re.DOTALL | re.IGNORECASE)
-    if not inner:
-        raise ValueError("no <svg> in log-z payload")
-    body = inner.group(1)
-    body = re.sub(r"<style\b[^>]*>.*?</style>", "", body, flags=re.DOTALL | re.IGNORECASE)
-    body = re.sub(r'\bclass="st\d+"', 'fill="currentColor"', body)
-    body = re.sub(r'\bfill="#[0-9a-fA-F]{3,8}"', 'fill="currentColor"', body)
-    body = re.sub(r"\s+", " ", body).strip()
-    return (
-        '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 100 100" '
-        f'fill="currentColor">{body}</svg>'
-    )
+    body = _body(raw, "log-z payload", "style")
+    body = re.sub(rf'\bclass="st\d+"|\bfill="{HEX}"', FILLED, body)
+    return _icon(body, view_box="0 0 100 100")
 
 
-def build() -> tuple[list[str], list[str]]:
-    md_chunks: list[str] = []
-    gallery_chunks: list[str] = []
-    misses: list[str] = []
+NORMALIZERS = {
+    "tabler": normalize_tabler,
+    "simple": normalize_simple,
+    "logz": normalize_logz,
+    "devicon": normalize_devicon,
+    "url": normalize_url,
+}
 
-    md_chunks.append(
-        "# Icons (primitive)\n\n"
-        "A monochrome 24×24 icon library for IT/cloud diagrams. Each icon "
-        "uses `currentColor` so it inherits ink from its parent SVG and "
-        "adapts to the editorial skin or any user-onboarded brand palette.\n\n"
-        "## Usage\n\n"
-        "Find the icon by name (the `### name` headings below). Copy the "
-        "fenced `<svg>` snippet into your diagram. Default size is 24×24; "
-        "wrap in `<g transform=\"translate(x,y) scale(s)\">` to position and "
-        "resize. Set `color`, `fill`, or `stroke` on the parent group/SVG to "
-        "control color.\n\n"
-        "Generic icons are stroked (1.5px, hairline, like the rest of the "
-        "skill); brand silhouettes are filled. Don't mix the two styles in "
-        "the same diagram unnecessarily.\n\n"
-    )
+INTRO = """# Icons (primitive)
 
-    for category, items in ICONS.items():
-        md_chunks.append(f"## {category}\n\n")
-        gallery_chunks.append(f'<section class="cat"><h2>{category}</h2><div class="grid">')
+A monochrome 24×24 icon library for IT/cloud diagrams. Each icon uses `currentColor` so it inherits ink from its parent SVG and adapts to the editorial skin or any user-onboarded brand palette.
 
-        for slot, source, source_id, blurb in items:
-            vpath = vendor_path(slot, source, source_id)
+## Usage
 
-            if source == "tabler":
-                normalize = normalize_tabler
-                attribution = f"Tabler Icons / `{source_id}` (MIT)"
-            elif source == "simple":
-                normalize = normalize_simple
-                attribution = f"Simple Icons / `{source_id}` (CC0)"
-            elif source == "logz":
-                normalize = normalize_logz
-                attribution = f"log-z/logos / `{source_id}` (MIT)"
-            elif source.startswith("devicon"):
-                variant = source.split(":")[1] if ":" in source else "plain"
-                normalize = normalize_devicon
-                attribution = f"Devicon / `{source_id}-{variant}` (MIT)"
-            elif source == "url":
-                normalize = normalize_url
-                domain = re.sub(r"https?://([^/]+)/.*", r"\1", source_id)
-                attribution = f"Direct fetch / `{domain}` — verify license before use"
-            else:
-                raise ValueError(f"unknown source: {source}")
+Find the icon by name (the `### name` headings below). Copy the fenced `<svg>` snippet into your diagram. Default size is 24×24; wrap in `<g transform="translate(x,y) scale(s)">` to position and resize. Set `color`, `fill`, or `stroke` on the parent group/SVG to control color.
 
-            if vpath.exists():
-                print(f"  local   {source}/{source_id} -> {slot}", file=sys.stderr)
-                raw = vpath.read_text(encoding="utf-8")
-            else:
-                print(f"  fetching {source}/{source_id} -> {slot}", file=sys.stderr)
-                if source == "tabler":
-                    raw = fetch_tabler(source_id)
-                elif source == "simple":
-                    raw = fetch_simple(source_id)
-                elif source == "logz":
-                    raw = fetch_logz(source_id)
-                elif source.startswith("devicon"):
-                    variant = source.split(":")[1] if ":" in source else "plain"
-                    raw = fetch_devicon(source_id, variant)
-                elif source == "url":
-                    raw = fetch_url(source_id)
-                if raw is not None:
-                    vpath.parent.mkdir(parents=True, exist_ok=True)
-                    vpath.write_text(raw, encoding="utf-8")
+Generic icons are stroked (1.5px, hairline, like the rest of the skill); brand silhouettes are filled. Don't mix the two styles in the same diagram unnecessarily.
 
+"""
+
+
+def _credit(source: str, source_id: str) -> str:
+    kind, _, variant = source.partition(":")
+    if kind == "url":
+        domain = re.sub(r"https?://([^/]+)/.*", r"\1", source_id)
+        return f"Direct fetch / `{domain}` — verify license before use"
+    name, licence, _ = CREDITS[kind]
+    suffix = f"-{variant or 'plain'}" if kind == "devicon" else ""
+    return f"{name} / `{source_id}{suffix}` ({licence})"
+
+
+def _cell(slot: str, icon: str, extra: str = "") -> str:
+    return f'<div class="cell{extra}"><div class="icon">{icon}</div><div class="name">{slot}</div></div>'
+
+
+def _load(slot: str, source: str, source_id: str) -> str | None:
+    path = vendor_path(slot, source, source_id)
+    cached = path.exists()
+    print(f"  {'local  ' if cached else 'fetching'} {source}/{source_id} -> {slot}", file=sys.stderr)
+    if cached:
+        return path.read_text(encoding="utf-8")
+    raw = download(source, source_id)
+    if raw is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(raw, encoding="utf-8")
+    return raw
+
+
+def build() -> tuple[list[str], list[str], list[str]]:
+    """Catalog chunks, gallery chunks and the icons that could not be produced."""
+    catalog, gallery, misses = [INTRO], [], []
+    for category, entries in ICONS.items():
+        catalog.append(f"## {category}\n\n")
+        gallery.append(f'<section class="cat"><h2>{category}</h2><div class="grid">')
+        for slot, source, source_id, blurb in entries:
+            raw = _load(slot, source, source_id)
             if raw is None:
                 misses.append(f"{slot} <- {source}/{source_id}")
-                md_chunks.append(
-                    f"### {slot}\n_NOT FOUND — please pick a fallback_\n\n"
-                )
-                gallery_chunks.append(
-                    f'<div class="cell missing"><div class="icon">∅</div>'
-                    f'<div class="name">{slot}</div></div>'
-                )
+                catalog.append(f"### {slot}\n_NOT FOUND — please pick a fallback_\n\n")
+                gallery.append(_cell(slot, "∅", " missing"))
                 continue
-
             try:
-                snippet = normalize(raw)
-            except ValueError as e:
-                misses.append(f"{slot} <- {source}/{source_id} (parse: {e})")
+                icon = NORMALIZERS[source.partition(":")[0]](raw)
+            except ValueError as error:
+                misses.append(f"{slot} <- {source}/{source_id} (parse: {error})")
                 continue
-
-            md_chunks.append(
-                f"### {slot}\n{blurb}\n\n"
-                f"```svg\n{snippet}\n```\n\n"
-                f"Source: {attribution}\n\n"
-            )
-            gallery_chunks.append(
-                f'<div class="cell"><div class="icon">{snippet}</div>'
-                f'<div class="name">{slot}</div></div>'
-            )
-
-        gallery_chunks.append("</div></section>")
-
-    md_chunks.append(
-        "---\n\n"
-        "## License attribution\n\n"
-        "- **Tabler Icons** — MIT — https://github.com/tabler/tabler-icons\n"
-        "- **Simple Icons** — CC0 — https://github.com/simple-icons/simple-icons\n"
-        "- **Devicon** — MIT — https://github.com/devicons/devicon\n"
-        "- **log-z/logos** — MIT — https://github.com/log-z/logos\n\n"
-        "All libraries' licenses permit redistribution, including in this "
-        "repository's MIT-licensed source. Brand logos retain their "
-        "respective trademarks; this set is for documentation and "
-        "illustrative use only.\n"
+            catalog.append(f"### {slot}\n{blurb}\n\n```svg\n{icon}\n```\n\nSource: {_credit(source, source_id)}\n\n")
+            gallery.append(_cell(slot, icon))
+        gallery.append("</div></section>")
+    credits = "".join(f"- **{name}** — {licence} — {home}\n" for name, licence, home in CREDITS.values())
+    catalog.append(
+        f"---\n\n## License attribution\n\n{credits}\n"
+        "All libraries' licenses permit redistribution, including in this repository's MIT-licensed source. "
+        "Brand logos retain their respective trademarks; this set is for documentation and illustrative use only.\n"
     )
-
-    return md_chunks, gallery_chunks, misses
+    return catalog, gallery, misses
 
 
 GALLERY_TEMPLATE = """<!DOCTYPE html>
@@ -480,8 +361,9 @@ GALLERY_TEMPLATE = """<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Icon library · Inkline</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
+{FONT_FACE}
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
       --color-paper:   #f7f5f0;
@@ -493,7 +375,7 @@ GALLERY_TEMPLATE = """<!DOCTYPE html>
       --color-accent:  #0d7a6a;
       --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
       --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --font-mono:     'Paper Mono', ui-monospace, monospace;
     }
     body {
       font-family: var(--font-sans);
@@ -599,25 +481,22 @@ GALLERY_TEMPLATE = """<!DOCTYPE html>
 
 def main() -> int:
     print("Building icon library…", file=sys.stderr)
-    md_chunks, gallery_chunks, misses = build()
+    catalog, gallery, misses = build()
+    face = pageshell.SHEET.splitlines()[0]
+    page = GALLERY_TEMPLATE.replace("{FONT_FACE}", face).replace("{SECTIONS}", "\n".join(gallery))
+    for path, text in ((MD_OUT, "".join(catalog)), (HTML_OUT, page)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
-    MD_OUT.parent.mkdir(parents=True, exist_ok=True)
-    MD_OUT.write_text("".join(md_chunks), encoding="utf-8")
-
-    HTML_OUT.parent.mkdir(parents=True, exist_ok=True)
-    html = GALLERY_TEMPLATE.replace("{SECTIONS}", "\n".join(gallery_chunks))
-    HTML_OUT.write_text(html, encoding="utf-8")
-
-    total = sum(len(items) for items in ICONS.values())
+    total = sum(map(len, ICONS.values()))
     print(f"\nDone. {total - len(misses)}/{total} fetched.", file=sys.stderr)
-    print(f"  primitive-icons.md: {MD_OUT}", file=sys.stderr)
-    print(f"  icons.html:         {HTML_OUT}", file=sys.stderr)
-    if misses:
-        print(f"\n  {len(misses)} miss(es) — review and pick fallbacks:", file=sys.stderr)
-        for m in misses:
-            print(f"    - {m}", file=sys.stderr)
-        return 1
-    return 0
+    print(f"  primitive-icons.md: {MD_OUT}\n  icons.html:         {HTML_OUT}", file=sys.stderr)
+    if not misses:
+        return 0
+    print(f"\n  {len(misses)} miss(es) — review and pick fallbacks:", file=sys.stderr)
+    for miss in misses:
+        print(f"    - {miss}", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

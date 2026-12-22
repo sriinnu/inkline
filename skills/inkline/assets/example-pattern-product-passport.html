@@ -1,69 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>One record follows a battery for its whole life</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Pattern: Digital product passport · Inkline</p>
-    <h1>One record follows a battery for its whole life</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>One record follows a battery for its whole life</h1>
+      <p class="kicker">Pattern: Digital product passport</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 516" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-product-passport-title pattern-product-passport-desc">
         <title id="pattern-product-passport-title">One record follows a battery for its whole life</title>
         <desc id="pattern-product-passport-desc">Refiner, maker, driver, workshop and recycler each have a step; the maker, workshop and recycler write to one passport record and the driver only reads it.</desc>
@@ -89,44 +57,44 @@
         <rect x="200" y="56" width="132" height="40" rx="6" fill="#f7f5f0"/>
         <rect x="200" y="56" width="132" height="40" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="266" y="74" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Declare origin</text>
-        <text x="266" y="88" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">cobalt, nickel</text>
+        <text x="266" y="88" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">cobalt, nickel</text>
         <path d="M 440 156 L 440 372" fill="none" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#pattern-product-passport-m-link)"/>
         <rect x="356" y="116" width="132" height="40" rx="6" fill="#f7f5f0"/>
         <rect x="356" y="116" width="132" height="40" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="422" y="134" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Create passport</text>
-        <text x="422" y="148" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">one per battery</text>
+        <text x="422" y="148" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">one per battery</text>
         <path d="M 596 372 L 596 216" fill="none" stroke="#3b4fb8" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#pattern-product-passport-m-link)"/>
         <rect x="512" y="176" width="132" height="40" rx="6" fill="#f7f5f0"/>
         <rect x="512" y="176" width="132" height="40" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
         <text x="578" y="194" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Scan the code</text>
-        <text x="578" y="208" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">reads health</text>
+        <text x="578" y="208" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">reads health</text>
         <path d="M 752 276 L 752 372" fill="none" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#pattern-product-passport-m-link)"/>
         <rect x="668" y="236" width="132" height="40" rx="6" fill="#f7f5f0"/>
         <rect x="668" y="236" width="132" height="40" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="734" y="254" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Replace a module</text>
-        <text x="734" y="268" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">new capacity</text>
+        <text x="734" y="268" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">new capacity</text>
         <path d="M 908 336 L 908 372" fill="none" stroke="#3b4fb8" stroke-width="1.2" marker-end="url(#pattern-product-passport-m-link)"/>
         <rect x="824" y="296" width="132" height="40" rx="6" fill="#f7f5f0"/>
         <rect x="824" y="296" width="132" height="40" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="890" y="314" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Take apart</text>
-        <text x="890" y="328" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">reads materials</text>
+        <text x="890" y="328" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">reads materials</text>
         <rect x="192" y="372" width="768" height="48" rx="4" fill="#f7f5f0"/>
         <rect x="192" y="372" width="768" height="48" rx="4" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
         <text x="52" y="392" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Passport record</text>
-        <text x="52" y="408" fill="#0d7a6a" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">adds, never erases</text>
-        <text x="284" y="392" fill="#475a6b" font-size="9" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">sent to the maker</text>
-        <text x="284" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2027</text>
-        <text x="440" y="392" fill="#1b2733" font-size="9" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">+ serial, origin, CO2</text>
-        <text x="440" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2027</text>
-        <text x="596" y="392" fill="#475a6b" font-size="9" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">health</text>
-        <text x="596" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">any day</text>
-        <text x="752" y="392" fill="#1b2733" font-size="9" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">+ repair, capacity</text>
-        <text x="752" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2033</text>
-        <text x="908" y="392" fill="#1b2733" font-size="9" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="middle">+ end of life</text>
-        <text x="908" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">2040</text>
-        <text x="52" y="440" fill="#1b2733" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="start">Who can read:  anyone: origin, CO2, health  ·  workshops and recyclers: also parts and how to take it apart  ·  authorities: everything</text>
+        <text x="52" y="408" fill="#0d7a6a" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">adds, never erases</text>
+        <text x="284" y="392" fill="#475a6b" font-size="9" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">sent to the maker</text>
+        <text x="284" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">2027</text>
+        <text x="440" y="392" fill="#1b2733" font-size="9" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">+ serial, origin, CO2</text>
+        <text x="440" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">2027</text>
+        <text x="596" y="392" fill="#475a6b" font-size="9" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">health</text>
+        <text x="596" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">any day</text>
+        <text x="752" y="392" fill="#1b2733" font-size="9" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">+ repair, capacity</text>
+        <text x="752" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">2033</text>
+        <text x="908" y="392" fill="#1b2733" font-size="9" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="middle">+ end of life</text>
+        <text x="908" y="408" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">2040</text>
+        <text x="52" y="440" fill="#1b2733" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">Who can read:  anyone: origin, CO2, health  ·  workshops and recyclers: also parts and how to take it apart  ·  authorities: everything</text>
         <line x1="40" y1="460" x2="960" y2="460" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
-        <text x="40" y="484" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="484" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <line x1="120" y1="481" x2="144" y2="481" stroke="#475a6b" stroke-width="1.4"/>
         <text x="152" y="484" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Materials, then the battery, move on</text>
         <line x1="370.4" y1="481" x2="394.4" y2="481" stroke="#3b4fb8" stroke-width="1.4"/>
@@ -136,7 +104,7 @@
         <rect x="633.6" y="475" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
         <text x="665.6" y="484" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">The record that outlives every owner</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

@@ -1,148 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trial to paid: the first week · User journey map</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>A bad knee, from referral to second visit</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1280px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 960px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">User journey · Inkline</p>
-    <h1>Trial to paid: the first week</h1>
-
-    <svg viewBox="0 0 1200 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="journey-title journey-desc">
-      <title id="journey-title">Trial to paid: the first week</title>
-      <desc id="journey-desc">User journey map of a new trial user across five stages, showing actions, touchpoints, and a sentiment curve that dips at the usage-limit stage before recovering at upgrade.</desc>
-
-      <rect width="100%" height="100%" fill="#f7f5f0"/>
-
-      <!-- Stage headers -->
-      <text x="164"  y="40" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">STAGE 1</text>
-      <text x="164"  y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Sign up</text>
-
-      <text x="388"  y="40" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">STAGE 2</text>
-      <text x="388"  y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">First run</text>
-
-      <text x="612"  y="40" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">STAGE 3</text>
-      <text x="612"  y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Invite team</text>
-
-      <text x="836"  y="40" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">STAGE 4</text>
-      <text x="836"  y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Hit the limit</text>
-
-      <text x="1060" y="40" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">STAGE 5</text>
-      <text x="1060" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Upgrade</text>
-
-      <!-- Sentiment band: reference hairlines -->
-      <line x1="64" y1="100" x2="1160" y2="100" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <line x1="64" y1="180" x2="1160" y2="180" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <line x1="64" y1="260" x2="1160" y2="260" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="56" y="104" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.10em">HIGH</text>
-      <text x="56" y="184" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.10em">NEUTRAL</text>
-      <text x="56" y="264" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.10em">LOW</text>
-
-      <!-- Sentiment curve (data curve — not a connector, §6 rule 1 exempt) -->
-      <polyline points="164,100 388,180 612,100" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linejoin="round"/>
-      <polyline points="612,100 836,260" fill="none" stroke="#0d7a6a" stroke-width="1.5" stroke-linejoin="round"/>
-      <polyline points="836,260 1060,180" fill="none" stroke="#475a6b" stroke-width="1.5" stroke-linejoin="round"/>
-
-      <circle cx="164"  cy="100" r="5" fill="#475a6b"/>
-      <circle cx="388"  cy="180" r="5" fill="#475a6b"/>
-      <circle cx="612"  cy="100" r="5" fill="#475a6b"/>
-      <circle cx="836"  cy="260" r="5" fill="#0d7a6a"/>
-      <circle cx="1060" cy="180" r="5" fill="#475a6b"/>
-
-      <!-- Row separators (full plot width) -->
-      <line x1="64" y1="280" x2="1160" y2="280" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <line x1="64" y1="376" x2="1160" y2="376" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-
-      <!-- Row labels -->
-      <text x="56" y="328" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.14em">ACTIONS</text>
-      <text x="72" y="408" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.14em">TOUCHPOINTS</text>
-
-      <!-- Actions -->
-      <text x="164"  y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Create workspace</text>
-      <text x="388"  y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Import first dataset</text>
-      <text x="612"  y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Add 3 teammates</text>
-      <text x="836"  y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Export blocked mid-report</text>
-      <text x="1060" y="300" fill="#1b2733" font-size="12" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Pick annual plan</text>
-
-      <!-- Pain markers (Hit the limit only) -->
-      <rect x="744" y="312" width="184" height="16" rx="2" fill="rgba(13,122,106,0.08)" stroke="rgba(13,122,106,0.50)" stroke-width="0.8" stroke-dasharray="3,3"/>
-      <text x="836" y="324" fill="#0d7a6a" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.04em">NO WARNING AT 80%</text>
-
-      <rect x="744" y="332" width="184" height="16" rx="2" fill="rgba(13,122,106,0.08)" stroke="rgba(13,122,106,0.50)" stroke-width="0.8" stroke-dasharray="3,3"/>
-      <text x="836" y="344" fill="#0d7a6a" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.02em">PRICING PAGE IS 3 CLICKS AWAY</text>
-
-      <!-- Touchpoints -->
-      <text x="164"  y="412" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">signup form</text>
-      <text x="388"  y="412" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">onboarding wizard</text>
-      <text x="612"  y="412" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">email invite</text>
-      <text x="836"  y="412" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">in-app modal</text>
-      <text x="1060" y="412" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">billing page</text>
-
-      <!-- Legend -->
-      <line x1="40" y1="464" x2="1160" y2="464" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-      <text x="40" y="480" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-      <line x1="40" y1="496" x2="56" y2="496" stroke="#475a6b" stroke-width="1.5"/>
-      <circle cx="48" cy="496" r="3" fill="#475a6b"/>
-      <text x="64" y="500" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Sentiment curve</text>
-
-      <line x1="220" y1="496" x2="236" y2="496" stroke="#0d7a6a" stroke-width="1.5"/>
-      <circle cx="228" cy="496" r="3" fill="#0d7a6a"/>
-      <text x="244" y="500" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Trough stage</text>
-
-      <rect x="384" y="492" width="16" height="8" rx="2" fill="rgba(13,122,106,0.08)" stroke="rgba(13,122,106,0.50)" stroke-width="0.8" stroke-dasharray="3,3"/>
-      <text x="408" y="500" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Pain marker</text>
-    </svg>
-  </div>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>A bad knee, from referral to second visit</h1>
+      <p class="kicker">Customer journey</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1200 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="journey-title journey-desc">
+        <title id="journey-title">A bad knee, from referral to second visit</title>
+        <desc id="journey-desc">A patient's experience over five stages. It rises at the first physiotherapy visit and falls to its lowest point during the exercises at home.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <text x="64" y="40" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">STAGE 1</text>
+        <text x="64" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Get a referral</text>
+        <line x1="64" y1="76" x2="264" y2="76" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="288" y="40" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">STAGE 2</text>
+        <text x="288" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Find a slot</text>
+        <line x1="288" y1="76" x2="488" y2="76" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="512" y="40" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">STAGE 3</text>
+        <text x="512" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">First visit</text>
+        <line x1="512" y1="76" x2="712" y2="76" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="736" y="40" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">STAGE 4</text>
+        <text x="736" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Exercises at home</text>
+        <line x1="736" y1="76" x2="936" y2="76" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="960" y="40" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">STAGE 5</text>
+        <text x="960" y="60" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Second visit</text>
+        <line x1="960" y1="76" x2="1160" y2="76" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <line x1="64" y1="112" x2="1160" y2="112" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="56" y="115" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">good</text>
+        <line x1="64" y1="192" x2="1160" y2="192" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="56" y="195" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">so-so</text>
+        <line x1="64" y1="272" x2="1160" y2="272" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="56" y="275" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">bad</text>
+        <line x1="164" y1="192" x2="388" y2="232" stroke="#475a6b" stroke-width="1.5"/>
+        <line x1="388" y1="232" x2="612" y2="112" stroke="#475a6b" stroke-width="1.5"/>
+        <line x1="612" y1="112" x2="836" y2="272" stroke="#0d7a6a" stroke-width="1.5"/>
+        <line x1="836" y1="272" x2="1060" y2="152" stroke="#475a6b" stroke-width="1.5"/>
+        <circle cx="164" cy="192" r="5" fill="#f7f5f0" stroke="#475a6b" stroke-width="1.5"/>
+        <circle cx="388" cy="232" r="5" fill="#f7f5f0" stroke="#475a6b" stroke-width="1.5"/>
+        <circle cx="612" cy="112" r="5" fill="#f7f5f0" stroke="#475a6b" stroke-width="1.5"/>
+        <circle cx="836" cy="272" r="5" fill="#0d7a6a" stroke="#0d7a6a" stroke-width="1.5"/>
+        <circle cx="1060" cy="152" r="5" fill="#f7f5f0" stroke="#475a6b" stroke-width="1.5"/>
+        <rect x="736" y="296" width="200" height="20" rx="4" fill="rgba(13,122,106,0.05)" stroke="rgba(13,122,106,0.50)" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="836" y="309.5" fill="#0d7a6a" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">which knee bend is meant?</text>
+        <rect x="736" y="324" width="200" height="20" rx="4" fill="rgba(13,122,106,0.05)" stroke="rgba(13,122,106,0.50)" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="836" y="337.5" fill="#0d7a6a" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">hurts: is that normal?</text>
+        <line x1="64" y1="372" x2="1160" y2="372" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="64" y="396" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Asks the doctor for one</text>
+        <text x="64" y="416" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">surgery, 9 minutes</text>
+        <text x="288" y="396" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Rings three practices</text>
+        <text x="288" y="416" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">phone, web form</text>
+        <text x="512" y="396" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Is listened to at last</text>
+        <text x="512" y="416" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">treatment room</text>
+        <text x="736" y="396" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Does them twice, then stops</text>
+        <text x="736" y="416" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">one printed sheet</text>
+        <text x="960" y="396" fill="#1b2733" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Says so, gets a shorter plan</text>
+        <text x="960" y="416" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">room, then a video</text>
+        <text x="64" y="332" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">the clinic never sees stage 4</text>
+        <line x1="40" y1="448" x2="1160" y2="448" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="472" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <line x1="120" y1="469" x2="144" y2="469" stroke="#475a6b" stroke-width="1.5"/>
+        <text x="152" y="472" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">How it felt</text>
+        <line x1="235.4" y1="469" x2="259.4" y2="469" stroke="#0d7a6a" stroke-width="1.5"/>
+        <text x="267.4" y="472" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Down to the lowest point</text>
+        <rect x="421" y="463" width="24" height="12" rx="2" fill="rgba(13,122,106,0.05)" stroke="rgba(13,122,106,0.50)" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="453" y="472" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">What went wrong there</text>
+        <text x="1160" y="500" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">Levels from six interviews. Five steps from bad to good, no score.</text>
+      </svg>
+    </figure>
+  </main>
 </body>
 </html>

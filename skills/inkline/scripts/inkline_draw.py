@@ -49,10 +49,10 @@ KINDS = {
     "security": ("accent@0.05", "accent@0.50", "accent@0.50", "accent", "4,4"),
 }
 SANS = "'IBM Plex Sans', system-ui, sans-serif"
-MONO = "'IBM Plex Mono', ui-monospace, monospace"
+MONO = "'Paper Mono', ui-monospace, monospace"
 SERIF = "'Fraunces', serif"
 FONT_LINK = ("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400"
-             "&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap")
+             "&family=IBM+Plex+Sans:wght@400;500;600&display=swap")
 ARROW_COLOR = {"muted": "muted", "accent": "accent", "link": "link"}
 MAX_LABEL = 14
 MAX_THREADS = 40
@@ -361,28 +361,30 @@ class Diagram:
 <title>{esc(h1)}</title>
 <link href="{FONT_LINK}" rel="stylesheet">
 <style>
+@font-face {{ font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }}
 {self._root_css()}
-*,*::before,*::after{{box-sizing:border-box;margin:0;padding:0}}
-body{{font-family:{SANS};background:var(--paper);color:var(--ink);padding:3rem 2rem}}
-.frame{{max-width:{self.w}px;margin:0 auto}}
-.eyebrow{{font-family:{MONO};font-size:.66rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}}
-h1{{font-family:{SERIF};font-size:clamp(1.5rem,2.4vw + .75rem,2rem);font-weight:400;letter-spacing:-.02em;line-height:1.15;margin-bottom:1.5rem}}
-.diagram-container{{width:100%;overflow-x:auto}}
-svg{{width:100%;min-width:{self.w}px;display:block}}
-.notes{{margin-top:1.25rem;max-width:820px;color:var(--muted);font-size:.82rem;line-height:1.55;padding-left:1.1rem}}
-.notes li{{margin-bottom:.35rem}}
-.notes code{{font-family:{MONO};font-size:.76rem;color:var(--ink)}}
+*{{box-sizing:border-box;margin:0;padding:0}}
+body{{font:400 13px/1.55 {SANS};background:var(--paper);color:var(--ink);padding:clamp(24px,4vw,56px)}}
+.sheet{{max-width:{self.w}px;margin:0 auto}}
+.masthead{{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 32px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid rgba(var(--ink-rgb),.14)}}
+.masthead::after{{content:"";position:absolute;left:0;bottom:-2px;width:72px;height:3px;background:var(--ink)}}
+h1{{font:400 clamp(26px,3vw,36px)/1.15 {SERIF}}}
+.kicker{{font:500 12px/1.4 {MONO};color:var(--muted)}}
+.plate{{overflow-x:auto}}
+.plate svg{{display:block;width:100%;min-width:{self.w}px}}
+.notes{{margin-top:32px;padding:12px 0 0 16px;border-top:2px solid var(--muted);color:var(--muted)}}
+.notes li{{max-width:80ch;margin-bottom:6px}}
+.notes code{{font-family:{MONO};font-size:12px;color:var(--ink)}}
 </style>
 </head>
 <body>
-<div class="frame">
-<p class="eyebrow">{esc(eyebrow)}</p>
-<h1>{esc(h1)}</h1>
-<div class="diagram-container">
+<main class="sheet">
+<header class="masthead"><h1>{esc(h1)}</h1><p class="kicker">{esc(eyebrow)}</p></header>
+<figure class="plate">
 {self.svg()}
-</div>
+</figure>
 {f'<ul class="notes">{notes_html}</ul>' if notes else ''}
-</div>
+</main>
 </body>
 </html>
 '''

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""One-shot environment diagnostics verifier for Inkline.
+"""Is this machine, and this install, ready to run Inkline? Reads only.
 
-Runs read-only checks for local readiness and exits non-zero only on hard failures
-(or warnings when --strict is supplied).
+The checks and the output are the ones skills/inkline/references/doctor.md
+describes.
+
+Usage: python3 scripts/verify-doctor.py [--strict] [--json]
+Exit: 0 ready, 1 a failure (with --strict, a warning too), 2 usage.
 """
-
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import platform
 import shutil
 import subprocess
@@ -19,45 +20,33 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_RELATIVE = Path("skills/inkline/SKILL.md")
+PASS, WARN, FAIL = "pass", "warn", "fail"
+NEEDS = (3, 10)
 
-MAINTAINER_MARKERS = (
-    Path("README.md"),
-    Path("scripts/verify-doctor.py"),
-    Path("scripts/verify-contrast.py"),
-)
+# A source checkout has all of these; an installed skill does not, and is not
+# asked for the files below.
+CHECKOUT = ("README.md", "scripts/verify-doctor.py", "scripts/verify-contrast.py")
+SCRIPTS = tuple(f"scripts/{name}.py" for name in (
+    "verify-drawio-import", "verify-mermaid-import", "verify-excalidraw-import",
+    "verify-motion", "lint-skin", "verify-contrast",
+))
+# Each command and prompt must name the reference it routes to.
+_ROUTES = {"export-diagram": "export", "import-drawio": "import-drawio", "import-mermaid": "import-mermaid",
+           "import-excalidraw": "import-excalidraw", "profile": "profiles", "doctor": "doctor",
+           "from-repo": "from-repo"}
+ROUTES = {f"{folder}/{name}.md": f"references/{ref}.md"
+          for folder in ("commands", "prompts") for name, ref in _ROUTES.items()}
 
-EXPECTED_SCRIPTS = (
-    Path("scripts/verify-drawio-import.py"),
-    Path("scripts/verify-mermaid-import.py"),
-    Path("scripts/verify-excalidraw-import.py"),
-    Path("scripts/verify-motion.py"),
-    Path("scripts/lint-skin.py"),
-    Path("scripts/verify-contrast.py"),
-)
-
-ROUTING_SURFACES = {
-    Path("commands/export-diagram.md"): "references/export.md",
-    Path("commands/import-drawio.md"): "references/import-drawio.md",
-    Path("commands/import-mermaid.md"): "references/import-mermaid.md",
-    Path("commands/import-excalidraw.md"): "references/import-excalidraw.md",
-    Path("commands/profile.md"): "references/profiles.md",
-    Path("commands/doctor.md"): "references/doctor.md",
-    Path("commands/from-repo.md"): "references/from-repo.md",
-    Path("prompts/export-diagram.md"): "references/export.md",
-    Path("prompts/import-drawio.md"): "references/import-drawio.md",
-    Path("prompts/import-mermaid.md"): "references/import-mermaid.md",
-    Path("prompts/import-excalidraw.md"): "references/import-excalidraw.md",
-    Path("prompts/profile.md"): "references/profiles.md",
-    Path("prompts/doctor.md"): "references/doctor.md",
-    Path("prompts/from-repo.md"): "references/from-repo.md",
-}
-
-VERSION_PROBE = "import sys; print('.'.join(str(p) for p in sys.version_info[:3]))"
-
-PASS = "pass"
-WARN = "warn"
-FAIL = "fail"
+VERSION_PROBE = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
+CHROMIUM_PROBE = """\
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    path = Path(p.chromium.executable_path)
+    print(path)
+    raise SystemExit(0 if path.is_file() else 3)
+"""
+RENDERER_FIX = "Provision an approved Playwright renderer in the host environment, then re-run this check."
 
 
 @dataclass
@@ -68,382 +57,151 @@ class CheckResult:
     fix: str | None = None
 
 
-def run_command(command: list[str]) -> subprocess.CompletedProcess[str]:
-    """Run a command, reporting a failure to launch the way a bad exit is reported.
-
-    A name on PATH is not always a runnable program: an App Execution Alias for
-    an uninstalled app, a dangling symlink, or a file without the exec bit raise
-    instead of exiting. Every caller here only asks whether the command answered,
-    so surface that as a non-zero result carrying the OS error rather than letting
-    it unwind the whole doctor.
-    """
+def answer(command: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a command. One that cannot even start counts as one that failed."""
     try:
-        return subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
-    except OSError as exc:
-        return subprocess.CompletedProcess(command, 1, "", str(exc))
+        return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except OSError as error:
+        return subprocess.CompletedProcess(command, 1, "", str(error))
 
 
-@dataclass
-class PythonProbe:
-    """What resolving an interpreter name actually turned up."""
+def check_python() -> tuple[CheckResult, str | None]:
+    """The result, and the command name the later checks should use.
 
-    command: str | None = None
-    executable: str | None = None
-    version: str | None = None
-    error: str | None = None
-
-
-def probe_python_command() -> PythonProbe:
-    """Resolve python3 first, then python, preferring a name that actually runs.
-
-    Presence on PATH is not evidence of an interpreter. On Windows the
-    ``python3`` App Execution Alias ships on PATH by default and exits
-    non-zero with a Microsoft Store prompt, so a machine with a working
-    ``python`` is otherwise reported as having no usable Python at all. Fall
-    through to the next candidate when the preferred name cannot report its
-    own version, and keep the first name found so a total failure still says
-    what was tried.
+    A name on PATH is not proof of an interpreter (Windows ships a `python3`
+    store stub), so the first name that reports its version wins.
     """
-    fallback = PythonProbe()
-    for candidate in ("python3", "python"):
-        executable = shutil.which(candidate)
-        if executable is None:
+    def result(status, message, fix=None):
+        return CheckResult("Python runtime", status, message, fix)
+
+    failed = None
+    for name in ("python3", "python"):
+        where = shutil.which(name)
+        if where is None:
             continue
-        probe = run_command([candidate, "-c", VERSION_PROBE])
+        probe = answer([name, "-c", VERSION_PROBE])
         version = probe.stdout.strip()
-        if probe.returncode == 0 and version:
-            return PythonProbe(command=candidate, executable=executable, version=version)
-        if fallback.command is None:
-            fallback = PythonProbe(
-                command=candidate,
-                executable=executable,
-                error=probe.stderr.strip() or "version probe failed",
-            )
-    return fallback
-
-
-def check_python_runtime() -> tuple[CheckResult, str | None]:
-    probe = probe_python_command()
-    command_name, executable = probe.command, probe.executable
-    if command_name is None or executable is None:
-        return (
-            CheckResult(
-                name="Python runtime",
-                status=FAIL,
-                message="No python3 or python command was found on PATH.",
-                fix="Install Python 3.10+ and ensure python3 or python is available on PATH.",
-            ),
-            None,
-        )
-
-    if probe.version is None:
-        detail = probe.error or "version probe failed"
-        return (
-            CheckResult(
-                name="Python runtime",
-                status=FAIL,
-                message=f"Could not query version via {command_name}: {detail}",
-                fix="Ensure the selected Python command is executable and not blocked by shell aliases.",
-            ),
-            command_name,
-        )
-
-    version_text = probe.version
-    try:
-        major, minor, patch = (int(part) for part in version_text.split(".", 2))
-    except ValueError:
-        return (
-            CheckResult(
-                name="Python runtime",
-                status=FAIL,
-                message=f"Unexpected Python version format from {command_name}: {version_text!r}",
-                fix="Use a standard CPython installation with semantic version output.",
-            ),
-            command_name,
-        )
-
-    if (major, minor) < (3, 10):
-        return (
-            CheckResult(
-                name="Python runtime",
-                status=FAIL,
-                message=(
-                    f"Python {major}.{minor}.{patch} found via {command_name} at {executable}; "
-                    "Inkline requires Python >= 3.10."
-                ),
-                fix="Upgrade Python to 3.10+ and re-run /inkline:doctor.",
-            ),
-            command_name,
-        )
-
-    return (
-        CheckResult(
-            name="Python runtime",
-            status=PASS,
-            message=f"Python {major}.{minor}.{patch} found via {command_name} at {executable}.",
-        ),
-        command_name,
-    )
-
-
-def check_playwright(python_cmd: str | None) -> CheckResult:
-    if python_cmd is None:
-        return CheckResult(
-            name="Playwright PNG export readiness",
-            status=FAIL,
-            message="Playwright check skipped because no Python command was available.",
-            fix="Provision an approved Playwright renderer after resolving Python, then re-run this check.",
-        )
-
-    import_probe = run_command([python_cmd, "-c", "import playwright"])
-    if import_probe.returncode != 0:
-        return CheckResult(
-            name="Playwright PNG export readiness",
-            status=WARN,
-            message="Playwright package is not available in the active Python interpreter.",
-            fix="Provision an approved Playwright renderer in the host environment, then re-run this check.",
-        )
-
-    chromium_probe = run_command(
-        [
-            python_cmd,
-            "-c",
-            (
-                "from pathlib import Path\n"
-                "from playwright.sync_api import sync_playwright\n"
-                "with sync_playwright() as p:\n"
-                "    path = Path(p.chromium.executable_path)\n"
-                "    print(path)\n"
-                "    raise SystemExit(0 if path.is_file() else 3)\n"
-            ),
-        ]
-    )
-    if chromium_probe.returncode == 0:
-        return CheckResult(
-            name="Playwright PNG export readiness",
-            status=PASS,
-            message=f"Playwright is installed and Chromium is present at {chromium_probe.stdout.strip()}.",
-        )
-
-    detail = chromium_probe.stderr.strip() or "Chromium executable was not detected"
-    return CheckResult(
-        name="Playwright PNG export readiness",
-        status=WARN,
-        message=f"Playwright is installed but Chromium is not ready: {detail}",
-        fix="Provision an approved browser for the existing Playwright installation, then re-run this check.",
-    )
-
-
-def is_maintainer_checkout(root: Path) -> bool:
-    """Return whether root is a source checkout with maintainer-only surfaces."""
-    return all((root / marker).is_file() for marker in MAINTAINER_MARKERS)
-
-
-def resolve_skill_file(root: Path) -> Path | None:
-    """Find SKILL.md in either a repository/plugin root or standalone skill root."""
-    repository_skill = root / SKILL_RELATIVE
-    if repository_skill.is_file():
-        return repository_skill
-    standalone_skill = root / "SKILL.md"
-    if standalone_skill.is_file():
-        return standalone_skill
-    return None
-
-
-def check_expected_scripts(root: Path) -> CheckResult:
-    if not is_maintainer_checkout(root):
-        return CheckResult(
-            name="Expected script presence",
-            status=PASS,
-            message="Installed-skill mode detected; maintainer-only repository scripts are not required.",
-        )
-
-    missing = [path.as_posix() for path in EXPECTED_SCRIPTS if not (root / path).is_file()]
-    if missing:
-        return CheckResult(
-            name="Expected script presence",
-            status=FAIL,
-            message="Missing required script(s): " + ", ".join(missing),
-            fix="Restore missing scripts from the repository root and re-run diagnostics.",
-        )
-    return CheckResult(
-        name="Expected script presence",
-        status=PASS,
-        message=f"All required scripts are present ({len(EXPECTED_SCRIPTS)} checked).",
-    )
-
-
-def check_routing_surfaces(root: Path) -> CheckResult:
-    if not is_maintainer_checkout(root):
-        return CheckResult(
-            name="Plugin wiring surfaces",
-            status=PASS,
-            message="Installed-skill mode detected; maintainer command/prompt wiring is not required.",
-        )
-
-    missing_files: list[str] = []
-    mismatched: list[str] = []
-
-    for relative_path, reference in ROUTING_SURFACES.items():
-        path = root / relative_path
-        if not path.is_file():
-            missing_files.append(relative_path.as_posix())
+        if probe.returncode or not version:
+            failed = failed or (name, probe.stderr.strip() or "it reported no version")
             continue
-        source = path.read_text(encoding="utf-8")
-        if reference not in source:
-            mismatched.append(f"{relative_path.as_posix()} -> {reference}")
-
-    if missing_files or mismatched:
-        issues: list[str] = []
-        if missing_files:
-            issues.append("missing files: " + ", ".join(missing_files))
-        if mismatched:
-            issues.append("reference mismatches: " + ", ".join(mismatched))
-        return CheckResult(
-            name="Plugin wiring surfaces",
-            status=FAIL,
-            message="; ".join(issues),
-            fix="Ensure each command/prompt file exists and routes to the matching references/*.md file.",
-        )
-
-    return CheckResult(
-        name="Plugin wiring surfaces",
-        status=PASS,
-        message=f"All command/prompt routing surfaces are present and wired ({len(ROUTING_SURFACES)} checked).",
-    )
+        try:
+            found = tuple(int(part) for part in version.split("."))
+        except ValueError:
+            return result(FAIL, f"{name} reports an unreadable version: {version!r}",
+                          "Install a standard CPython."), name
+        if found[:2] < NEEDS:
+            return result(FAIL, f"Python {version} found via {name} at {where}; Inkline needs 3.10 or newer.",
+                          "Upgrade to Python 3.10 or newer and run /inkline:doctor again."), name
+        return result(PASS, f"Python {version} found via {name} at {where}."), name
+    if failed:
+        name, why = failed
+        return result(FAIL, f"{name} did not report its version: {why}",
+                      "Make sure the command runs and no alias or stub is in its way."), name
+    return result(FAIL, "Neither python3 nor python is on PATH.",
+                  "Install Python 3.10 or newer and put it on PATH."), None
 
 
-def check_common_path_mistakes(root: Path, cwd: Path) -> CheckResult:
-    warnings: list[str] = []
-    fixes: list[str] = []
+def check_playwright(python: str | None) -> CheckResult:
+    def result(status, message):
+        return CheckResult("Playwright PNG export readiness", status, message,
+                           None if status == PASS else RENDERER_FIX)
 
-    if resolve_skill_file(root) is None:
-        warnings.append(
-            "Inkline SKILL.md was not found under the resolved installation root."
-        )
-        fixes.append("Reinstall or update Inkline, then run the doctor again.")
+    if python is None:
+        return result(FAIL, "Not checked: there is no Python to check with.")
+    if answer([python, "-c", "import playwright"]).returncode:
+        return result(WARN, "Playwright package is not available in the active Python interpreter.")
+    probe = answer([python, "-c", CHROMIUM_PROBE])
+    if probe.returncode:
+        why = probe.stderr.strip() or "no Chromium executable"
+        return result(WARN, f"Playwright is installed but Chromium is not ready: {why}")
+    return result(PASS, f"Playwright is installed and Chromium is at {probe.stdout.strip()}.")
 
-    if platform.system().lower().startswith("win") and " " in str(cwd):
-        warnings.append(
-            "Path contains spaces on Windows; unquoted shell examples can fail for import/export commands."
-        )
-        fixes.append('Use quoted paths, e.g. "C:/path with spaces/diagram.html".')
 
-    if not warnings:
-        return CheckResult(
-            name="Common path mistakes",
-            status=PASS,
-            message="No common path mistakes were detected.",
-        )
+def is_checkout(root: Path) -> bool:
+    return all((root / marker).is_file() for marker in CHECKOUT)
 
-    return CheckResult(
-        name="Common path mistakes",
-        status=WARN,
-        message=" ".join(warnings),
-        fix=" ".join(fixes),
-    )
+
+def check_scripts(root: Path) -> CheckResult:
+    name = "Expected script presence"
+    if not is_checkout(root):
+        return CheckResult(name, PASS, "Installed skill: maintainer scripts are not needed.")
+    missing = [path for path in SCRIPTS if not (root / path).is_file()]
+    if missing:
+        return CheckResult(name, FAIL, f"Missing script(s): {', '.join(missing)}",
+                           "Restore them from the repository and run the check again.")
+    return CheckResult(name, PASS, f"All {len(SCRIPTS)} required scripts are present.")
+
+
+def check_routes(root: Path) -> CheckResult:
+    name = "Plugin wiring surfaces"
+    if not is_checkout(root):
+        return CheckResult(name, PASS, "Installed skill: command and prompt files are not needed.")
+    wrong = []
+    for path, reference in ROUTES.items():
+        try:
+            if reference not in (root / path).read_text(encoding="utf-8"):
+                wrong.append(f"{path} does not name {reference}")
+        except (OSError, UnicodeDecodeError):
+            wrong.append(f"{path} is missing or unreadable")
+    if wrong:
+        return CheckResult(name, FAIL, "; ".join(wrong),
+                           "Make each command and prompt file name its reference.")
+    return CheckResult(name, PASS, f"All {len(ROUTES)} commands and prompts name their reference.")
+
+
+def check_paths(root: Path, cwd: Path) -> CheckResult:
+    troubles = []
+    if not any((root / path).is_file() for path in ("skills/inkline/SKILL.md", "SKILL.md")):
+        troubles.append(("Inkline's SKILL.md is not under the install root.",
+                         "Reinstall or update Inkline, then run the doctor again."))
+    if platform.system() == "Windows" and " " in str(cwd):
+        troubles.append(("This Windows path has spaces, so unquoted shell examples will fail.",
+                         'Quote paths, as in "C:/path with spaces/diagram.html".'))
+    if not troubles:
+        return CheckResult("Common path mistakes", PASS, "None found.")
+    messages, fixes = zip(*troubles)
+    return CheckResult("Common path mistakes", WARN, " ".join(messages), " ".join(fixes))
 
 
 def summarize(checks: list[CheckResult], strict: bool) -> tuple[str, dict[str, int], int]:
-    counts = {PASS: 0, WARN: 0, FAIL: 0}
+    """(overall word, count per status, exit status)."""
+    counts = {status: sum(c.status == status for c in checks) for status in (PASS, WARN, FAIL)}
+    overall = FAIL if counts[FAIL] else WARN if counts[WARN] else PASS
+    return overall.upper(), counts, int(overall == FAIL or (strict and overall == WARN))
+
+
+def report(checks: list[CheckResult], strict: bool, as_json: bool) -> int:
+    status, counts, code = summarize(checks, strict)
+    print(f"Doctor summary: {status} ({counts[PASS]} pass, {counts[WARN]} warn, {counts[FAIL]} fail)")
     for check in checks:
-        counts[check.status] += 1
-
-    if counts[FAIL] > 0:
-        status = "FAIL"
-    elif counts[WARN] > 0:
-        status = "WARN"
-    else:
-        status = "PASS"
-
-    exit_code = 0
-    if counts[FAIL] > 0:
-        exit_code = 1
-    elif strict and counts[WARN] > 0:
-        exit_code = 1
-
-    return status, counts, exit_code
-
-
-def print_report(checks: list[CheckResult], strict: bool, emit_json: bool) -> int:
-    status, counts, exit_code = summarize(checks, strict)
-    print(
-        f"Doctor summary: {status} ({counts[PASS]} pass, {counts[WARN]} warn, {counts[FAIL]} fail)"
-    )
-
-    markers = {PASS: "PASS", WARN: "WARN", FAIL: "FAIL"}
-    for check in checks:
-        print(f"[{markers[check.status]}] {check.name}: {check.message}")
-
-    needs_next_actions = counts[WARN] > 0 or counts[FAIL] > 0
-    if needs_next_actions:
+        print(f"[{check.status.upper()}] {check.name}: {check.message}")
+    if counts[WARN] or counts[FAIL]:
         print("\nNext actions")
         for check in checks:
-            if check.status in (WARN, FAIL) and check.fix:
+            if check.status != PASS and check.fix:
                 print(f"- {check.fix}")
-
-    if emit_json:
-        payload = {
+    if as_json:
+        print(json.dumps({
             "status": status,
             "counts": counts,
             "checks": [asdict(check) for check in checks],
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "strict": strict,
-            "platform": {
-                "system": platform.system(),
-                "release": platform.release(),
-                "python": sys.version.split()[0],
-                "cwd": str(Path.cwd()),
-                "root": str(ROOT),
-            },
-        }
-        print(json.dumps(payload, indent=2))
-
-    return exit_code
-
-
-def run_doctor(root: Path, cwd: Path, strict: bool, emit_json: bool) -> int:
-    checks: list[CheckResult] = []
-
-    python_check, python_cmd = check_python_runtime()
-    checks.append(python_check)
-    checks.append(check_playwright(python_cmd))
-    checks.append(check_expected_scripts(root))
-    checks.append(check_routing_surfaces(root))
-    checks.append(check_common_path_mistakes(root, cwd))
-
-    return print_report(checks, strict, emit_json)
-
-
-def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Run one-shot Inkline environment diagnostics."
-    )
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Treat warnings as failures.",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Emit machine-readable JSON report after the human summary.",
-    )
-    return parser.parse_args(argv)
+            "platform": {"system": platform.system(), "release": platform.release(),
+                         "python": platform.python_version(), "cwd": str(Path.cwd()), "root": str(ROOT)},
+        }, indent=2))
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parse_args(sys.argv[1:] if argv is None else argv)
-    root = ROOT
-    cwd = Path.cwd()
-    return run_doctor(root, cwd, args.strict, args.json)
+    cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    cli.add_argument("--strict", action="store_true", help="count a warning as a failure")
+    cli.add_argument("--json", action="store_true", help="add a JSON report after the summary")
+    args = cli.parse_args(argv)
+    python_check, python = check_python()
+    checks = [python_check, check_playwright(python), check_scripts(ROOT), check_routes(ROOT),
+              check_paths(ROOT, Path.cwd())]
+    return report(checks, args.strict, args.json)
 
 
 if __name__ == "__main__":

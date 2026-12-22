@@ -58,7 +58,9 @@ ARGS: dict[str, list[str]] = {
 # Checks that cannot run without Playwright and a browser.
 NEEDS_PLAYWRIGHT = {"lint-render.py"}
 # Extra commands that are checks but do not follow the naming pattern.
-EXTRA: list[tuple[str, list[str]]] = [("build-catalog.py", ["--check"]), ("build-type-examples.py", ["--check"])]
+EXTRA: list[tuple[str, list[str]]] = [
+    (name, ["--check"]) for name in ("build-catalog.py", "build-gallery.py", "build-type-examples.py", "pageshell.py")
+]
 
 
 def discover() -> list[tuple[str, list[str]]]:

@@ -1,72 +1,40 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>Why we say the robot is safe</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 1000px; display: block; }
-    @media print {
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Pattern: Safety case (GSN) · Inkline</p>
-    <h1>Why we say the robot is safe</h1>
-
-    <div class="diagram-container">
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Why we say the robot is safe</h1>
+      <p class="kicker">Pattern: Safety case (GSN) (sample, not reviewed by a specialist)</p>
+    </header>
+    <figure class="plate">
       <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pattern-safety-case-title pattern-safety-case-desc">
         <title id="pattern-safety-case-title">Why we say the robot is safe</title>
-        <desc id="pattern-safety-case-desc">The claim that a robot stops before contact rests on three sub-claims; two have test evidence and safe restart has none yet.</desc>
+        <desc id="pattern-safety-case-desc">The claim that a robot stops before contact rests on three sub-claims; two have test evidence and safe restart has none yet. Sample figure, not reviewed by a specialist.</desc>
         <defs>
           <marker id="pattern-safety-case-m-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475a6b"/></marker>
         </defs>
@@ -82,49 +50,49 @@
         <rect x="360" y="40" width="280" height="64" fill="#f7f5f0"/>
         <rect x="360" y="40" width="280" height="64" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="500" y="70" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">The robot stops before it touches anyone</text>
-        <text x="500" y="84" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">G1</text>
+        <text x="500" y="84" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">G1</text>
         <rect x="720" y="44" width="240" height="56" rx="28" fill="#f7f5f0"/>
         <rect x="720" y="44" width="240" height="56" rx="28" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
         <text x="840" y="70" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Top speed is 1.5 m/s</text>
-        <text x="840" y="84" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">C1 · context</text>
-        <path d="M 380 136 L 640 136 L 620 184 L 360 184 Z" fill="#ffffff" stroke="#1b2733" stroke-width="1" stroke-linejoin="round"/>
+        <text x="840" y="84" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">C1 · context</text>
+        <polygon points="380,136 640,136 620,184 360,184" fill="#ffffff" stroke="#1b2733" stroke-width="1" stroke-linejoin="round"/>
         <text x="500" y="156" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Argue over each way it could fail</text>
-        <text x="500" y="172" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">S1 · strategy</text>
+        <text x="500" y="172" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">S1 · strategy</text>
         <rect x="72" y="232" width="208" height="56" fill="#f7f5f0"/>
         <rect x="72" y="232" width="208" height="56" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="176" y="258" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">It sees a person in time</text>
-        <text x="176" y="272" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">G2</text>
+        <text x="176" y="272" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">G2</text>
         <rect x="396" y="232" width="208" height="56" fill="#f7f5f0"/>
         <rect x="396" y="232" width="208" height="56" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="500" y="258" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Brakes hold at full load</text>
-        <text x="500" y="272" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">G3</text>
+        <text x="500" y="272" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">G3</text>
         <rect x="720" y="232" width="208" height="56" fill="#f7f5f0"/>
         <rect x="720" y="232" width="208" height="56" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
         <text x="824" y="258" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">It is safe after a restart</text>
-        <text x="824" y="272" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">G4 · no evidence yet</text>
-        <path d="M 824 288 L 836 304 L 824 320 L 812 304 Z" fill="#f7f5f0" stroke="#0d7a6a" stroke-width="1.4" stroke-linejoin="round"/>
+        <text x="824" y="272" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">G4 · no evidence yet</text>
+        <polygon points="824,288 836,304 824,320 812,304" fill="#f7f5f0" stroke="#0d7a6a" stroke-width="1.4" stroke-linejoin="round"/>
         <circle cx="176" cy="364" r="40" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1.2"/>
         <text x="176" y="360" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Sensor test</text>
-        <text x="176" y="374" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">4,000 runs</text>
-        <text x="176" y="388" fill="#475a6b" font-size="8" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">Sn1</text>
+        <text x="176" y="374" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">4,000 runs</text>
+        <text x="176" y="388" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">Sn1</text>
         <circle cx="500" cy="364" r="40" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1.2"/>
         <text x="500" y="360" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Brake test</text>
-        <text x="500" y="374" fill="#475a6b" font-size="9" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">120% load</text>
-        <text x="500" y="388" fill="#475a6b" font-size="8" font-weight="400" font-family="'IBM Plex Mono', monospace" text-anchor="middle">Sn2</text>
+        <text x="500" y="374" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">120% load</text>
+        <text x="500" y="388" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">Sn2</text>
         <line x1="40" y1="424" x2="960" y2="424" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
-        <text x="40" y="448" fill="#475a6b" font-size="8" font-weight="500" font-family="'IBM Plex Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <text x="40" y="448" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
         <rect x="120" y="439" width="24" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
         <text x="152" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Goal: a claim</text>
-        <path d="M 251.2 439 L 272.2 439 L 267.2 451 L 246.2 451 Z" fill="#ffffff" stroke="#1b2733" stroke-width="1" stroke-linejoin="round"/>
+        <polygon points="251.2,439 272.2,439 267.2,451 246.2,451" fill="#ffffff" stroke="#1b2733" stroke-width="1" stroke-linejoin="round"/>
         <text x="278.2" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Strategy: how it is argued</text>
         <circle cx="454.6" cy="445" r="8" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
         <text x="474.6" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Solution: evidence</text>
         <rect x="595.8" y="439" width="24" height="12" rx="6" fill="rgba(27,39,51,0.03)" stroke="rgba(27,39,51,0.30)" stroke-width="1"/>
         <text x="627.8" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Context</text>
-        <path d="M 701.6 437 L 708.6 445 L 701.6 453 L 694.6 445 Z" fill="#f7f5f0" stroke="#0d7a6a" stroke-width="1.4" stroke-linejoin="round"/>
+        <polygon points="701.6,437 708.6,445 701.6,453 694.6,445" fill="#f7f5f0" stroke="#0d7a6a" stroke-width="1.4" stroke-linejoin="round"/>
         <text x="721.6" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Not supported yet</text>
       </svg>
-    </div>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

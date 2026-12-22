@@ -1,447 +1,255 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>Motion diagram template</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
     :root {
-      --color-paper: #f7f5f0;
-      --color-ink: #1b2733;
-      --color-muted: #475a6b;
-      --color-soft: #56687a;
-      --color-accent: #0d7a6a;
-      --color-rule: rgba(27,39,51,0.12);
-      --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif: 'Fraunces', 'Noto Serif', 'Noto Serif KR', serif;
-      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-      --motion-fast: 160ms;
-      --motion-step: 480ms;
-      --motion-hold: 720ms;
-      --motion-total: 3600ms;
-      --motion-ease: cubic-bezier(.2,.8,.2,1);
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+      --motion-step: 480ms; --motion-hold: 720ms; --motion-ease: cubic-bezier(.2,.8,.2,1);
     }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 48px 32px;
-      color: var(--color-ink);
-      background: var(--color-paper);
-      font-family: var(--font-sans);
-    }
-    [data-motion-root] { width: min(100%, 1000px); }
-    .eyebrow {
-      margin: 0 0 8px;
-      color: var(--color-muted);
-      font: 500 12px/1.4 var(--font-mono);
-      letter-spacing: .18em;
-      text-transform: uppercase;
-    }
-    h1 { margin: 0 0 24px; font: 400 32px/1.15 var(--font-serif); }
-    svg { display: block; width: 100%; min-width: 960px; }
-    /* The SVG holds its readable width (min-width == the viewBox width, so the
-       type ramp is never silently scaled down). This wrapper lets a narrow
-       screen scroll the diagram instead of the whole page. body is a centred
-       grid, so the root needs max-width/min-width to stop the grid item from
-       sizing itself to the SVG's max-content width. */
-    [data-motion-root] { max-width: 100%; min-width: 0; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-
-    /* Static source is complete. Only an initialized enhancement hides items. */
-    .motion-ready [data-motion-item] {
-      opacity: .12;
-      transform: translateY(8px);
-      transform-box: fill-box;
-      transform-origin: center;
-      transition: opacity var(--motion-step) var(--motion-ease),
-                  transform var(--motion-step) var(--motion-ease);
-    }
-    .motion-ready [data-motion-item].is-visible,
-    .motion-ready[data-frame="end"] [data-motion-item],
-    .motion-ready[data-frame="static"] [data-motion-item] {
-      opacity: 1;
-      transform: none;
-    }
-    .draw-path {
-      fill: none;
-      stroke: var(--color-accent);
-      stroke-width: 3;
-      stroke-dasharray: 1;
-      stroke-dashoffset: 1;
-      pointer-events: none;
-    }
-    .motion-ready .draw-path.is-visible {
-      animation: draw-path var(--motion-step) linear forwards;
-    }
-    .flow-token { opacity: 0; pointer-events: none; }
-    .motion-ready.is-playing .flow-token.is-visible {
-      opacity: 1;
-      animation: token-flow 3.2s linear 1 forwards;
-    }
-    .motion-ready[data-motion-mode="loop"].is-playing .flow-token.is-visible {
-      animation-iteration-count: infinite;
-    }
-    @keyframes draw-path { to { stroke-dashoffset: 0; } }
-    @keyframes token-flow {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(240px); }
-    }
-
-    [data-motion-controls] {
-      display: none;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 1px solid var(--color-rule);
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 976px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
+    .motion-ready [data-motion-item] { transform-box: fill-box; transform-origin: center; transition: opacity var(--motion-step) var(--motion-ease), transform var(--motion-step) var(--motion-ease); }
+    .motion-ready [data-motion-item]:where(:not(.is-visible)) { opacity: .12; transform: translateY(8px); }
+    [data-motion-controls] { display: none; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 24px; }
     .motion-ready [data-motion-controls] { display: flex; }
     [data-motion-controls][hidden] { display: none !important; }
-    [data-motion-controls] button {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 8px 12px;
-      border: 1px solid var(--color-muted);
-      border-radius: 4px;
-      color: var(--color-ink);
-      background: var(--color-paper);
-      font: 600 12px/1 var(--font-sans);
-      cursor: pointer;
-    }
-    [data-motion-controls] button:hover { border-color: var(--color-accent); }
-    [data-motion-controls] button:focus-visible {
-      outline: 3px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-    [data-motion-controls] button:disabled { cursor: not-allowed; opacity: .45; }
-    [data-motion-status-visible] {
-      margin-left: auto;
-      color: var(--color-muted);
-      font: 500 12px/1.4 var(--font-mono);
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0,0,0,0);
-      white-space: nowrap;
-      border: 0;
-    }
-    noscript p {
-      margin: 12px 0 0;
-      color: var(--color-muted);
-      font: 500 12px/1.4 var(--font-mono);
-    }
-
-    html[data-motion="static"] [data-motion-controls],
-    html[data-motion="static"] [data-motion-decorative] { display: none !important; }
-    html[data-motion="static"] [data-motion-item] {
-      opacity: 1 !important;
-      transform: none !important;
-      animation: none !important;
-      transition: none !important;
-    }
-    html[data-motion="step"] [data-motion-controls],
-    html[data-motion="step"] [data-motion-decorative] { display: none !important; }
-    html[data-motion="step"] [data-motion-item] {
-      animation: none !important;
-      transition: none !important;
-    }
+    [data-motion-controls] button { min-width: 48px; min-height: 44px; margin-right: -1px; padding: 0 16px; border: 1px solid var(--color-muted); background: none; color: var(--color-ink); font: 500 14px/1 var(--font-sans); cursor: pointer; }
+    [data-motion-controls] button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+    [data-motion-controls] button:disabled { color: var(--color-soft); border-style: dashed; cursor: default; }
+    [data-motion-controls] button:focus-visible { position: relative; outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    .count, .keys { margin-left: 16px; color: var(--color-muted); font: 400 12px/1.4 var(--font-mono); }
+    .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html[data-motion] [data-motion-controls], html[data-motion] [data-motion-decorative] { display: none !important; }
+    html[data-motion] [data-motion-item] { animation: none !important; transition: none !important; }
+    html[data-motion="static"] [data-motion-item] { opacity: 1 !important; transform: none !important; }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: .001ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: .001ms !important;
-      }
+      * { animation: none !important; transition: none !important; }
       [data-motion-item] { opacity: 1 !important; transform: none !important; }
-      [data-motion-decorative] { display: none !important; }
-      [data-motion-controls] { display: none !important; }
+      [data-motion-controls], [data-motion-decorative] { display: none !important; }
     }
     @media print {
-      /* Paper has no scrollbar, so the local scroller would clip instead of
-         scroll. Let the diagram scale down to the sheet: smaller but whole
-         beats sharp but cut off. */
-      .diagram-container { overflow-x: visible; }
-      svg { min-width: 0; }
+      [data-motion-item] { opacity: 1 !important; transform: none !important; }
       [data-motion-controls], [data-motion-decorative] { display: none !important; }
-      [data-motion-item] {
-        opacity: 1 !important;
-        transform: none !important;
-        animation: none !important;
-        transition: none !important;
-      }
     }
+    .ink-run { fill: none; stroke: var(--color-accent); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; }
+    .motion-ready.is-playing .ink-run.is-current { animation: ink-run var(--motion-hold) linear forwards; }
+    @keyframes ink-run { to { stroke-dashoffset: 0; } }
   </style>
 </head>
 <body>
-  <!-- Replace template-motion in IDs and prose when copying this file. -->
-  <main data-motion-root data-motion-mode="step" data-step-count="5" data-step-current="5" data-frame="static" data-static-frame="complete">
-    <p class="eyebrow">Process · Optional motion</p>
-    <h1>Request evaluation</h1>
-
-    <div class="diagram-container">
-      <svg viewBox="0 0 960 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="template-motion-title template-motion-desc">
-        <title id="template-motion-title">Request evaluation</title>
-        <desc id="template-motion-desc">A request is validated, evaluated against a policy, queued, and appended to an audit log.</desc>
+  <main class="sheet" data-motion-root data-motion-mode="step" data-step-count="5" data-step-current="5" data-frame="static" data-static-frame="complete">
+    <header class="masthead">
+      <h1>Returning a reserved book</h1>
+      <p class="kicker">Process</p>
+    </header>
+    <figure class="plate">
+      <!-- Copying this file? Give the ids and the words your own diagram's name. -->
+      <svg viewBox="0 0 976 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="template-motion-title template-motion-desc">
+        <title id="template-motion-title">Returning a reserved book</title>
+        <desc id="template-motion-desc">A returned book is scanned, checked for holds, kept on the hold shelf, and the waiting reader is told to collect it.</desc>
         <defs>
-          <marker id="template-motion-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-            <polygon points="0 0, 8 3, 0 6" fill="#475a6b"/>
-          </marker>
+          <marker id="template-motion-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 1 L8 4 L0 7 Z" fill="#475a6b"/></marker>
         </defs>
-        <rect width="960" height="480" fill="#f7f5f0"/>
-
-        <!-- Persistent connectors carry the static meaning. -->
-        <path d="M248 180 H356" fill="none" stroke="#475a6b" marker-end="url(#template-motion-arrow)"/>
-        <path d="M556 180 H664" fill="none" stroke="#475a6b" marker-end="url(#template-motion-arrow)"/>
-        <path d="M764 232 V328" fill="none" stroke="#475a6b" marker-end="url(#template-motion-arrow)"/>
-
-        <g data-motion-item data-step="1" aria-label="Step 1: Request received">
-          <rect x="48" y="128" width="200" height="104" rx="8" fill="#f7f5f0" stroke="#1b2733"/>
-          <text x="148" y="172" text-anchor="middle" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Request</text>
-          <text x="148" y="196" text-anchor="middle" fill="#475a6b" font-family="IBM Plex Mono, monospace" font-size="12">fields complete</text>
+        <rect width="976" height="400" fill="#f7f5f0"/>
+        <path d="M232 76 H364 Q372 76 372 84 V120" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#template-motion-arrow)"/>
+        <path d="M464 164 H596 Q604 164 604 172 V208" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#template-motion-arrow)"/>
+        <path d="M696 252 H828 Q836 252 836 260 V296" fill="none" stroke="#475a6b" stroke-width="1.2" marker-end="url(#template-motion-arrow)"/>
+        <g data-motion-item data-step="1" aria-label="The book is scanned at the returns desk">
+          <rect x="48" y="40" width="184" height="72" rx="6" fill="#f7f5f0" stroke="#1b2733"/>
+          <text x="64" y="72" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Scan the book</text>
+          <text x="64" y="94" fill="#475a6b" font-family="Paper Mono, monospace" font-size="12">returns desk</text>
         </g>
-        <g data-motion-item data-step="2" aria-label="Step 2: Policy passed">
-          <rect x="356" y="128" width="200" height="104" rx="8" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a"/>
-          <text x="456" y="168" text-anchor="middle" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Policy</text>
-          <text x="456" y="196" text-anchor="middle" fill="#475a6b" font-family="IBM Plex Mono, monospace" font-size="12">✓ PASS · rule 2</text>
+        <g data-motion-item data-step="2" aria-label="One reader is waiting for it">
+          <rect x="280" y="128" width="184" height="72" rx="6" fill="#f7f5f0" stroke="#1b2733"/>
+          <text x="296" y="160" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Check for holds</text>
+          <text x="296" y="182" fill="#475a6b" font-family="Paper Mono, monospace" font-size="12">one reader waiting</text>
         </g>
-        <g data-motion-item data-step="3" aria-label="Step 3: Three items queued">
-          <rect x="664" y="128" width="200" height="104" rx="8" fill="#f7f5f0" stroke="#1b2733"/>
-          <text x="764" y="164" text-anchor="middle" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Queue</text>
-          <rect x="700" y="184" width="16" height="16" fill="#475a6b"/><rect x="724" y="184" width="16" height="16" fill="#475a6b"/><rect x="748" y="184" width="16" height="16" fill="#475a6b"/>
-          <text x="796" y="196" fill="#475a6b" font-family="IBM Plex Mono, monospace" font-size="12">3 queued</text>
+        <g data-motion-item data-step="3" aria-label="The book moves to the hold shelf">
+          <rect x="512" y="216" width="184" height="72" rx="6" fill="#f7f5f0"/>
+          <rect x="512" y="216" width="184" height="72" rx="6" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a"/>
+          <text x="528" y="248" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Hold shelf</text>
+          <text x="528" y="270" fill="#475a6b" font-family="Paper Mono, monospace" font-size="12">kept for 7 days</text>
         </g>
-        <g data-motion-item data-step="4" aria-label="Step 4: Audit entry appended">
-          <rect x="664" y="328" width="200" height="88" rx="8" fill="#f7f5f0" stroke="#1b2733"/>
-          <text x="764" y="364" text-anchor="middle" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Audit log</text>
-          <text x="764" y="388" text-anchor="middle" fill="#475a6b" font-family="IBM Plex Mono, monospace" font-size="12">0042 · appended</text>
+        <g data-motion-item data-step="4" aria-label="The waiting reader gets a message">
+          <rect x="744" y="304" width="184" height="72" rx="6" fill="#f7f5f0" stroke="#1b2733"/>
+          <text x="760" y="336" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Tell the reader</text>
+          <text x="760" y="358" fill="#475a6b" font-family="Paper Mono, monospace" font-size="12">text message</text>
         </g>
-        <g data-motion-item data-step="5" aria-label="Step 5: Evaluation complete">
-          <text x="48" y="376" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Outcome: accepted and recorded</text>
+        <g data-motion-item data-step="5" aria-label="The next reader collects the book">
+          <path d="M48 316 V364" stroke="#0d7a6a" stroke-width="3"/>
+          <text x="64" y="336" fill="#1b2733" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">The next reader collects it</text>
+          <text x="64" y="358" fill="#475a6b" font-family="Paper Mono, monospace" font-size="12">or it goes back to the stacks</text>
         </g>
-
-        <!-- Decorative duplicate path and token never carry unique meaning. -->
-        <path data-motion-item data-step="2" data-motion-decorative aria-hidden="true" focusable="false" pathLength="1" class="draw-path" d="M248 180 H356"/>
-        <circle data-motion-item data-step="3" data-motion-decorative aria-hidden="true" focusable="false" class="flow-token" cx="556" cy="180" r="6" fill="#0d7a6a"/>
+        <!-- Decoration only: the ink that runs along a connector as its step arrives. -->
+        <path data-motion-item data-step="3" data-motion-decorative aria-hidden="true" focusable="false" class="ink-run" pathLength="1" d="M464 164 H596 Q604 164 604 172 V208"/>
       </svg>
-    </div>
-
-    <div data-motion-controls role="group" aria-label="Diagram playback controls">
-      <button type="button" data-motion-action="prev">Previous</button>
+    </figure>
+    <div data-motion-controls role="group" aria-label="Playback">
       <button type="button" data-motion-action="play" aria-pressed="false">Play</button>
       <button type="button" data-motion-action="pause" aria-pressed="true">Pause</button>
+      <button type="button" data-motion-action="prev">Previous</button>
       <button type="button" data-motion-action="next">Next</button>
       <button type="button" data-motion-action="replay">Replay</button>
-      <span class="keyboard-help">←/→ step · Space play/pause · R replay · Home/End jump</span>
-      <span data-motion-status-visible aria-hidden="true">Step <span data-motion-step-label>5</span> of 5</span>
+      <span class="count" aria-hidden="true">Step <b data-motion-step-label>5</b> of 5</span>
+      <span class="keys">Arrow keys step, Space plays, R replays</span>
     </div>
-    <p class="sr-only" data-motion-status role="status" aria-live="polite" aria-atomic="true"></p>
-    <noscript><p>Animation controls require JavaScript. The complete final diagram is shown above.</p></noscript>
+    <p class="spoken" data-motion-status role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript><p class="keys">Playback needs JavaScript. The complete diagram is shown above.</p></noscript>
   </main>
-
   <script data-diagram-controls>
     (() => {
-      const params = new URLSearchParams(location.search);
-      const staticOverride = params.get('motion') === 'static' || document.documentElement.dataset.motion === 'static';
-      const requestedStep = params.get('step');
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-      document.fonts.ready.then(() => { document.documentElement.dataset.fontsReady = 'true'; });
+      // One player per [data-motion-root]. The page is finished before this runs:
+      // the player only sets state, moves the step marker and speaks through the
+      // status line. It never measures, fetches or writes markup.
+      const page = document.documentElement;
+      const query = new URLSearchParams(location.search);
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      const still = query.get('motion') === 'static' || page.dataset.motion === 'static';
+      const LOCKED = {
+        reduced: 'Reduced motion · complete static frame',
+        static: 'Static frame · complete diagram',
+      };
 
-      document.querySelectorAll('[data-motion-root]').forEach((root) => {
-        const count = Number(root.dataset.stepCount);
-        const hold = parseFloat(getComputedStyle(root).getPropertyValue('--motion-hold')) || 720;
-        const parsedStep = requestedStep !== null && /^\d+$/.test(requestedStep) ? Number(requestedStep) : null;
-        const exactStep = params.get('motion') === 'step' && Number.isSafeInteger(parsedStep) && parsedStep >= 0 && parsedStep <= count ? parsedStep : null;
-        const items = [...root.querySelectorAll('[data-motion-item]')];
-        const labels = Array.from({ length: count + 1 }, (_, index) => index === 0
-          ? 'Ready'
-          : items.filter((item) => !item.hasAttribute('data-motion-decorative') && Number(item.dataset.step) === index)
-              .map((item) => item.getAttribute('aria-label')).join('; '));
-        const controls = root.querySelector('[data-motion-controls]');
-        const status = root.querySelector('[data-motion-status]');
-        const visibleStep = root.querySelector('[data-motion-step-label]');
-        let step = count;
-        let timer = 0;
-        let playing = false;
-        let stepBeforeReduce = 0;
-        let resumeAfterReduce = root.dataset.motionMode === 'reveal';
+      function player(figure) {
+        const last = Number(figure.dataset.stepCount);
+        const mode = figure.dataset.motionMode;
+        const pace = parseFloat(getComputedStyle(figure).getPropertyValue('--motion-hold')) || 720;
+        const cast = Array.from(figure.querySelectorAll('[data-motion-item]'), (el) => ({ el, at: Number(el.dataset.step) }));
+        const panel = figure.querySelector('[data-motion-controls]');
+        const voice = figure.querySelector('[data-motion-status]');
+        const counter = figure.querySelector('[data-motion-step-label]');
+        const button = Object.fromEntries(Array.from(panel.querySelectorAll('[data-motion-action]'), (el) => [el.dataset.motionAction, el]));
+        const pinned = pinnedFrame(last);
+        let now = last;
+        let clock = null;
+        // Where a reader who turns reduced motion off again picks up.
+        let bookmark = { at: 0, running: mode === 'reveal' };
 
-        const buttons = (action) => controls.querySelector(`[data-motion-action="${action}"]`);
-        const clearClock = () => { window.clearTimeout(timer); timer = 0; };
-        const announce = () => { status.textContent = `Step ${step} of ${count}: ${labels[step] || 'Complete'}`; };
-        const setControlsAvailable = (available) => {
-          controls.hidden = !available;
-          controls.setAttribute('aria-hidden', String(!available));
-          controls.dataset.playbackDisabled = String(!available);
-          controls.querySelectorAll('button').forEach((control) => { control.disabled = !available; });
+        const say = (words) => { voice.textContent = words; };
+        const caption = () => now === 0 ? 'Ready' : cast
+          .filter(({ el, at }) => at === now && !('motionDecorative' in el.dataset))
+          .map(({ el }) => el.getAttribute('aria-label')).join('; ') || 'Complete';
+
+        function show(step, frame) {
+          now = Math.min(last, Math.max(0, step));
+          figure.dataset.stepCurrent = now;
+          figure.dataset.frame = frame || (now === last ? 'end' : now ? 'step' : 'start');
+          for (const { el, at } of cast) {
+            el.classList.toggle('is-visible', at <= now);
+            el.classList.toggle('is-current', at === now);
+          }
+          if (counter) counter.textContent = now;
+          button.prev.disabled = panel.hidden || now === 0;
+          button.next.disabled = panel.hidden || now === last;
+        }
+
+        function run(on) {
+          clearTimeout(clock);
+          clock = on ? setTimeout(advance, pace) : null;
+          figure.classList.toggle('is-playing', on);
+          button.play.setAttribute('aria-pressed', on);
+          button.pause.setAttribute('aria-pressed', !on);
+        }
+
+        function advance() {
+          show(now + 1);
+          run(now < last);
+          if (now === last) say(`Complete · step ${last} of ${last}`);
+        }
+
+        function unlock(open) {
+          panel.hidden = !open;
+          panel.setAttribute('aria-hidden', !open);
+          panel.dataset.playbackDisabled = !open;
+          for (const el of Object.values(button)) el.disabled = !open;
+        }
+
+        // What the reader asks for, by button or by key.
+        const goTo = (step) => { run(false); show(step); say(`Step ${now} of ${last}: ${caption()}`); };
+        const start = () => { if (now === last) goTo(0); run(true); };
+        const ask = {
+          play: start,
+          pause: () => { run(false); say(`Paused at step ${now} of ${last}`); },
+          replay: () => { goTo(0); run(true); },
+          prev: () => goTo(now - 1),
+          next: () => goTo(now + 1),
+          first: () => goTo(0),
+          final: () => goTo(last),
         };
+        const KEYS = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'final', r: 'replay', R: 'replay' };
 
-        function render(next, userInitiated = false) {
-          step = Math.max(0, Math.min(count, next));
-          root.dataset.stepCurrent = String(step);
-          root.dataset.frame = step === count ? 'end' : step === 0 ? 'start' : 'step';
-          items.forEach((item) => {
-            const itemStep = Number(item.dataset.step);
-            item.classList.toggle('is-visible', itemStep <= step);
-            item.classList.toggle('is-current', itemStep === step);
-          });
-          if (visibleStep) visibleStep.textContent = String(step);
-          const unavailable = controls.dataset.playbackDisabled === 'true';
-          buttons('prev').disabled = unavailable || step === 0;
-          buttons('next').disabled = unavailable || step === count;
-          if (userInitiated) announce();
-        }
-
-        function pause(userInitiated = false) {
-          clearClock();
-          playing = false;
-          root.classList.remove('is-playing');
-          buttons('play').setAttribute('aria-pressed', 'false');
-          buttons('pause').setAttribute('aria-pressed', 'true');
-          if (userInitiated) status.textContent = `Paused at step ${step} of ${count}`;
-        }
-
-        function finish() {
-          pause(false);
-          root.dataset.frame = 'end';
-          status.textContent = `Complete · step ${count} of ${count}`;
-        }
-
-        function tick() {
-          if (!playing) return;
-          if (step >= count) { finish(); return; }
-          render(step + 1, false);
-          if (step >= count) { finish(); return; }
-          timer = window.setTimeout(tick, hold);
-        }
-
-        function play(fromStart = false, userInitiated = false) {
-          clearClock();
-          if (fromStart || step >= count) render(0, userInitiated);
-          playing = true;
-          root.classList.add('is-playing');
-          buttons('play').setAttribute('aria-pressed', 'true');
-          buttons('pause').setAttribute('aria-pressed', 'false');
-          timer = window.setTimeout(tick, hold);
-        }
-
-        controls.addEventListener('click', (event) => {
-          const button = event.target.closest('[data-motion-action]');
-          if (!button) return;
-          const action = button.dataset.motionAction;
-          if (action === 'play') play(false, true);
-          if (action === 'pause') pause(true);
-          if (action === 'replay') play(true, true);
-          if (action === 'prev') { pause(false); render(step - 1, true); }
-          if (action === 'next') { pause(false); render(step + 1, true); }
-        });
-
-        root.addEventListener('keydown', (event) => {
-          if (event.target.matches('input, textarea, select, a[href]')) return;
-          const keys = { ArrowLeft: step - 1, ArrowRight: step + 1, Home: 0, End: count };
-          if (event.code === 'Space' && !event.target.closest('button')) {
-            event.preventDefault();
-            playing ? pause(true) : play(false, true);
-            return;
-          }
-          if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'r') {
-            event.preventDefault();
-            play(true, true);
-            return;
-          }
-          if (!(event.key in keys)) return;
-          event.preventDefault();
-          pause(false);
-          render(keys[event.key], true);
-        });
-
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'hidden' && playing) pause(false);
-        });
-        reduce.addEventListener('change', (event) => {
-          if (event.matches && root.dataset.motionState !== 'reduced') {
-            stepBeforeReduce = step;
-            resumeAfterReduce = playing;
-          }
-          pause(false);
-          if (event.matches) {
-            setControlsAvailable(false);
-            render(count, false);
-            root.dataset.frame = 'static';
-            root.dataset.motionState = 'reduced';
-            status.textContent = 'Reduced motion · complete static frame · playback controls unavailable';
-          } else if (staticOverride || root.dataset.motionMode === 'none') {
-            setControlsAvailable(false);
-            render(count, false);
-            root.dataset.frame = 'static';
-            root.dataset.motionState = 'static';
-            status.textContent = 'Static frame · complete diagram · playback controls unavailable';
+        // Puts the figure in the one state its page, reader and mode allow.
+        function settle() {
+          run(false);
+          const lock = still ? 'static' : calm.matches ? 'reduced' : mode === 'none' ? 'static' : null;
+          unlock(!lock && pinned === null);
+          if (lock) {
+            show(last, 'static');
+            figure.dataset.motionState = lock;
+            say(`${LOCKED[lock]} · playback controls unavailable`);
+          } else if (pinned !== null) {
+            show(pinned, 'step');
+            figure.dataset.motionState = 'test';
+            say(`Test frame · step ${now} of ${last} · playback controls unavailable`);
           } else {
-            delete root.dataset.motionState;
-            if (exactStep !== null) {
-              setControlsAvailable(false);
-              render(exactStep, false);
-              root.dataset.frame = 'step';
-              root.dataset.motionState = 'test';
-              status.textContent = `Test frame · step ${step} of ${count} · playback controls unavailable`;
-            } else {
-              setControlsAvailable(true);
-              render(stepBeforeReduce, false);
-              status.textContent = `Ready · step ${step} of ${count}`;
-              if (resumeAfterReduce && root.dataset.motionMode === 'reveal') {
-                play(false, false);
-              }
-            }
-            resumeAfterReduce = false;
+            delete figure.dataset.motionState;
+            show(bookmark.at);
+            if (bookmark.running) run(true);
+            else say(`Ready · step ${now} of ${last}`);
           }
+        }
+
+        panel.addEventListener('click', ({ target }) => {
+          const pressed = target.closest('[data-motion-action]');
+          if (pressed) ask[pressed.dataset.motionAction]();
+        });
+        figure.addEventListener('keydown', (event) => {
+          if (panel.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+          if (event.target.closest('input, textarea, select, a[href]')) return;
+          const wish = event.key === ' '
+            ? !event.target.closest('button') && (clock ? 'pause' : 'play')
+            : KEYS[event.key];
+          if (!wish) return;
+          event.preventDefault();
+          ask[wish]();
+        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && clock) run(false); });
+        calm.addEventListener('change', () => {
+          if (calm.matches) bookmark = { at: now, running: mode === 'reveal' && clock !== null };
+          settle();
         });
 
-        if (staticOverride) {
-          document.documentElement.dataset.motion = 'static';
-          pause(false);
-          setControlsAvailable(false);
-          render(count, false);
-          root.dataset.frame = 'static';
-          root.dataset.motionState = 'static';
-          status.textContent = 'Static frame · complete diagram · playback controls unavailable';
-        } else if (reduce.matches || root.dataset.motionMode === 'none') {
-          pause(false);
-          setControlsAvailable(false);
-          render(count, false);
-          root.dataset.frame = 'static';
-          root.dataset.motionState = reduce.matches ? 'reduced' : 'static';
-          status.textContent = reduce.matches
-            ? 'Reduced motion · complete static frame · playback controls unavailable'
-            : 'Static frame · complete diagram · playback controls unavailable';
-        } else if (exactStep !== null) {
-          document.documentElement.dataset.motion = 'step';
-          pause(false);
-          setControlsAvailable(false);
-          render(exactStep, false);
-          root.dataset.frame = 'step';
-          root.dataset.motionState = 'test';
-          status.textContent = `Test frame · step ${step} of ${count} · playback controls unavailable`;
-        } else if (root.dataset.motionMode === 'reveal') {
-          setControlsAvailable(true);
-          render(0, false);
-          play(false, false);
-        } else {
-          pause(false);
-          setControlsAvailable(true);
-          render(0, false);
-          status.textContent = `Ready · step 0 of ${count}`;
-        }
-        root.classList.add('motion-ready');
-      });
+        settle();
+        figure.classList.add('motion-ready');
+      }
+
+      // ?motion=step&step=N shows one frame for a visual test. Anything but a
+      // whole number from 0 to the step count is ignored.
+      function pinnedFrame(last) {
+        const text = query.get('motion') === 'step' ? query.get('step') || '' : '';
+        return /^\d{1,2}$/.test(text) && Number(text) <= last ? Number(text) : null;
+      }
+
+      if (still) page.dataset.motion = 'static';
+      else if (query.get('motion') === 'step') page.dataset.motion = 'step';
+      document.fonts.ready.then(() => { page.dataset.fontsReady = 'true'; });
+      document.querySelectorAll('[data-motion-root]').forEach(player);
     })();
   </script>
 </body>

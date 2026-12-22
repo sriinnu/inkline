@@ -1,176 +1,115 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Claude Code skill taxonomy · Tree</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>How the family photos are filed</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root { --color-paper:#f7f5f0; --color-paper-2:#ece9e1; --color-ink:#1b2733; --color-muted:#475a6b; --color-soft:#56687a; --color-rule:rgba(27,39,51,0.12); --color-accent:#0d7a6a; --color-link:#3b4fb8; --font-sans:'IBM Plex Sans',system-ui,sans-serif; --font-serif:'Fraunces',serif; --font-mono:'IBM Plex Mono',ui-monospace,monospace; }
-    body { font-family: var(--font-sans); background: var(--color-paper); min-height: 100vh; padding: 3rem 2rem; color: var(--color-ink); }
-    .container { max-width: 1200px; margin: 0 auto; }
-    .header { margin-bottom: 2.5rem; }
-    .header-eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.75rem; }
-    h1 { font-family: var(--font-serif); font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.1; margin-bottom: 0.5rem; }
-    .subtitle { font-size: 1rem; line-height: 1.55; color: var(--color-muted); max-width: 58ch; }
-    .diagram-container { background: var(--color-paper-2); border-radius: 8px; border: 1px solid var(--color-rule); padding: 1.5rem; overflow-x: auto; }
-    svg { width: 100%; min-width: 900px; display: block; }
-    .cards { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: 1rem; margin-top: 1.5rem; }
-    @media (max-width: 820px) { .cards { grid-template-columns: 1fr; } }
-    .card { background: #fff; border-radius: 6px; border: 1px solid var(--color-rule); padding: 1.25rem; }
-    .card .eyebrow { font-family: var(--font-mono); font-size: 0.5rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
-    .card-header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.875rem; padding-bottom: 0.875rem; border-bottom: 1px solid rgba(27,39,51,0.08); }
-    .card-dot { width: 7px; height: 7px; border-radius: 50%; }
-    .card-dot.ink { background: var(--color-ink); } .card-dot.muted { background: var(--color-muted); } .card-dot.coral { background: var(--color-accent); }
-    .card h3 { font-size: 0.875rem; font-weight: 600; }
-    .card p, .card ul { color: var(--color-muted); font-size: 0.8125rem; line-height: 1.55; list-style: none; }
-    .card li { margin-bottom: 0.3rem; padding-left: 0.875rem; position: relative; }
-    .card li::before { content: '—'; position: absolute; left: 0; color: rgba(27,39,51,0.25); font-size: 0.75rem; }
-    .footer { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(27,39,51,0.10); font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; color: var(--color-soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+    :root {
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
+    .remarks { display: grid; grid-template-columns: 1.4fr; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 32px; margin-top: 32px; }
+    .remark { padding-top: 12px; border-top: 2px solid var(--tone, var(--color-rule)); color: var(--color-muted); font-size: 13px; line-height: 1.55; }
+    .remark h2 { margin: 0 0 8px; color: var(--color-ink); font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .remark:first-child h2 { font: 400 20px/1.25 var(--font-serif); }
+    .remark p, .remark ul { margin: 0; padding: 0; list-style: none; }
+    .remark li + li { margin-top: 4px; }
+    .remark .cue { margin-bottom: 4px; font: 500 11px/1.4 var(--font-mono); }
+    .colophon { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 32px; color: var(--color-soft); font: 400 12px/1.4 var(--font-mono); }
+    @media (max-width: 820px) { .remarks { grid-auto-flow: row; grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <p class="header-eyebrow">Tree · Inkline</p>
-      <h1>Claude Code skill taxonomy</h1>
-      <p class="subtitle">Three tiers, one root. The full skill library fans out from a single idea — and every leaf descends through exactly one category. Orthogonal connectors, one coral accent, nothing else.</p>
-    </div>
-
-    <div class="diagram-container">
-      <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tree-full-title tree-full-desc">
-        <title id="tree-full-title">Claude Code skill taxonomy</title>
-        <desc id="tree-full-desc">Tree diagram showing a Skills root branching into Design, Engineering, and Research categories and their leaf skills.</desc>
-        <defs>
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-          </pattern>
-        </defs>
-
+  <main class="sheet">
+    <header class="masthead">
+      <h1>How the family photos are filed</h1>
+      <p class="kicker">Tree</p>
+      <p class="lede">Three ways in, so that nobody has to remember the year.</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 448" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tree-full-title tree-full-desc">
+        <title id="tree-full-title">How the family photos are filed</title>
+        <desc id="tree-full-desc">Eleven thousand photos split by people, places and occasions, then into grandparents, cousins, the old house, weddings and an unsorted pile of 2,900.</desc>
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- Tier tags (left margin) -->
-        <text x="40" y="108" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">TIER 0 · ROOT</text>
-        <text x="40" y="224" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em" text-anchor="start">TIER 1</text>
-        <text x="40" y="324" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em" text-anchor="start">TIER 2</text>
-
-        <!-- Connectors drawn first (behind nodes) -->
-        <!-- Root → Tier 1 bus -->
-        <path d="M 500 128 L 500 168 L 220 168 L 220 208" fill="none" stroke="#475a6b" stroke-width="1"/>
-        <path d="M 500 168 L 500 208" fill="none" stroke="#475a6b" stroke-width="1"/>
-        <path d="M 500 168 L 780 168 L 780 208" fill="none" stroke="#475a6b" stroke-width="1"/>
-
-        <!-- Design → leaves -->
-        <path d="M 220 256 L 220 296 L 140 296 L 140 336" fill="none" stroke="#475a6b" stroke-width="1"/>
-        <path d="M 220 296 L 300 296 L 300 336" fill="none" stroke="#475a6b" stroke-width="1"/>
-
-        <!-- Engineering → leaves -->
-        <path d="M 500 256 L 500 296 L 480 296 L 480 336" fill="none" stroke="#475a6b" stroke-width="1"/>
-        <path d="M 500 296 L 660 296 L 660 336" fill="none" stroke="#475a6b" stroke-width="1"/>
-
-        <!-- Research → single leaf -->
-        <path d="M 780 256 L 780 296 L 840 296 L 840 336" fill="none" stroke="#475a6b" stroke-width="1"/>
-
-        <!-- Root node: Skills (coral focal) -->
-        <rect x="420" y="80" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="420" y="80" width="160" height="48" rx="6" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"/>
-        <rect x="428" y="88" width="32" height="12" rx="2" fill="transparent" stroke="rgba(13,122,106,0.50)" stroke-width="0.8"/>
-        <text x="444" y="97" fill="#0d7a6a" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ROOT</text>
-        <text x="500" y="118" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Skills</text>
-
-        <!-- Tier 1: Design -->
-        <rect x="140" y="208" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="140" y="208" width="160" height="48" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
-        <rect x="148" y="216" width="28" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.40)" stroke-width="0.8"/>
-        <text x="162" y="225" fill="#1b2733" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CAT</text>
-        <text x="220" y="240" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Design</text>
-        <text x="220" y="252" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">ui · visual · ux</text>
-
-        <!-- Tier 1: Engineering -->
-        <rect x="420" y="208" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="420" y="208" width="160" height="48" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
-        <rect x="428" y="216" width="28" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.40)" stroke-width="0.8"/>
-        <text x="442" y="225" fill="#1b2733" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CAT</text>
-        <text x="500" y="240" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Engineering</text>
-        <text x="500" y="252" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">ship · review · test</text>
-
-        <!-- Tier 1: Research -->
-        <rect x="700" y="208" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="700" y="208" width="160" height="48" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
-        <rect x="708" y="216" width="28" height="12" rx="2" fill="transparent" stroke="rgba(27,39,51,0.40)" stroke-width="0.8"/>
-        <text x="722" y="225" fill="#1b2733" font-size="7" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CAT</text>
-        <text x="780" y="240" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Research</text>
-        <text x="780" y="252" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">investigate · analyze</text>
-
-        <!-- Tier 2: polish -->
-        <rect x="60" y="336" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="60" y="336" width="160" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="140" y="360" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">polish</text>
-        <text x="140" y="372" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">align · space · rhythm</text>
-
-        <!-- Tier 2: critique -->
-        <rect x="220" y="336" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="220" y="336" width="160" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="300" y="360" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">critique</text>
-        <text x="300" y="372" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">hierarchy · density</text>
-
-        <!-- Tier 2: review -->
-        <rect x="400" y="336" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="400" y="336" width="160" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="480" y="360" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">review</text>
-        <text x="480" y="372" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">pre-land diff · sql</text>
-
-        <!-- Tier 2: ship -->
-        <rect x="580" y="336" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="580" y="336" width="160" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="660" y="360" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">ship</text>
-        <text x="660" y="372" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">merge · deploy · verify</text>
-
-        <!-- Tier 2: investigate -->
-        <rect x="760" y="336" width="160" height="48" rx="6" fill="#f7f5f0"/>
-        <rect x="760" y="336" width="160" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="840" y="360" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">investigate</text>
-        <text x="840" y="372" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle">root cause · evidence</text>
-
-        <!-- Legend strip -->
-        <line x1="40" y1="412" x2="960" y2="412" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <text x="40" y="428" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-        <rect x="40" y="444" width="14" height="10" rx="2" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1"/>
-        <text x="60" y="452" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Root · focal</text>
-
-        <rect x="180" y="444" width="14" height="10" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
-        <text x="200" y="452" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Category branch</text>
-
-        <rect x="340" y="444" width="14" height="10" rx="2" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="0.8"/>
-        <text x="360" y="452" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Leaf skill</text>
-
-        <text x="500" y="452" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">Orthogonal connectors only. Coral marks the root — every branch descends from one idea.</text>
+        <path d="M 500 88 L 500 176" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <path d="M 500 132 L 208 132 Q 200 132 200 140 L 200 176" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <path d="M 500 132 L 792 132 Q 800 132 800 140 L 800 176" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <line x1="200" y1="224" x2="200" y2="268" stroke="#475a6b" stroke-width="1"/>
+        <path d="M 200 268 L 124 268 Q 116 268 116 276 L 116 312" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <path d="M 200 268 L 284 268 Q 292 268 292 276 L 292 312" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <line x1="500" y1="224" x2="500" y2="268" stroke="#475a6b" stroke-width="1"/>
+        <path d="M 500 268 L 500 312" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <line x1="800" y1="224" x2="800" y2="268" stroke="#475a6b" stroke-width="1"/>
+        <path d="M 800 268 L 716 268 Q 708 268 708 276 L 708 312" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <path d="M 800 268 L 876 268 Q 884 268 884 276 L 884 312" fill="none" stroke="#475a6b" stroke-width="1.2"/>
+        <rect x="420" y="40" width="160" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="420" y="40" width="160" height="48" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="500" y="62" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Family photos</text>
+        <text x="500" y="76" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">11,300 pictures</text>
+        <rect x="120" y="176" width="160" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="120" y="176" width="160" height="48" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="200" y="198" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">People</text>
+        <text x="200" y="212" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">by name</text>
+        <rect x="420" y="176" width="160" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="420" y="176" width="160" height="48" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="500" y="198" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Places</text>
+        <text x="500" y="212" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">by address</text>
+        <rect x="720" y="176" width="160" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="720" y="176" width="160" height="48" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="800" y="198" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Occasions</text>
+        <text x="800" y="212" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">by year</text>
+        <rect x="40" y="312" width="152" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="312" width="152" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="116" y="334" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Grandparents</text>
+        <text x="116" y="348" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">glass plates</text>
+        <rect x="216" y="312" width="152" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="216" y="312" width="152" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="292" y="334" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Cousins</text>
+        <text x="292" y="348" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">phones</text>
+        <rect x="420" y="312" width="160" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="420" y="312" width="160" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="500" y="334" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">The old house</text>
+        <text x="500" y="348" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">sold in 1994</text>
+        <rect x="632" y="312" width="152" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="632" y="312" width="152" height="48" rx="6" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="708" y="334" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Weddings</text>
+        <text x="708" y="348" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">six albums</text>
+        <rect x="808" y="312" width="152" height="48" rx="6" fill="#f7f5f0"/>
+        <rect x="808" y="312" width="152" height="48" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="884" y="334" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Unsorted</text>
+        <text x="884" y="348" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">2,900 left</text>
+        <text x="960" y="388" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" font-style="italic">one rainy weekend a year</text>
+        <line x1="40" y1="412" x2="960" y2="412" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="436" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="427" width="24" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="152" y="436" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">How we split it</text>
+        <rect x="257" y="427" width="24" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <text x="289" y="436" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Where pictures live</text>
+        <rect x="415.6" y="427" width="24" height="12" rx="2" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="447.6" y="436" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Still in shoe boxes</text>
       </svg>
-    </div>
-
-    <div class="cards">
-      <div class="card">
-        <p class="eyebrow">THE HEADLINE</p>
-        <div class="card-header"><span class="card-dot coral"></span><h3>One root, one coral dot</h3></div>
-        <p>A taxonomy is a promise: every child has exactly one parent. Coral lives on the root because that's the only node the tree is actually about — everything else is a descent.</p>
-      </div>
-      <div class="card">
-        <div class="card-header"><span class="card-dot ink"></span><h3>Connectors are orthogonal</h3></div>
-        <ul><li>Parent drops vertical</li><li>Horizontal bus connects siblings</li><li>Each child drops into its top edge</li><li>No diagonals, no curves</li></ul>
-      </div>
-      <div class="card">
-        <div class="card-header"><span class="card-dot muted"></span><h3>Uneven breadth is honest</h3></div>
-        <p>Design and Engineering fan to two leaves; Research drops to one. The layout reflects the real shape of the library, not a forced symmetry.</p>
-      </div>
-    </div>
-
-    <div class="footer">
-      <span>claude code skill taxonomy</span>
-      <span>example · schematic skill</span>
-    </div>
-  </div>
+    </figure>
+    <section class="remarks" aria-label="Remarks">
+      <article class="remark" style="--tone: var(--color-accent)"><p class="cue">Unsorted</p><h2>2,900 to go</h2><p>Shoe boxes from the attic. Most have a date on the back.</p></article>
+      <article class="remark" style="--tone: var(--color-ink)"><p class="cue">People</p><h2>Used most</h2><p>Someone always wants a picture of one person.</p></article>
+      <article class="remark" style="--tone: var(--color-muted)"><p class="cue">Places</p><h2>One house</h2><p>It earned a branch of its own.</p></article>
+    </section>
+    <footer class="colophon"><span>Sample data</span><span>drawn with Inkline</span></footer>
+  </main>
 </body>
 </html>

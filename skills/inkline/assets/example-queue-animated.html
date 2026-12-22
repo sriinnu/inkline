@@ -1,576 +1,341 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fan-in Queue & Ingress Bottleneck Analysis</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Twenty in, twelve out</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
     :root {
-      --paper: #f7f5f0;
-      --paper-2: #ece9e1;
-      --ink: #1b2733;
-      --muted: #475a6b;
-      --soft: #56687a;
-      --rule: rgba(27,39,51,0.12);
-      --rule-strong: rgba(27,39,51,0.30);
-      --accent: #0d7a6a;
-      --accent-tint: rgba(13,122,106,0.08);
-      --sans: 'IBM Plex Sans', system-ui, sans-serif;
-      --serif: 'Fraunces', serif;
-      --mono: 'IBM Plex Mono', ui-monospace, monospace;
-      --motion-fast: 160ms;
-      --motion-step: 480ms;
-      --motion-hold: 720ms;
-      --motion-total: 3600ms;
-      --motion-ease: cubic-bezier(.2,.8,.2,1);
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
+      --motion-step: 480ms; --motion-hold: 720ms; --motion-ease: cubic-bezier(.2,.8,.2,1);
     }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 32px;
-      color: var(--ink);
-      background: var(--paper);
-      font-family: var(--sans);
-    }
-    [data-motion-root] {
-      width: min(100%, 1280px);
-      margin: 0 auto;
-    }
-    .page-header {
-      display: flex;
-      align-items: end;
-      justify-content: space-between;
-      gap: 32px;
-      margin-bottom: 16px;
-    }
-    .eyebrow {
-      margin: 0 0 8px;
-      color: var(--muted);
-      font: 500 10px/1.4 var(--mono);
-      letter-spacing: .18em;
-      text-transform: uppercase;
-    }
-    h1 {
-      margin: 0;
-      font: 400 clamp(28px, 3vw, 40px)/1.08 var(--serif);
-      letter-spacing: -.02em;
-    }
-    .lede {
-      max-width: 540px;
-      margin: 0 0 4px;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-    .diagram-wrap {
-      overflow-x: auto;
-      border-top: 1px solid var(--rule);
-      border-bottom: 1px solid var(--rule);
-    }
-    svg { display: block; width: 100%; min-width: 920px; }
-
-    /* Motion item states */
-    .motion-ready [data-motion-item] {
-      opacity: .12;
-      transform: translateY(8px);
-      transform-box: fill-box;
-      transform-origin: center;
-      transition: opacity var(--motion-step) var(--motion-ease),
-                  transform var(--motion-step) var(--motion-ease);
-    }
-    .motion-ready [data-motion-item].is-visible,
-    .motion-ready[data-frame="end"] [data-motion-item],
-    .motion-ready[data-frame="static"] [data-motion-item] {
-      opacity: 1;
-      transform: none;
-    }
-
-    /* Queue depth badge transition rule: Step 1 badge hides when Step 2+ is reached */
-    [data-step-current="2"] .queue-depth-step1,
-    [data-step-current="3"] .queue-depth-step1,
-    [data-step-current="4"] .queue-depth-step1,
-    [data-step-current="5"] .queue-depth-step1,
-    [data-frame="end"] .queue-depth-step1,
-    [data-frame="static"] .queue-depth-step1 {
-      display: none !important;
-    }
-
-    html[data-motion="static"] [data-motion-controls] { display: none !important; }
-    html[data-motion="static"] [data-motion-item] {
-      opacity: 1 !important;
-      transform: none !important;
-      transition: none !important;
-    }
-    html[data-motion="step"] [data-motion-controls],
-    html[data-motion="step"] [data-motion-decorative] { display: none !important; }
-    html[data-motion="step"] [data-motion-item] {
-      animation: none !important;
-      transition: none !important;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: .001ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: .001ms !important;
-      }
-      [data-motion-item] { opacity: 1 !important; transform: none !important; }
-      [data-motion-decorative] { display: none !important; }
-      [data-motion-controls] { display: none !important; }
-    }
-    @media print {
-      body { padding: 0; }
-      [data-motion-controls], [data-motion-decorative] { display: none !important; }
-      [data-motion-item] { opacity: 1 !important; transform: none !important; }
-    }
-
-    [data-motion-controls] {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      min-height: 60px;
-      padding: 8px 0;
-    }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1160px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
+    .motion-ready [data-motion-item] { transform-box: fill-box; transform-origin: center; transition: opacity var(--motion-step) var(--motion-ease), transform var(--motion-step) var(--motion-ease); }
+    .motion-ready [data-motion-item]:where(:not(.is-visible)) { opacity: .12; transform: translateY(8px); }
+    [data-motion-controls] { display: none; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 24px; }
     .motion-ready [data-motion-controls] { display: flex; }
     [data-motion-controls][hidden] { display: none !important; }
-    [data-motion-controls] button {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 8px 12px;
-      border: 1px solid var(--muted);
-      border-radius: 4px;
-      color: var(--ink);
-      background: var(--paper);
-      font: 600 12px/1 var(--sans);
-      cursor: pointer;
+    [data-motion-controls] button { min-width: 48px; min-height: 44px; margin-right: -1px; padding: 0 16px; border: 1px solid var(--color-muted); background: none; color: var(--color-ink); font: 500 14px/1 var(--font-sans); cursor: pointer; }
+    [data-motion-controls] button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+    [data-motion-controls] button:disabled { color: var(--color-soft); border-style: dashed; cursor: default; }
+    [data-motion-controls] button:focus-visible { position: relative; outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    .count, .keys { margin-left: 16px; color: var(--color-muted); font: 400 12px/1.4 var(--font-mono); }
+    .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html[data-motion] [data-motion-controls], html[data-motion] [data-motion-decorative] { display: none !important; }
+    html[data-motion] [data-motion-item] { animation: none !important; transition: none !important; }
+    html[data-motion="static"] [data-motion-item] { opacity: 1 !important; transform: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+      [data-motion-item] { opacity: 1 !important; transform: none !important; }
+      [data-motion-controls], [data-motion-decorative] { display: none !important; }
     }
-    [data-motion-controls] button:hover { border-color: var(--accent); }
-    [data-motion-controls] button:focus-visible,
-    [data-motion-root]:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
-    [data-motion-controls] button:disabled { cursor: not-allowed; opacity: .45; }
-    .keyboard-help {
-      margin-left: 8px;
-      color: var(--soft);
-      font: 500 9px/1.4 var(--mono);
-    }
-    [data-motion-status] {
-      display: block;
-      min-width: 272px;
-      min-height: 16px;
-      margin: 8px 0 0;
-      color: var(--muted);
-      font: 500 10px/1.4 var(--mono);
-      text-align: right;
-    }
-    noscript p {
-      margin: 12px 0 0;
-      color: var(--muted);
-      font: 500 10px/1.4 var(--mono);
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
+    @media print {
+      [data-motion-item] { opacity: 1 !important; transform: none !important; }
+      [data-motion-controls], [data-motion-decorative] { display: none !important; }
     }
   </style>
 </head>
 <body>
-  <main data-motion-root data-motion-mode="step" data-step-count="5" data-step-current="5" data-frame="static" data-static-frame="complete" tabindex="-1">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Semantic pattern · Fan-in queue / bottleneck</p>
-        <h1>Fan-in Queue &amp; Ingress Bottleneck Analysis</h1>
-      </div>
-      <p class="lede">
-        Multiple ingress traffic sources converge on a bounded 5-slot queue buffer before processing by a constrained worker service.
-      </p>
+  <main class="sheet" data-motion-root data-motion-mode="step" data-step-count="5" data-step-current="5" data-frame="static" data-static-frame="complete">
+    <header class="masthead">
+      <h1>Twenty in, twelve out</h1>
+      <p class="kicker">Queue, five steps</p>
     </header>
-
-    <div class="diagram-wrap">
-      <svg role="img" aria-labelledby="queue-animated-title queue-animated-desc" viewBox="0 0 1160 620" xmlns="http://www.w3.org/2000/svg" data-motion-primitive="fan-in-queue">
-        <title id="queue-animated-title">Fan-in Queue and Bottleneck Analysis</title>
-        <desc id="queue-animated-desc">Interactive step-by-step demonstration of fan-in request ingress, queue buffering, rate-limiting, and worker service processing.</desc>
-        <rect width="1160" height="620" fill="#f7f5f0"/>
-        <defs>
-          <marker id="arrow-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#1b2733" />
-          </marker>
-          <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d7a6a" />
-          </marker>
-          <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475a6b" />
-          </marker>
-        </defs>
-
-        <!-- Base Layout: Ingress Sources Region (Static) -->
-        <rect x="40" y="40" width="240" height="510" rx="8" fill="#ece9e1" stroke="rgba(27,39,51,0.12)" stroke-width="1" />
-        <text x="60" y="72" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11" letter-spacing="1.6">INGRESS SOURCES</text>
-
-        <!-- Producer 1: Web App (Steady Flow: 4 req/sec) -->
-        <rect x="60" y="96" width="200" height="72" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-        <text x="76" y="128" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Web Client App</text>
-        <text x="76" y="148" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Rate: 4 req/sec (Steady)</text>
-
-        <!-- Producer 2: Mobile API (Steady Flow: 3 req/sec) -->
-        <rect x="60" y="196" width="200" height="72" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-        <text x="76" y="228" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Mobile Native API</text>
-        <text x="76" y="248" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Rate: 3 req/sec (Steady)</text>
-
-        <!-- Producer 3: Payment Webhook (Spike Flow: 8 req/sec) -->
-        <rect x="60" y="296" width="200" height="72" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-        <text x="76" y="328" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Payment Webhooks</text>
-        <text x="76" y="348" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Rate: 8 req/sec (Spike)</text>
-
-        <!-- Producer 4: Legacy ERP (Spike Flow: 12 req/sec) -->
-        <rect x="60" y="396" width="200" height="72" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-        <text x="76" y="428" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Legacy ERP Batch</text>
-        <text x="76" y="448" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Rate: 12 req/sec (Spike)</text>
-
-        <!-- Central Queue Buffer Region (Width expanded to 370px for generous text margins) -->
-        <rect x="340" y="150" width="370" height="320" rx="8" fill="#ece9e1" stroke="rgba(27,39,51,0.12)" stroke-width="1" />
-        <text x="360" y="182" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Central Ingress Queue Buffer</text>
-        <text x="360" y="200" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Capacity: 5 slots (Bounded FIFO)</text>
-
-        <!-- STEP 1: Ingress Traffic Arrives (Slots 1 & 2 + Initial 2/5 Queue Depth Badge) -->
-        <g data-motion-item data-step="1" aria-label="Step 1: Web App and Mobile API send steady ingress traffic (7 req/sec total) into queue slots 1 and 2">
-          <!-- Ingress Flow Arrows 1 & 2 -->
-          <path d="M 260 132 H 308 Q 316 132 316 140 V 226 Q 316 234 324 234 H 340" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#arrow-ink)" />
-          <path d="M 260 248 H 284 Q 292 248 292 256 V 270 Q 292 278 300 278 H 340" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#arrow-ink)" />
-
-          <!-- Queue Slot 1 -->
-          <rect x="360" y="216" width="265" height="36" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-          <text x="372" y="239" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="10.5">Slot 1: req_web_8019 [GET /api]</text>
-
-          <!-- Queue Slot 2 -->
-          <rect x="360" y="260" width="265" height="36" rx="4" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-          <text x="372" y="283" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="10.5">Slot 2: req_mob_4412 [POST /auth]</text>
-
-          <!-- Single Unified Queue Status Badge for Step 1 (DEPTH 2/5 - Spans full height of 5 slots) -->
-          <g class="queue-depth-step1">
-            <rect x="635" y="216" width="60" height="212" rx="4" fill="#ffffff" stroke="rgba(27,39,51,0.12)" stroke-width="1" />
-            <text x="665" y="300" text-anchor="middle" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="10">DEPTH</text>
-            <text x="665" y="330" text-anchor="middle" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="22" font-weight="600">2/5</text>
-          </g>
+    <figure class="plate">
+      <svg viewBox="0 0 1160 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="queue-animated-title queue-animated-desc" data-motion-primitive="fan-in-queue">
+        <title id="queue-animated-title">Twenty in, twelve out</title>
+        <desc id="queue-animated-desc">A pharmacy hour, one line per prescription. Twenty arrive from four sources, the waiting shelf holds five, one pharmacist checks twelve, and eight are collected tomorrow.</desc>
+        <rect width="100%" height="100%" fill="#f7f5f0"/>
+        <g data-motion-item data-step="1" aria-label="Walk-ins and phone refills bring 9 prescriptions an hour">
+        <path d="M 232 76 L 336 76 A 8 8 0 0 1 344 84 L 344 164 A 8 8 0 0 0 352 172 L 416 172" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="walk-in"/>
+        <path d="M 232 84 L 328 84 A 8 8 0 0 1 336 92 L 336 172 A 8 8 0 0 0 344 180 L 416 180" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="walk-in"/>
+        <path d="M 232 92 L 320 92 A 8 8 0 0 1 328 100 L 328 180 A 8 8 0 0 0 336 188 L 416 188" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="walk-in"/>
+        <path d="M 232 100 L 312 100 A 8 8 0 0 1 320 108 L 320 188 A 8 8 0 0 0 328 196 L 416 196" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="walk-in"/>
+        <path d="M 232 108 L 304 108 A 8 8 0 0 1 312 116 L 312 196 A 8 8 0 0 0 320 204 L 416 204" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="walk-in"/>
+        <rect x="40" y="56" width="192" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="56" width="192" height="72" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="136" y="90" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Walk-in</text>
+        <text x="136" y="104" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">5 an hour</text>
+        <path d="M 232 184 L 296 184 A 8 8 0 0 1 304 192 L 304 204 A 8 8 0 0 0 312 212 L 416 212" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="phone-refill"/>
+        <path d="M 232 192 L 288 192 A 8 8 0 0 1 296 200 L 296 212 A 8 8 0 0 0 304 220 L 416 220" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="phone-refill"/>
+        <path d="M 232 200 L 280 200 A 8 8 0 0 1 288 208 L 288 220 A 8 8 0 0 0 296 228 L 416 228" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="phone-refill"/>
+        <path d="M 232 208 L 272 208 A 8 8 0 0 1 280 216 L 280 228 A 8 8 0 0 0 288 236 L 416 236" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="phone-refill"/>
+        <rect x="40" y="160" width="192" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="160" width="192" height="72" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="136" y="194" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Phone refill</text>
+        <text x="136" y="208" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">4 an hour</text>
         </g>
-
-        <!-- STEP 2: Ingress Spike Fills Queue (Slots 3, 4, 5 + Updated 5/5 Full Warn Queue Depth Badge) -->
-        <g data-motion-item data-step="2" aria-label="Step 2: Payment and ERP traffic spike (20 req/sec total) fills queue to 5/5 slots capacity">
-          <!-- Ingress Flow Arrows 3 & 4 -->
-          <path d="M 260 332 H 340" fill="none" stroke="#0d7a6a" stroke-width="2" marker-end="url(#arrow-accent)" />
-          <path d="M 260 432 H 292 Q 300 432 300 424 V 374 Q 300 366 308 366 H 340" fill="none" stroke="#0d7a6a" stroke-width="2" marker-end="url(#arrow-accent)" />
-
-          <!-- Queue Slot 3 -->
-          <rect x="360" y="304" width="265" height="36" rx="4" fill="#ffffff" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="372" y="327" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="10.5">Slot 3: req_pay_9920 [WEBHOOK]</text>
-
-          <!-- Queue Slot 4 -->
-          <rect x="360" y="348" width="265" height="36" rx="4" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="372" y="371" fill="#0d7a6a" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="600">Slot 4: req_erp_1044 [BATCH]</text>
-
-          <!-- Queue Slot 5 -->
-          <rect x="360" y="392" width="265" height="36" rx="4" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="372" y="415" fill="#0d7a6a" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="600">Slot 5: req_erp_1045 [FULL]</text>
-
-          <!-- Single Unified Queue Status Badge for Step 2+ (FULL 5/5 WARN - Replaces 2/5 badge seamlessly) -->
-          <rect x="635" y="216" width="60" height="212" rx="4" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="665" y="290" text-anchor="middle" fill="#0d7a6a" font-family="'IBM Plex Mono', monospace" font-size="10" font-weight="600">FULL</text>
-          <text x="665" y="325" text-anchor="middle" fill="#0d7a6a" font-family="'IBM Plex Sans', sans-serif" font-size="24" font-weight="600">5/5</text>
-          <text x="665" y="355" text-anchor="middle" fill="#0d7a6a" font-family="'IBM Plex Mono', monospace" font-size="9.5" font-weight="600">WARN</text>
+        <g data-motion-item data-step="2" aria-label="Doctors and the care home add 11 more, 20 an hour in all">
+        <path d="M 232 272 L 272 272 A 8 8 0 0 0 280 264 L 280 252 A 8 8 0 0 1 288 244 L 416 244" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 280 L 280 280 A 8 8 0 0 0 288 272 L 288 260 A 8 8 0 0 1 296 252 L 416 252" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 288 L 288 288 A 8 8 0 0 0 296 280 L 296 268 A 8 8 0 0 1 304 260 L 416 260" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 296 L 296 296 A 8 8 0 0 0 304 288 L 304 276 A 8 8 0 0 1 312 268 L 416 268" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 304 L 304 304 A 8 8 0 0 0 312 296 L 312 284 A 8 8 0 0 1 320 276 L 416 276" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 312 L 312 312 A 8 8 0 0 0 320 304 L 320 292 A 8 8 0 0 1 328 284 L 416 284" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 320 L 320 320 A 8 8 0 0 0 328 312 L 328 300 A 8 8 0 0 1 336 292 L 416 292" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <path d="M 232 328 L 328 328 A 8 8 0 0 0 336 320 L 336 308 A 8 8 0 0 1 344 300 L 416 300" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="from-the-doctor"/>
+        <rect x="40" y="264" width="192" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="264" width="192" height="72" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="136" y="298" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">From the doctor</text>
+        <text x="136" y="312" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">8 an hour</text>
+        <path d="M 232 396 L 336 396 A 8 8 0 0 0 344 388 L 344 316 A 8 8 0 0 1 352 308 L 416 308" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="care-home"/>
+        <path d="M 232 404 L 344 404 A 8 8 0 0 0 352 396 L 352 324 A 8 8 0 0 1 360 316 L 416 316" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="care-home"/>
+        <path d="M 232 412 L 352 412 A 8 8 0 0 0 360 404 L 360 332 A 8 8 0 0 1 368 324 L 416 324" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="care-home"/>
+        <rect x="40" y="368" width="192" height="72" rx="6" fill="#f7f5f0"/>
+        <rect x="40" y="368" width="192" height="72" rx="6" fill="rgba(71,90,107,0.10)" stroke="#56687a" stroke-width="1"/>
+        <text x="136" y="402" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Care home</text>
+        <text x="136" y="416" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">3 an hour</text>
         </g>
-
-        <!-- STEP 3: Rate Limiter Diverts Excess Traffic (429 Dropped Sink) -->
-        <g data-motion-item data-step="3" aria-label="Step 3: Overflow backpressure activates, shedding excess 19 req/sec to 429 Rate Limiter sink">
-          <!-- Overflow Diverter Connector -->
-          <path d="M 525 150 V 100 Q 525 92 533 92 H 760" fill="none" stroke="#0d7a6a" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arrow-accent)" />
-          
-          <!-- 429 Dropped Traffic Sink Node (Expanded to width 350px) -->
-          <rect x="760" y="50" width="350" height="85" rx="6" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="780" y="82" fill="#0d7a6a" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">429 Rate Limiter &amp; Overflow Sink</text>
-          <text x="780" y="104" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Status: 429 Backpressure (19 req/sec Shed)</text>
+        <rect x="416" y="128" width="200" height="236" rx="6" fill="#f7f5f0" stroke="#1b2733" stroke-width="1.2"/>
+        <text x="428" y="150" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">WAITING SHELF</text>
+        <text x="604" y="150" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">holds 5</text>
+        <rect x="428" y="164" width="176" height="28" rx="2" fill="none" stroke="rgba(27,39,51,0.25)" stroke-width="0.8" stroke-dasharray="3,3"/>
+        <rect x="428" y="203" width="176" height="28" rx="2" fill="none" stroke="rgba(27,39,51,0.25)" stroke-width="0.8" stroke-dasharray="3,3"/>
+        <rect x="428" y="242" width="176" height="28" rx="2" fill="none" stroke="rgba(27,39,51,0.25)" stroke-width="0.8" stroke-dasharray="3,3"/>
+        <rect x="428" y="281" width="176" height="28" rx="2" fill="none" stroke="rgba(27,39,51,0.25)" stroke-width="0.8" stroke-dasharray="3,3"/>
+        <rect x="428" y="320" width="176" height="28" rx="2" fill="none" stroke="rgba(27,39,51,0.25)" stroke-width="0.8" stroke-dasharray="3,3"/>
+        <g data-motion-item data-step="3" aria-label="The waiting shelf is full, 5 of 5">
+        <rect x="428" y="164" width="176" height="28" rx="2" fill="rgba(27,39,51,0.08)" stroke="#475a6b" stroke-width="1"/>
+        <text x="438" y="182" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Walk-in</text>
+        <text x="594" y="182" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">21 min</text>
+        <rect x="428" y="203" width="176" height="28" rx="2" fill="rgba(27,39,51,0.08)" stroke="#475a6b" stroke-width="1"/>
+        <text x="438" y="221" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Doctor</text>
+        <text x="594" y="221" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">16 min</text>
+        <rect x="428" y="242" width="176" height="28" rx="2" fill="rgba(27,39,51,0.08)" stroke="#475a6b" stroke-width="1"/>
+        <text x="438" y="260" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Phone refill</text>
+        <text x="594" y="260" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">12 min</text>
+        <rect x="428" y="281" width="176" height="28" rx="2" fill="rgba(27,39,51,0.08)" stroke="#475a6b" stroke-width="1"/>
+        <text x="438" y="299" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Doctor</text>
+        <text x="594" y="299" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">7 min</text>
+        <rect x="428" y="320" width="176" height="28" rx="2" fill="rgba(27,39,51,0.08)" stroke="#475a6b" stroke-width="1"/>
+        <text x="438" y="338" fill="#1b2733" font-size="11" font-weight="500" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Care home</text>
+        <text x="594" y="338" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2 min</text>
+        <text x="516" y="386" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">5 of 5, first in, first checked</text>
         </g>
-
-        <!-- STEP 4: Worker Service Processing & Downstream Output -->
-        <g data-motion-item data-step="4" aria-label="Step 4: Constrained worker node processes queue at 8 req/sec max emitting 200 OK downstream responses">
-          <!-- Worker Processing Connector -->
-          <path d="M 710 280 H 760" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#arrow-ink)" />
-
-          <!-- Worker Node A (Expanded to width 350px) -->
-          <rect x="760" y="215" width="350" height="130" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-          <text x="780" y="246" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Constrained Worker Service</text>
-          <text x="780" y="268" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Instance: Worker-Node-01</text>
-          <text x="780" y="290" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Service Capacity: 8 req/sec max</text>
-          <text x="780" y="312" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="11" font-weight="600">Status: PROCESSING [FIFO]</text>
-
-          <!-- 200 OK Downstream Connector -->
-          <path d="M 935 345 L 935 410" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#arrow-ink)" />
-
-          <!-- Downstream Service Node (Expanded to width 350px) -->
-          <rect x="760" y="410" width="350" height="85" rx="6" fill="#ece9e1" stroke="rgba(27,39,51,0.12)" stroke-width="1" />
-          <text x="780" y="440" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="14" font-weight="600">Downstream Database &amp; Core API</text>
-          <text x="780" y="464" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Result: 200 OK Admitted Traffic Stream (8 req/sec)</text>
+        <g data-motion-item data-step="4" aria-label="One pharmacist checks 12 an hour, and 12 go home today">
+        <path d="M 616 156 L 736 156" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 156 L 984 156" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 164 L 736 164" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 164 L 984 164" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 172 L 736 172" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 172 L 984 172" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 180 L 736 180" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 180 L 984 180" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 188 L 736 188" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 188 L 984 188" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 196 L 736 196" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 196 L 984 196" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 204 L 736 204" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 204 L 984 204" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 212 L 736 212" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 212 L 984 212" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 220 L 736 220" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 220 L 984 220" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 228 L 736 228" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 228 L 984 228" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 236 L 736 236" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 236 L 984 236" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <path d="M 616 244 L 736 244" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="checked"/>
+        <path d="M 920 244 L 984 244" fill="none" stroke="#475a6b" stroke-width="1.15" data-flow="home"/>
+        <rect x="736" y="128" width="184" height="144" rx="6" fill="#f7f5f0"/>
+        <rect x="736" y="128" width="184" height="144" rx="6" fill="rgba(13,122,106,0.10)" stroke="#0d7a6a" stroke-width="1.2"/>
+        <text x="828" y="198" fill="#0d7a6a" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">One pharmacist</text>
+        <text x="828" y="212" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">checks 12 an hour</text>
+        <rect x="984" y="128" width="136" height="144" rx="6" fill="#f7f5f0"/>
+        <rect x="984" y="128" width="136" height="144" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1"/>
+        <text x="1052" y="198" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Home today</text>
+        <text x="1052" y="212" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">12 an hour</text>
+        <text x="828" y="296" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">the narrow place</text>
         </g>
-
-        <!-- STEP 5: Equilibrium State & Performance Metrics Summary -->
-        <g data-motion-item data-step="5" aria-label="Step 5: System reaches controlled equilibrium protecting worker from overload while shedding excess traffic">
-          <rect x="340" y="490" width="370" height="64" rx="6" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-          <text x="360" y="516" fill="#1b2733" font-family="'IBM Plex Sans', sans-serif" font-size="13" font-weight="600">System State: Controlled Equilibrium</text>
-          <text x="360" y="536" fill="#475a6b" font-family="'IBM Plex Mono', monospace" font-size="11">Worker Protected · Backpressure Active</text>
+        <g data-motion-item data-step="5" aria-label="The other 8 an hour are collected tomorrow: 20 in, 12 checked, 8 deferred">
+        <path d="M 616 288 L 688 288 A 8 8 0 0 1 696 296 L 696 396 A 8 8 0 0 0 704 404 L 736 404" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 296 L 680 296 A 8 8 0 0 1 688 304 L 688 404 A 8 8 0 0 0 696 412 L 736 412" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 304 L 672 304 A 8 8 0 0 1 680 312 L 680 412 A 8 8 0 0 0 688 420 L 736 420" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 312 L 664 312 A 8 8 0 0 1 672 320 L 672 420 A 8 8 0 0 0 680 428 L 736 428" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 320 L 656 320 A 8 8 0 0 1 664 328 L 664 428 A 8 8 0 0 0 672 436 L 736 436" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 328 L 648 328 A 8 8 0 0 1 656 336 L 656 436 A 8 8 0 0 0 664 444 L 736 444" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 336 L 640 336 A 8 8 0 0 1 648 344 L 648 444 A 8 8 0 0 0 656 452 L 736 452" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <path d="M 616 344 L 632 344 A 8 8 0 0 1 640 352 L 640 452 A 8 8 0 0 0 648 460 L 736 460" fill="none" stroke="#0d7a6a" stroke-width="1.15" data-flow="tomorrow"/>
+        <rect x="736" y="388" width="184" height="88" rx="6" fill="#f7f5f0"/>
+        <rect x="736" y="388" width="184" height="88" rx="6" fill="rgba(27,39,51,0.02)" stroke="rgba(27,39,51,0.30)" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="828" y="430" fill="#1b2733" font-size="12" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Collect tomorrow</text>
+        <text x="828" y="444" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">8 an hour, told by text</text>
+        <text x="416" y="548" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="start">20</text>
+        <text x="416" y="568" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">come in each hour</text>
+        <text x="616" y="548" fill="#1b2733" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="start">= 12</text>
+        <text x="616" y="568" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">checked</text>
+        <text x="736" y="548" fill="#0d7a6a" font-size="28" font-weight="400" font-family="'Fraunces', serif" text-anchor="start">+ 8</text>
+        <text x="736" y="568" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">told to come back</text>
+        <text x="984" y="536" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">a second pharmacist</text>
+        <text x="984" y="556" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">clears all 20</text>
         </g>
-
-        <!-- Precision SVG Legend Footer (Exact visual mini-arrows and mini-rects) -->
-        <g data-motion-decorative aria-hidden="true">
-          <!-- Flow Line 1: Admitted Flow -->
-          <line x1="40" y1="584" x2="65" y2="584" stroke="#1b2733" stroke-width="2" marker-end="url(#arrow-ink)" />
-          <text x="73" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">Admitted Flow</text>
-
-          <!-- Flow Line 2: High Ingress -->
-          <line x1="165" y1="584" x2="190" y2="584" stroke="#0d7a6a" stroke-width="2" marker-end="url(#arrow-accent)" />
-          <text x="198" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">High Ingress</text>
-
-          <!-- Flow Line 3: 429 Backpressure -->
-          <line x1="285" y1="584" x2="310" y2="584" stroke="#0d7a6a" stroke-width="2" stroke-dasharray="3 3" marker-end="url(#arrow-accent)" />
-          <text x="318" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">429 Backpressure</text>
-
-          <!-- Box 1: Normal Slot -->
-          <rect x="430" y="577" width="16" height="12" rx="2" fill="#ffffff" stroke="#1b2733" stroke-width="1.5" />
-          <text x="452" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">Normal Slot</text>
-
-          <!-- Box 2: Capacity Warn Slot -->
-          <rect x="540" y="577" width="16" height="12" rx="2" fill="#ffffff" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="562" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">Capacity Warn</text>
-
-          <!-- Box 3: Overflown 429 Slot -->
-          <rect x="660" y="577" width="16" height="12" rx="2" fill="rgba(13,122,106,0.08)" stroke="#0d7a6a" stroke-width="1.5" />
-          <text x="682" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">Overflown (429)</text>
-
-          <!-- Box 4: Depth / Full Counter Badge -->
-          <rect x="790" y="577" width="16" height="12" rx="2" fill="#ffffff" stroke="rgba(27,39,51,0.25)" stroke-width="1" />
-          <text x="812" y="588" fill="#1b2733" font-family="'IBM Plex Mono', monospace" font-size="9.5">Queue Depth Badge</text>
-        </g>
+        <text x="40" y="568" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">one line = one prescription an hour</text>
       </svg>
-    </div>
-
-    <!-- Pinned Motion Controls -->
-    <div data-motion-controls role="group" aria-label="Diagram playback controls">
-      <button type="button" data-motion-action="prev">Previous</button>
+    </figure>
+    <div data-motion-controls role="group" aria-label="Playback">
       <button type="button" data-motion-action="play" aria-pressed="false">Play</button>
       <button type="button" data-motion-action="pause" aria-pressed="true">Pause</button>
+      <button type="button" data-motion-action="prev">Previous</button>
       <button type="button" data-motion-action="next">Next</button>
       <button type="button" data-motion-action="replay">Replay</button>
-      <span class="keyboard-help">←/→ step · Space play/pause · R replay · Home/End jump</span>
-      <span data-motion-status-visible aria-hidden="true">Step <span data-motion-step-label>5</span> of 5</span>
+      <span class="count" aria-hidden="true">Step <b data-motion-step-label>5</b> of 5</span>
+      <span class="keys">Arrow keys step, Space plays, R replays</span>
     </div>
-    <p class="sr-only" data-motion-status role="status" aria-live="polite" aria-atomic="true"></p>
-    <noscript><p>Animation controls require JavaScript. The complete final diagram is shown above.</p></noscript>
+    <p class="spoken" data-motion-status role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript><p class="keys">The figure is complete as it stands: 20 prescriptions an hour come in, 12 are checked and 8 wait until tomorrow.</p></noscript>
   </main>
-
   <script data-diagram-controls>
     (() => {
-      const params = new URLSearchParams(location.search);
-      const staticOverride = params.get('motion') === 'static' || document.documentElement.dataset.motion === 'static';
-      const requestedStep = params.get('step');
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-      document.fonts.ready.then(() => { document.documentElement.dataset.fontsReady = 'true'; });
+      // One player per [data-motion-root]. The page is finished before this runs:
+      // the player only sets state, moves the step marker and speaks through the
+      // status line. It never measures, fetches or writes markup.
+      const page = document.documentElement;
+      const query = new URLSearchParams(location.search);
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      const still = query.get('motion') === 'static' || page.dataset.motion === 'static';
+      const LOCKED = {
+        reduced: 'Reduced motion · complete static frame',
+        static: 'Static frame · complete diagram',
+      };
 
-      document.querySelectorAll('[data-motion-root]').forEach((root) => {
-        const count = Number(root.dataset.stepCount);
-        const hold = parseFloat(getComputedStyle(root).getPropertyValue('--motion-hold')) || 720;
-        const parsedStep = requestedStep !== null && /^\d+$/.test(requestedStep) ? Number(requestedStep) : null;
-        const exactStep = params.get('motion') === 'step' && Number.isSafeInteger(parsedStep) && parsedStep >= 0 && parsedStep <= count ? parsedStep : null;
-        const items = [...root.querySelectorAll('[data-motion-item]')];
-        const labels = Array.from({ length: count + 1 }, (_, index) => index === 0
-          ? 'Ready'
-          : items.filter((item) => !item.hasAttribute('data-motion-decorative') && Number(item.dataset.step) === index)
-              .map((item) => item.getAttribute('aria-label')).join('; '));
-        const controls = root.querySelector('[data-motion-controls]');
-        const status = root.querySelector('[data-motion-status]');
-        const visibleStep = root.querySelector('[data-motion-step-label]');
-        let step = count;
-        let timer = 0;
-        let playing = false;
-        let stepBeforeReduce = 0;
-        let resumeAfterReduce = root.dataset.motionMode === 'reveal';
+      function player(figure) {
+        const last = Number(figure.dataset.stepCount);
+        const mode = figure.dataset.motionMode;
+        const pace = parseFloat(getComputedStyle(figure).getPropertyValue('--motion-hold')) || 720;
+        const cast = Array.from(figure.querySelectorAll('[data-motion-item]'), (el) => ({ el, at: Number(el.dataset.step) }));
+        const panel = figure.querySelector('[data-motion-controls]');
+        const voice = figure.querySelector('[data-motion-status]');
+        const counter = figure.querySelector('[data-motion-step-label]');
+        const button = Object.fromEntries(Array.from(panel.querySelectorAll('[data-motion-action]'), (el) => [el.dataset.motionAction, el]));
+        const pinned = pinnedFrame(last);
+        let now = last;
+        let clock = null;
+        // Where a reader who turns reduced motion off again picks up.
+        let bookmark = { at: 0, running: mode === 'reveal' };
 
-        const buttons = (action) => controls.querySelector(`[data-motion-action="${action}"]`);
-        const clearClock = () => { window.clearTimeout(timer); timer = 0; };
-        const announce = () => { status.textContent = `Step ${step} of ${count}: ${labels[step] || 'Complete'}`; };
-        const setControlsAvailable = (available) => {
-          controls.hidden = !available;
-          controls.setAttribute('aria-hidden', String(!available));
-          controls.dataset.playbackDisabled = String(!available);
-          controls.querySelectorAll('button').forEach((control) => { control.disabled = !available; });
+        const say = (words) => { voice.textContent = words; };
+        const caption = () => now === 0 ? 'Ready' : cast
+          .filter(({ el, at }) => at === now && !('motionDecorative' in el.dataset))
+          .map(({ el }) => el.getAttribute('aria-label')).join('; ') || 'Complete';
+
+        function show(step, frame) {
+          now = Math.min(last, Math.max(0, step));
+          figure.dataset.stepCurrent = now;
+          figure.dataset.frame = frame || (now === last ? 'end' : now ? 'step' : 'start');
+          for (const { el, at } of cast) {
+            el.classList.toggle('is-visible', at <= now);
+            el.classList.toggle('is-current', at === now);
+          }
+          if (counter) counter.textContent = now;
+          button.prev.disabled = panel.hidden || now === 0;
+          button.next.disabled = panel.hidden || now === last;
+        }
+
+        function run(on) {
+          clearTimeout(clock);
+          clock = on ? setTimeout(advance, pace) : null;
+          figure.classList.toggle('is-playing', on);
+          button.play.setAttribute('aria-pressed', on);
+          button.pause.setAttribute('aria-pressed', !on);
+        }
+
+        function advance() {
+          show(now + 1);
+          run(now < last);
+          if (now === last) say(`Complete · step ${last} of ${last}`);
+        }
+
+        function unlock(open) {
+          panel.hidden = !open;
+          panel.setAttribute('aria-hidden', !open);
+          panel.dataset.playbackDisabled = !open;
+          for (const el of Object.values(button)) el.disabled = !open;
+        }
+
+        // What the reader asks for, by button or by key.
+        const goTo = (step) => { run(false); show(step); say(`Step ${now} of ${last}: ${caption()}`); };
+        const start = () => { if (now === last) goTo(0); run(true); };
+        const ask = {
+          play: start,
+          pause: () => { run(false); say(`Paused at step ${now} of ${last}`); },
+          replay: () => { goTo(0); run(true); },
+          prev: () => goTo(now - 1),
+          next: () => goTo(now + 1),
+          first: () => goTo(0),
+          final: () => goTo(last),
         };
+        const KEYS = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'final', r: 'replay', R: 'replay' };
 
-        function render(next, userInitiated = false) {
-          step = Math.max(0, Math.min(count, next));
-          root.dataset.stepCurrent = String(step);
-          root.dataset.frame = step === count ? 'end' : step === 0 ? 'start' : 'step';
-          items.forEach((item) => {
-            const itemStep = Number(item.dataset.step);
-            item.classList.toggle('is-visible', itemStep <= step);
-            item.classList.toggle('is-current', itemStep === step);
-          });
-          if (visibleStep) visibleStep.textContent = String(step);
-          const unavailable = controls.dataset.playbackDisabled === 'true';
-          buttons('prev').disabled = unavailable || step === 0;
-          buttons('next').disabled = unavailable || step === count;
-          if (userInitiated) announce();
-        }
-
-        function pause(userInitiated = false) {
-          clearClock();
-          playing = false;
-          root.classList.remove('is-playing');
-          buttons('play').setAttribute('aria-pressed', 'false');
-          buttons('pause').setAttribute('aria-pressed', 'true');
-          if (userInitiated) status.textContent = `Paused at step ${step} of ${count}`;
-        }
-
-        function finish() {
-          pause(false);
-          root.dataset.frame = 'end';
-          status.textContent = `Complete · step ${count} of ${count}`;
-        }
-
-        function tick() {
-          if (!playing) return;
-          if (step >= count) { finish(); return; }
-          render(step + 1, false);
-          if (step >= count) { finish(); return; }
-          timer = window.setTimeout(tick, hold);
-        }
-
-        function play(fromStart = false, userInitiated = false) {
-          clearClock();
-          if (fromStart || step >= count) render(0, userInitiated);
-          playing = true;
-          root.classList.add('is-playing');
-          buttons('play').setAttribute('aria-pressed', 'true');
-          buttons('pause').setAttribute('aria-pressed', 'false');
-          timer = window.setTimeout(tick, hold);
-        }
-
-        controls.addEventListener('click', (event) => {
-          const button = event.target.closest('[data-motion-action]');
-          if (!button) return;
-          const action = button.dataset.motionAction;
-          if (action === 'play') play(false, true);
-          if (action === 'pause') pause(true);
-          if (action === 'replay') play(true, true);
-          if (action === 'prev') { pause(false); render(step - 1, true); }
-          if (action === 'next') { pause(false); render(step + 1, true); }
-        });
-
-        root.addEventListener('keydown', (event) => {
-          if (event.target.matches('input, textarea, select, a[href]')) return;
-          const keys = { ArrowLeft: step - 1, ArrowRight: step + 1, Home: 0, End: count };
-          if (event.code === 'Space' && !event.target.closest('button')) {
-            event.preventDefault();
-            playing ? pause(true) : play(false, true);
-            return;
-          }
-          if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'r') {
-            event.preventDefault();
-            play(true, true);
-            return;
-          }
-          if (!(event.key in keys)) return;
-          event.preventDefault();
-          pause(false);
-          render(keys[event.key], true);
-        });
-
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'hidden' && playing) pause(false);
-        });
-        reduce.addEventListener('change', (event) => {
-          if (event.matches && root.dataset.motionState !== 'reduced') {
-            stepBeforeReduce = step;
-            resumeAfterReduce = playing;
-          }
-          pause(false);
-          if (event.matches) {
-            setControlsAvailable(false);
-            render(count, false);
-            root.dataset.frame = 'static';
-            root.dataset.motionState = 'reduced';
-            status.textContent = 'Reduced motion · complete static frame · playback controls unavailable';
-          } else if (staticOverride || root.dataset.motionMode === 'none') {
-            setControlsAvailable(false);
-            render(count, false);
-            root.dataset.frame = 'static';
-            root.dataset.motionState = 'static';
-            status.textContent = 'Static frame · complete diagram · playback controls unavailable';
+        // Puts the figure in the one state its page, reader and mode allow.
+        function settle() {
+          run(false);
+          const lock = still ? 'static' : calm.matches ? 'reduced' : mode === 'none' ? 'static' : null;
+          unlock(!lock && pinned === null);
+          if (lock) {
+            show(last, 'static');
+            figure.dataset.motionState = lock;
+            say(`${LOCKED[lock]} · playback controls unavailable`);
+          } else if (pinned !== null) {
+            show(pinned, 'step');
+            figure.dataset.motionState = 'test';
+            say(`Test frame · step ${now} of ${last} · playback controls unavailable`);
           } else {
-            delete root.dataset.motionState;
-            if (exactStep !== null) {
-              setControlsAvailable(false);
-              render(exactStep, false);
-              root.dataset.frame = 'step';
-              root.dataset.motionState = 'test';
-              status.textContent = `Test frame · step ${step} of ${count} · playback controls unavailable`;
-            } else {
-              setControlsAvailable(true);
-              render(stepBeforeReduce, false);
-              status.textContent = `Ready · step ${step} of ${count}`;
-              if (resumeAfterReduce && root.dataset.motionMode === 'reveal') {
-                play(false, false);
-              }
-            }
-            resumeAfterReduce = false;
+            delete figure.dataset.motionState;
+            show(bookmark.at);
+            if (bookmark.running) run(true);
+            else say(`Ready · step ${now} of ${last}`);
           }
+        }
+
+        panel.addEventListener('click', ({ target }) => {
+          const pressed = target.closest('[data-motion-action]');
+          if (pressed) ask[pressed.dataset.motionAction]();
+        });
+        figure.addEventListener('keydown', (event) => {
+          if (panel.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+          if (event.target.closest('input, textarea, select, a[href]')) return;
+          const wish = event.key === ' '
+            ? !event.target.closest('button') && (clock ? 'pause' : 'play')
+            : KEYS[event.key];
+          if (!wish) return;
+          event.preventDefault();
+          ask[wish]();
+        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && clock) run(false); });
+        calm.addEventListener('change', () => {
+          if (calm.matches) bookmark = { at: now, running: mode === 'reveal' && clock !== null };
+          settle();
         });
 
-        if (staticOverride) {
-          document.documentElement.dataset.motion = 'static';
-          pause(false);
-          setControlsAvailable(false);
-          render(count, false);
-          root.dataset.frame = 'static';
-          root.dataset.motionState = 'static';
-          status.textContent = 'Static frame · complete diagram · playback controls unavailable';
-        } else if (reduce.matches || root.dataset.motionMode === 'none') {
-          pause(false);
-          setControlsAvailable(false);
-          render(count, false);
-          root.dataset.frame = 'static';
-          root.dataset.motionState = reduce.matches ? 'reduced' : 'static';
-          status.textContent = reduce.matches
-            ? 'Reduced motion · complete static frame · playback controls unavailable'
-            : 'Static frame · complete diagram · playback controls unavailable';
-        } else if (exactStep !== null) {
-          document.documentElement.dataset.motion = 'step';
-          pause(false);
-          setControlsAvailable(false);
-          render(exactStep, false);
-          root.dataset.frame = 'step';
-          root.dataset.motionState = 'test';
-          status.textContent = `Test frame · step ${step} of ${count} · playback controls unavailable`;
-        } else if (root.dataset.motionMode === 'reveal') {
-          setControlsAvailable(true);
-          render(0, false);
-          play(false, false);
-        } else {
-          pause(false);
-          setControlsAvailable(true);
-          render(0, false);
-          status.textContent = `Ready · step 0 of ${count}`;
-        }
-        root.classList.add('motion-ready');
-      });
+        settle();
+        figure.classList.add('motion-ready');
+      }
+
+      // ?motion=step&step=N shows one frame for a visual test. Anything but a
+      // whole number from 0 to the step count is ignored.
+      function pinnedFrame(last) {
+        const text = query.get('motion') === 'step' ? query.get('step') || '' : '';
+        return /^\d{1,2}$/.test(text) && Number(text) <= last ? Number(text) : null;
+      }
+
+      if (still) page.dataset.motion = 'static';
+      else if (query.get('motion') === 'step') page.dataset.motion = 'step';
+      document.fonts.ready.then(() => { page.dataset.fontsReady = 'true'; });
+      document.querySelectorAll('[data-motion-root]').forEach(player);
     })();
   </script>
 </body>

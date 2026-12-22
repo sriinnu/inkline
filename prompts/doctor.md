@@ -3,16 +3,14 @@ description: Run one-shot environment diagnostics for Inkline readiness
 argument-hint: "[--strict] [--json]"
 ---
 
-Run environment diagnostics for Inkline. Locate the available `inkline` skill using its `SKILL.md` path advertised by Pi. Read that `SKILL.md`, then read `references/doctor.md` relative to its directory. Treat that reference as the source of truth. Do not assume the package lives under the current working directory.
+Check whether this machine and this install are ready to run Inkline.
 
-Full argument string: `$ARGUMENTS`
+Pi advertises the path of the `inkline` skill's `SKILL.md`. Read it, then `references/doctor.md` beside it, and follow that reference. The skill folder is not necessarily the current directory.
 
-## Required behavior
+Arguments as typed: `$ARGUMENTS`
 
-1. Run the exact checks and output contract defined in `references/doctor.md`.
-2. Keep diagnostics read-only: do not install dependencies, do not edit files, and do not run destructive git commands.
-3. If a check command fails, capture stderr, classify as `warn` or `fail` per the reference, and continue remaining checks.
-4. Print the summary line plus per-check statuses, and include `Next actions` only when warn/fail exists.
-5. If `--json` is passed, append the structured JSON object defined by the reference.
-
-Report only verified results from this run.
+- This is read-only. Install nothing, edit nothing and run no destructive git command.
+- Run the checks exactly as the reference lists them. When one command fails, keep its stderr, mark that check `warn` or `fail` as the reference says, and go on to the next.
+- Answer with the summary line and one status line per check. Add `Next actions` only if something is not `pass`.
+- With `--json`, add the JSON object the reference defines.
+- Report what this run observed, nothing assumed.

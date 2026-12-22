@@ -1,683 +1,231 @@
 #!/usr/bin/env python3
-"""Adversarial tests for lint-skin.py's accessible-SVG contract."""
-
+"""Cases for lint-skin.py: one honest page, spoiled one way at a time."""
 from __future__ import annotations
 
-import importlib.util
-import re
+import importlib
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chartcheck as cc
+from casekit import Cases
 
-ROOT = Path(__file__).resolve().parent.parent
-LINTER = ROOT / "scripts/lint-skin.py"
-BUILD_ICONS = ROOT / "scripts/build-icons.py"
-MOTION_TEMPLATE = ROOT / "skills/inkline/assets/template-motion.html"
-
-VALID_SVG = """\
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img"
-     aria-labelledby="fixture-title fixture-desc">
-  <title id="fixture-title">Fixture diagram</title>
-  <desc id="fixture-desc">Diagram showing a fixture connected to a result.</desc>
-  <rect width="10" height="10"/>
-</svg>
-"""
+sys.dont_write_bytecode = True
+t = Cases("lint-skin")
+lint = t.checker
+CONTROLLER = lint.motion.controller()
+URL = lint.PAPER_MONO_URL
+FACE = f"@font-face {{ font-family: 'Paper Mono'; src: url(\"{URL}\") format('woff2'); font-weight: 100 800; }}"
 
 
-def run_linter(path: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(LINTER), str(path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def svg(*, slug="case", box="0 0 800 600", title="Fixture diagram", desc="A fixture and its result.",
+        head='role="img"', labels=None, extra="", before_title="") -> str:
+    labels = f"{slug}-title {slug}-desc" if labels is None else labels
+    view = "" if box is None else f'viewBox="{box}"'
+    return (f'<svg {view} {head} aria-labelledby="{labels}">{before_title}'
+            f'<title id="{slug}-title">{title}</title><desc id="{slug}-desc">{desc}</desc>{extra}</svg>\n')
 
 
-def require_failure(name: str, html: str, expected: str, directory: Path) -> None:
-    path = directory / f"{name}.html"
-    path.write_text(html, encoding="utf-8")
-    result = run_linter(path)
-    if result.returncode != 1:
-        raise AssertionError(
-            f"{name}: expected exit 1, got {result.returncode}\n{result.stdout}{result.stderr}"
-        )
-    if f"a11y: {expected}" not in result.stdout:
-        raise AssertionError(
-            f"{name}: missing expected a11y finding {expected!r}\n{result.stdout}"
-        )
-    print(f"OK: {name} rejected — {expected}")
+def look(source: str, name: str = "example-case.html") -> list[str]:
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / name
+        path.write_text(source, encoding="utf-8")
+        return [f"{category}: {message}" for _, category, message in lint.lint(path)]
 
 
-def require_pass(name: str, html: str, directory: Path) -> None:
-    path = directory / f"{name}.html"
-    path.write_text(html, encoding="utf-8")
-    result = run_linter(path)
-    if result.returncode != 0:
-        raise AssertionError(
-            f"{name}: expected exit 0, got {result.returncode}\n{result.stdout}{result.stderr}"
-        )
-    if "a11y:" in result.stdout:
-        raise AssertionError(f"{name}: unexpected a11y finding\n{result.stdout}")
-    print(f"OK: {name} accepted")
+def passes(case: str, source: str, name: str = "example-case.html") -> None:
+    found = look(source, name)
+    t.holds(case, not found, "; ".join(found))
 
 
-def require_lint_finding(
-    name: str, html: str, expected: str, directory: Path
-) -> None:
-    path = directory / f"{name}.html"
-    path.write_text(html, encoding="utf-8")
-    result = run_linter(path)
-    if result.returncode != 1 or expected not in result.stdout:
-        raise AssertionError(
-            f"{name}: expected finding {expected!r}\n{result.stdout}{result.stderr}"
-        )
-    print(f"OK: {name} rejected — {expected}")
+def fails(case: str, source: str, phrase: str, name: str = "example-case.html") -> None:
+    found = look(source, name)
+    t.holds(case, any(phrase in line for line in found), f"wanted {phrase!r}, got {found}")
 
 
-def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="lint-a11y-") as temp_dir:
-        directory = Path(temp_dir)
-
-        require_failure(
-            "missing-role",
-            VALID_SVG.replace(' role="img"', ""),
-            'diagram <svg> must carry role="img"',
-            directory,
-        )
-        require_failure(
-            "unresolved-labelled-by",
-            VALID_SVG.replace(
-                'aria-labelledby="fixture-title fixture-desc"',
-                'aria-labelledby="absent-title absent-desc"',
-            ),
-            "aria-labelledby references missing id(s): absent-title, absent-desc",
-            directory,
-        )
-        require_failure(
-            "labels-unrelated-elements",
-            VALID_SVG.replace(' id="fixture-title"', "")
-            .replace(' id="fixture-desc"', "")
-            .replace(
-                '  <rect width="10" height="10"/>',
-                '  <g id="fixture-title"></g>\n'
-                '  <g id="fixture-desc"></g>\n'
-                '  <rect width="10" height="10"/>',
-            ),
-            "aria-labelledby must name the <title> and <desc> IDs",
-            directory,
-        )
-        require_failure(
-            "late-title",
-            VALID_SVG.replace(
-                '  <title id="fixture-title">Fixture diagram</title>\n  <desc',
-                '  <defs></defs>\n  <title id="fixture-title">Fixture diagram</title>\n  <desc',
-            ),
-            "<title> must be the first child element of <svg>",
-            directory,
-        )
-        require_failure(
-            "empty-desc",
-            VALID_SVG.replace(
-                "Diagram showing a fixture connected to a result.", "  "
-            ),
-            "<desc> must not be empty",
-            directory,
-        )
-        require_failure(
-            "bare-ids",
-            VALID_SVG.replace("fixture-title", "title").replace(
-                "fixture-desc", "desc"
-            ),
-            'bare id="title" and id="desc" are not allowed',
-            directory,
-        )
-        require_failure(
-            "wrong-file-slug",
-            VALID_SVG,
-            'accessible-name IDs must match file slug "wrong-file-slug": '
-            'expected "wrong-file-slug-title" / "wrong-file-slug-desc"',
-            directory,
-        )
-        require_failure(
-            "placeholder-ids",
-            VALID_SVG.replace("fixture-title", "[diagram-slug]-title").replace(
-                "fixture-desc", "[diagram-slug]-desc"
-            ),
-            "accessible-name IDs contain unresolved placeholder(s): "
-            "[diagram-slug]-title, [diagram-slug]-desc",
-            directory,
-        )
-        require_failure(
-            "duplicate-naming-ids",
-            VALID_SVG + VALID_SVG,
-            'duplicate accessible-name id="fixture-desc" is not allowed',
-            directory,
-        )
-        require_failure(
-            "missing-viewbox",
-            VALID_SVG.replace(' viewBox="0 0 800 600"', ""),
-            "diagram <svg> must have a viewBox attribute",
-            directory,
-        )
-        require_failure(
-            "invalid-viewbox",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0 0 -10 100"'),
-            'viewBox "0 0 -10 100" is not valid (expected "min-x min-y width height" with positive size)',
-            directory,
-        )
-        require_failure(
-            "viewbox-zero-height",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0 0 800 0"'),
-            'viewBox "0 0 800 0" is not valid (expected "min-x min-y width height" with positive size)',
-            directory,
-        )
-        require_failure(
-            "viewbox-malformed-token",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0 0 800px 600"'),
-            'viewBox "0 0 800px 600" is not valid (expected "min-x min-y width height" with positive size)',
-            directory,
-        )
-        require_failure(
-            "title-too-long",
-            VALID_SVG.replace("Fixture diagram", "A" * 61),
-            "<title> must be 60 characters or fewer (got 61)",
-            directory,
-        )
-        require_pass(
-            "viewbox-comma-separated",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0,0,800,600"').replace(
-                "fixture-title", "viewbox-comma-separated-title"
-            ).replace("fixture-desc", "viewbox-comma-separated-desc"),
-            directory,
-        )
-        require_failure(
-            "viewbox-nonfinite-width",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0 0 inf 600"').replace(
-                "fixture-title", "viewbox-nonfinite-width-title"
-            ).replace("fixture-desc", "viewbox-nonfinite-width-desc"),
-            'viewBox "0 0 inf 600" is not valid (expected "min-x min-y width height" with positive size)',
-            directory,
-        )
-        require_failure(
-            "viewbox-nonfinite-height",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0 0 800 inf"').replace(
-                "fixture-title", "viewbox-nonfinite-height-title"
-            ).replace("fixture-desc", "viewbox-nonfinite-height-desc"),
-            'viewBox "0 0 800 inf" is not valid (expected "min-x min-y width height" with positive size)',
-            directory,
-        )
-        require_failure(
-            "viewbox-underscore-width",
-            VALID_SVG.replace('viewBox="0 0 800 600"', 'viewBox="0 0 1_000 600"').replace(
-                "fixture-title", "viewbox-underscore-width-title"
-            ).replace("fixture-desc", "viewbox-underscore-width-desc"),
-            'viewBox "0 0 1_000 600" is not valid (expected "min-x min-y width height" with positive size)',
-            directory,
-        )
-        require_pass(
-            "decorative",
-            '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-            '<path d="M0 0h1v1z"/></svg>\n',
-            directory,
-        )
-        template_source = MOTION_TEMPLATE.read_text(encoding="utf-8")
-        controller_match = re.search(
-            r"<script\b[^>]*data-diagram-controls[^>]*>(.*?)</script\s*>",
-            template_source,
-            re.IGNORECASE | re.DOTALL,
-        )
-        if controller_match is None:
-            raise AssertionError("canonical motion controller could not be extracted")
-        controller_body = controller_match.group(1)
-        canonical_script = f"<script data-diagram-controls>{controller_body}</script>\n"
-        motion_svg = VALID_SVG.replace("fixture-title", "motion-controls-title").replace(
-            "fixture-desc", "motion-controls-desc"
-        )
-        require_pass(
-            "motion-controls",
-            motion_svg + canonical_script,
-            directory,
-        )
-        duplicate_svg = VALID_SVG.replace(
-            "fixture-title", "duplicate-controller-title"
-        ).replace("fixture-desc", "duplicate-controller-desc")
-        require_lint_finding(
-            "duplicate-controller",
-            duplicate_svg + canonical_script + canonical_script,
-            "script: only one canonical motion controller is allowed",
-            directory,
-        )
-        unscoped_svg = VALID_SVG.replace("fixture-title", "unscoped-script-title").replace(
-            "fixture-desc", "unscoped-script-desc"
-        )
-        require_lint_finding(
-            "unscoped-script",
-            unscoped_svg + "<script>void 0;</script>\n",
-            "script: only the canonical data-diagram-controls attribute is allowed",
-            directory,
-        )
-        controller_attacks = {
-            "network-controller": "fetch('/collect');",
-            "dynamic-html-controller": "document.body.innerHTML = '<p>changed</p>';",
-            "import-controller": "import('./remote.js');",
-            "eval-controller": "eval('1 + 1');",
-            "navigation-controller": "location.assign('https://example.invalid');",
-            "modified-controller": "void 0;",
-        }
-        for name, injected in controller_attacks.items():
-            attack_svg = VALID_SVG.replace(
-                "fixture-title", f"{name}-title"
-            ).replace("fixture-desc", f"{name}-desc")
-            modified = controller_body.replace("(() => {", f"(() => {{\n      {injected}", 1)
-            require_lint_finding(
-                name,
-                attack_svg + f"<script data-diagram-controls>{modified}</script>\n",
-                "script: motion controller must exactly match template-motion.html",
-                directory,
-            )
-        unclosed_svg = VALID_SVG.replace("fixture-title", "unclosed-script-title").replace(
-            "fixture-desc", "unclosed-script-desc"
-        )
-        require_lint_finding(
-            "unclosed-motion-script",
-            unclosed_svg + f"<script data-diagram-controls>{controller_body}\n",
-            "script: motion controller must have a closing script tag",
-            directory,
-        )
-        remote_svg = VALID_SVG.replace("fixture-title", "remote-script-title").replace(
-            "fixture-desc", "remote-script-desc"
-        )
-        require_lint_finding(
-            "remote-script",
-            remote_svg
-            + f'<script data-diagram-controls src="https://example.invalid/c.js">{controller_body}</script>\n',
-            "script: only the canonical data-diagram-controls attribute is allowed",
-            directory,
-        )
-        type_svg = VALID_SVG.replace("fixture-title", "script-type-title").replace(
-            "fixture-desc", "script-type-desc"
-        )
-        require_lint_finding(
-            "script-type-override",
-            type_svg
-            + f'<script data-diagram-controls type="application/json">{controller_body}</script>\n',
-            "script: only the canonical data-diagram-controls attribute is allowed",
-            directory,
-        )
-
-        inter_svg = VALID_SVG.replace("fixture-title", "inter-tight-title").replace(
-            "fixture-desc", "inter-tight-desc"
-        )
-        require_pass(
-            "inter-tight",
-            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600&display=swap">\n'
-            '<style>text { font-family: "Inter Tight", sans-serif; }</style>\n'
-            + inter_svg,
-            directory,
-        )
-        lookalike_svg = VALID_SVG.replace(
-            "fixture-title", "google-fonts-lookalike-title"
-        ).replace("fixture-desc", "google-fonts-lookalike-desc")
-        require_lint_finding(
-            "google-fonts-lookalike",
-            '<link rel="stylesheet" href="https://fonts.googleapis.com.evil.test/css2?family=Inter+Tight">\n'
-            '<style>text { font-family: "Inter Tight", sans-serif; }</style>\n'
-            + lookalike_svg,
-            "external-asset: external HTTP(S) <link> is not allowed",
-            directory,
-        )
-        bad_path_svg = VALID_SVG.replace(
-            "fixture-title", "google-fonts-bad-path-title"
-        ).replace("fixture-desc", "google-fonts-bad-path-desc")
-        require_lint_finding(
-            "google-fonts-bad-path",
-            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2.evil?family=Inter+Tight">\n'
-            + bad_path_svg,
-            "external-asset: external HTTP(S) <link> is not allowed",
-            directory,
-        )
-        protocol_relative_svg = VALID_SVG.replace(
-            "fixture-title", "protocol-relative-font-title"
-        ).replace("fixture-desc", "protocol-relative-font-desc")
-        require_lint_finding(
-            "protocol-relative-font",
-            '<link rel="stylesheet" href="//fonts.googleapis.com/css2?family=Inter+Tight">\n'
-            + protocol_relative_svg,
-            "external-asset: external HTTP(S) <link> is not allowed",
-            directory,
-        )
-        unquoted_remote_svg = VALID_SVG.replace(
-            "fixture-title", "unquoted-remote-title"
-        ).replace("fixture-desc", "unquoted-remote-desc")
-        require_lint_finding(
-            "unquoted-remote-link",
-            '<link rel=stylesheet href=https://evil.example/x.css>\n'
-            + unquoted_remote_svg,
-            "external-asset: external resource in <link> href is not allowed",
-            directory,
-        )
-        bypass_svg = VALID_SVG.replace("fixture-title", "resource-bypass-title").replace(
-            "fixture-desc", "resource-bypass-desc"
-        )
-        require_lint_finding(
-            "srcset-second-candidate",
-            '<img srcset="local.png 1x, https://evil.example/remote.png 2x">\n'
-            + bypass_svg,
-            "external-asset: external resource in <img> srcset is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "protocol-relative-css-url",
-            '<style>.x { background: url(//evil.example/x.png); }</style>\n'
-            + bypass_svg,
-            "external-asset: non-fragment CSS url() is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "event-handler",
-            '<div onclick="alert(1)"></div>\n' + bypass_svg,
-            "script: executable attribute onclick on <div> is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "javascript-url",
-            '<iframe src="javascript:alert(1)"></iframe>\n' + bypass_svg,
-            "script: executable attribute src on <iframe> is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "javascript-control-character",
-            '<iframe src="jav&#9;ascript:alert(1)"></iframe>\n' + bypass_svg,
-            "script: executable attribute src on <iframe> is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "base-href",
-            '<base href="https://evil.example/">\n' + bypass_svg,
-            "script: executable attribute href on <base> is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "iframe-srcdoc",
-            '<iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>\n'
-            + bypass_svg,
-            "script: executable attribute srcdoc on <iframe> is not allowed",
-            directory,
-        )
-        require_lint_finding(
-            "css-escaped-scheme",
-            '<style>.x { background: url(https\\3a //evil.example/x); }</style>\n'
-            + bypass_svg,
-            "external-asset: non-fragment CSS url() is not allowed",
-            directory,
-        )
-        arbitrary_font_svg = VALID_SVG.replace(
-            "fixture-title", "arbitrary-font-title"
-        ).replace("fixture-desc", "arbitrary-font-desc")
-        require_lint_finding(
-            "arbitrary-font",
-            '<style>text { font-family: "Unapproved Sans", sans-serif; }</style>\n'
-            + arbitrary_font_svg,
-            "font-family: unsupported font family: Unapproved Sans",
-            directory,
-        )
-        cjk_name_svg = VALID_SVG.replace("fixture-title", "cjk-name-stack-title").replace(
-            "fixture-desc", "cjk-name-stack-desc"
-        )
-        require_pass(
-            "cjk-name-stack",
-            cjk_name_svg.replace(
-                "</svg>",
-                '<text font-family="\'IBM Plex Sans\', \'Hiragino Sans\', \'Noto Sans JP\', '
-                '\'Yu Gothic\', sans-serif">認証サービス</text>\n</svg>',
-            ),
-            directory,
-        )
-        cjk_mono_svg = VALID_SVG.replace("fixture-title", "cjk-mono-stack-title").replace(
-            "fixture-desc", "cjk-mono-stack-desc"
-        )
-        require_pass(
-            "cjk-mono-stack",
-            cjk_mono_svg.replace(
-                "</svg>",
-                '<text font-family="\'IBM Plex Mono\', \'Noto Sans Mono CJK JP\', '
-                'monospace">포트 443</text>\n</svg>',
-            ),
-            directory,
-        )
-        cjk_css_svg = VALID_SVG.replace("fixture-title", "cjk-css-stack-title").replace(
-            "fixture-desc", "cjk-css-stack-desc"
-        )
-        require_pass(
-            "cjk-css-stack",
-            '<style>text { font-family: "IBM Plex Sans", "Hiragino Sans", "Noto Sans JP", '
-            '"Yu Gothic", sans-serif; }</style>\n' + cjk_css_svg,
-            directory,
-        )
-        yu_gothic_ui_svg = VALID_SVG.replace(
-            "fixture-title", "yu-gothic-ui-title"
-        ).replace("fixture-desc", "yu-gothic-ui-desc")
-        require_lint_finding(
-            "yu-gothic-ui",
-            '<style>text { font-family: "Yu Gothic UI", sans-serif; }</style>\n'
-            + yu_gothic_ui_svg,
-            "font-family: unsupported font family: Yu Gothic UI",
-            directory,
-        )
-        kr_name_svg = VALID_SVG.replace("fixture-title", "kr-name-stack-title").replace(
-            "fixture-desc", "kr-name-stack-desc"
-        )
-        require_pass(
-            "kr-name-stack",
-            kr_name_svg.replace(
-                "</svg>",
-                '<text font-family="\'IBM Plex Sans\', \'Noto Sans KR\', \'Apple SD Gothic Neo\', '
-                '\'Malgun Gothic\', sans-serif">인증 서비스</text>\n</svg>',
-            ),
-            directory,
-        )
-        kr_mono_svg = VALID_SVG.replace("fixture-title", "kr-mono-stack-title").replace(
-            "fixture-desc", "kr-mono-stack-desc"
-        )
-        require_pass(
-            "kr-mono-stack",
-            kr_mono_svg.replace(
-                "</svg>",
-                '<text font-family="\'IBM Plex Mono\', \'Noto Sans Mono CJK KR\', '
-                'monospace">포트 443</text>\n</svg>',
-            ),
-            directory,
-        )
-        kr_css_svg = VALID_SVG.replace("fixture-title", "kr-css-stack-title").replace(
-            "fixture-desc", "kr-css-stack-desc"
-        )
-        require_pass(
-            "kr-css-stack",
-            '<style>text { font-family: "IBM Plex Sans", "Noto Sans KR", "Apple SD Gothic Neo", '
-            '"Malgun Gothic", sans-serif; }</style>\n' + kr_css_svg,
-            directory,
-        )
-        zh_name_svg = VALID_SVG.replace("fixture-title", "zh-name-stack-title").replace(
-            "fixture-desc", "zh-name-stack-desc"
-        )
-        require_pass(
-            "zh-name-stack",
-            zh_name_svg.replace(
-                "</svg>",
-                "<text font-family=\"'IBM Plex Sans', 'PingFang SC', 'Noto Sans SC', "
-                "'Microsoft YaHei', sans-serif\">\u8ba4\u8bc1\u670d\u52a1</text>\n</svg>",
-            ),
-            directory,
-        )
-        zh_mono_svg = VALID_SVG.replace("fixture-title", "zh-mono-stack-title").replace(
-            "fixture-desc", "zh-mono-stack-desc"
-        )
-        require_pass(
-            "zh-mono-stack",
-            zh_mono_svg.replace(
-                "</svg>",
-                "<text font-family=\"'IBM Plex Mono', 'Noto Sans Mono CJK SC', "
-                "monospace\">\u7aef\u53e3 443</text>\n</svg>",
-            ),
-            directory,
-        )
-        zh_css_svg = VALID_SVG.replace("fixture-title", "zh-css-stack-title").replace(
-            "fixture-desc", "zh-css-stack-desc"
-        )
-        require_pass(
-            "zh-css-stack",
-            '<style>text { font-family: "IBM Plex Sans", "PingFang SC", "Noto Sans SC", '
-            '"Microsoft YaHei", sans-serif; }</style>\n' + zh_css_svg,
-            directory,
-        )
-        zh_tc_svg = VALID_SVG.replace("fixture-title", "zh-tc-stack-title").replace(
-            "fixture-desc", "zh-tc-stack-desc"
-        )
-        require_pass(
-            "zh-tc-stack",
-            zh_tc_svg.replace(
-                "</svg>",
-                "<text font-family=\"'IBM Plex Sans', 'PingFang TC', 'Noto Sans TC', "
-                "'Microsoft JhengHei', sans-serif\">\u8a8d\u8b49\u670d\u52d9</text>\n</svg>",
-            ),
-            directory,
-        )
-        malgun_semilight_svg = VALID_SVG.replace(
-            "fixture-title", "malgun-semilight-title"
-        ).replace("fixture-desc", "malgun-semilight-desc")
-        require_lint_finding(
-            "malgun-gothic-semilight",
-            '<style>text { font-family: "Malgun Gothic Semilight", sans-serif; }</style>\n'
-            + malgun_semilight_svg,
-            "font-family: unsupported font family: Malgun Gothic Semilight",
-            directory,
-        )
-
-        spec = importlib.util.spec_from_file_location("build_icons", BUILD_ICONS)
-        if spec is None or spec.loader is None:
-            raise AssertionError("generated-icons: could not load build-icons.py")
-        build_icons = importlib.util.module_from_spec(spec)
-        previous_bytecode_setting = sys.dont_write_bytecode
-        sys.dont_write_bytecode = True
-        try:
-            spec.loader.exec_module(build_icons)
-        finally:
-            sys.dont_write_bytecode = previous_bytecode_setting
-        generated_icons = {
-            "tabler": build_icons.normalize_tabler("<svg><path/></svg>"),
-            "simple": build_icons.normalize_simple("<svg><path/></svg>"),
-            "url": build_icons.normalize_url(
-                '<svg viewBox="0 0 24 24"><path/></svg>'
-            ),
-            "devicon": build_icons.normalize_devicon("<svg><path/></svg>"),
-            "logz": build_icons.normalize_logz("<svg><path/></svg>"),
-        }
-        for source, icon in generated_icons.items():
-            slug = f"generated-{source}-icon"
-            require_pass(
-                slug,
-                VALID_SVG.replace("fixture-title", f"{slug}-title")
-                .replace("fixture-desc", f"{slug}-desc")
-                .replace("</svg>", f"  {icon}\n</svg>"),
-                directory,
-            )
-
-        project = directory / "baseline-project"
-        (project / "scripts").mkdir(parents=True)
-        (project / "skills/inkline/assets").mkdir(parents=True)
-        (project / "skills/inkline/references").mkdir(parents=True)
-        shutil.copy2(LINTER, project / "scripts/lint-skin.py")
-        shutil.copy2(
-            ROOT / "skills/inkline/references/style-guide.md",
-            project / "skills/inkline/references/style-guide.md",
-        )
-        project_style = project / "skills/inkline/references/style-guide.md"
-        project_style.write_text(
-            project_style.read_text(encoding="utf-8").replace(
-                "| `title` | Fraunces |",
-                "| `title` | Inter Tight |",
-                1,
-            ),
-            encoding="utf-8",
-        )
-        brand_font_path = project / "style-guide-font.html"
-        brand_font_path.write_text(
-            VALID_SVG.replace("fixture-title", "style-guide-font-title")
-            .replace("fixture-desc", "style-guide-font-desc")
-            .replace("</svg>", '<text style="font-family: Inter Tight;">Brand</text></svg>'),
-            encoding="utf-8",
-        )
-        brand_font_result = subprocess.run(
-            [sys.executable, str(project / "scripts/lint-skin.py"), str(brand_font_path)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if brand_font_result.returncode != 0:
-            raise AssertionError(
-                "style-guide font: expected pass\n"
-                f"{brand_font_result.stdout}{brand_font_result.stderr}"
-            )
-        print("OK: exact customized style-guide typography family accepted")
-        (project / "scripts/lint-skin-baseline.txt").write_text(
-            "example-baseline.html\n", encoding="utf-8"
-        )
-        (project / "skills/inkline/assets/example-baseline.html").write_text(
-            '<svg style="color: #123456"></svg>\n', encoding="utf-8"
-        )
-        template_svg = VALID_SVG.replace(
-            "fixture-title", "[diagram-slug]-title"
-        ).replace("fixture-desc", "[diagram-slug]-desc")
-        (project / "skills/inkline/assets/template.html").write_text(
-            '<img src="https://evil.example/template.png">\n' + template_svg,
-            encoding="utf-8",
-        )
-        baseline_result = subprocess.run(
-            [
-                sys.executable,
-                str(project / "scripts/lint-skin.py"),
-                "--all",
-                "--baseline",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if baseline_result.returncode != 1:
-            raise AssertionError(
-                "baseline-a11y: expected exit 1, got "
-                f"{baseline_result.returncode}\n"
-                f"{baseline_result.stdout}{baseline_result.stderr}"
-            )
-        if "a11y: diagram <svg> must carry role=\"img\"" not in baseline_result.stdout:
-            raise AssertionError(
-                "baseline-a11y: missing expected accessibility finding\n"
-                f"{baseline_result.stdout}"
-            )
-        if "color:" in baseline_result.stdout:
-            raise AssertionError(
-                "baseline-a11y: legacy visual finding was not exempted\n"
-                f"{baseline_result.stdout}"
-            )
-        if "external-asset: external resource in <img> src is not allowed" not in baseline_result.stdout:
-            raise AssertionError(
-                "template-scan: --all did not lint template HTML\n"
-                f"{baseline_result.stdout}"
-            )
-        if "unresolved placeholder" in baseline_result.stdout:
-            raise AssertionError(
-                "template-scan: canonical template placeholders were rejected\n"
-                f"{baseline_result.stdout}"
-            )
-        print("OK: baseline file receives a11y checks but keeps visual exemptions")
-        print("OK: --all scans templates and permits canonical slug placeholders")
-
-    print("All accessible-SVG lint cases passed.")
-    return 0
+def page(markup: str) -> str:
+    return markup + "\n" + svg()
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def styled(css: str) -> str:
+    return page(f"<style>{css}</style>")
+
+
+def lettered(stack: str, words: str = "port 443") -> str:
+    return svg(extra=f'<text font-family="{stack}">{words}</text>')
+
+
+# --- accessible names -------------------------------------------------------
+
+passes("an honest page", svg())
+passes("a comma-separated viewBox", svg(box="0,0,800,600"))
+passes("a decorative svg", '<svg aria-hidden="true"><path d="M0 0h1v1z"/></svg>')
+passes("a template keeps its placeholders", svg(slug="[diagram-slug]"), "template.html")
+fails("placeholders in an example", svg(slug="[diagram-slug]"), "unresolved placeholder(s): [diagram-slug]-title")
+fails("another placeholder in a template", svg(slug="[name]"), "unresolved placeholder", "template.html")
+fails("no role", svg(head=""), 'must carry role="img"')
+fails("labels naming nothing", svg(labels="absent-title absent-desc"), "missing id(s): absent-title, absent-desc")
+fails("labels naming other elements", svg(labels="a b", extra='<g id="a"></g><g id="b"></g>'),
+      "must name the <title> and <desc> IDs")
+fails("no labels", svg(labels=""), "aria-labelledby must name the <title> and <desc>")
+fails("a late title", svg(before_title="<defs></defs>"), "first child element")
+fails("an empty title", svg(title=" "), "<title> must not be empty")
+fails("a long title", svg(title="A" * 61), "60 characters or fewer (got 61)")
+fails("an empty desc", svg(desc="  "), "<desc> must not be empty")
+fails("no title or desc", '<svg role="img" viewBox="0 0 1 1"></svg>', "must contain a <title>")
+fails("bare ids", svg().replace("case-title", "title").replace("case-desc", "desc"), 'bare id="title"')
+fails("the wrong slug", svg(slug="other"), 'must match file slug "case": expected "case-title" / "case-desc"')
+fails("two diagrams sharing ids", svg() + svg(), 'duplicate accessible-name id="case-desc"')
+fails("no viewBox", svg(box=None), "must have a viewBox attribute")
+for box in ("0 0 -10 100", "0 0 800 0", "0 0 800px 600", "0 0 inf 600", "0 0 800 inf", "0 0 1_000 600"):
+    fails(f"viewBox {box}", svg(box=box), f'viewBox "{box}" is not valid')
+
+# --- scripts and fetching ---------------------------------------------------
+
+SCRIPT = f"<script data-diagram-controls>{CONTROLLER}</script>"
+ONLY = "only the canonical data-diagram-controls attribute"
+passes("the controller", page(SCRIPT))
+fails("two controllers", page(SCRIPT * 2), "only one canonical motion controller")
+fails("an unscoped script", page("<script>void 0;</script>"), ONLY)
+fails("a remote controller", page(f'<script data-diagram-controls src="https://example.invalid/c.js">{CONTROLLER}</script>'),
+      ONLY)
+fails("a retyped controller", page(f'<script data-diagram-controls type="application/json">{CONTROLLER}</script>'), ONLY)
+fails("an unclosed controller", svg() + f"<script data-diagram-controls>{CONTROLLER}\n", "closing script tag")
+for injected in ("fetch('/collect');", "document.body.innerHTML = '';", "import('./remote.js');",
+                 "eval('1');", "location.assign('https://example.invalid');", "void 0;"):
+    fails(f"a controller with {injected}", page(f"<script data-diagram-controls>{injected}\n{CONTROLLER}</script>"),
+          "must exactly match template-motion.html")
+
+LINK = "external resource in <link> href"
+passes("a Google Fonts link admits its family",
+       page('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400">'
+            '<style>text { font-family: "Inter Tight", sans-serif; }</style>'))
+for href in ("https://fonts.googleapis.com.evil.test/css2?family=Inter", "https://fonts.googleapis.com/css2.evil?family=Inter",
+             "//fonts.googleapis.com/css2?family=Inter", URL):
+    fails(f"a stylesheet at {href}", page(f'<link rel="stylesheet" href="{href}">'), LINK)
+fails("an unquoted remote link", page("<link rel=stylesheet href=https://evil.example/x.css>"), LINK)
+fails("a remote image", page('<img src="https://evil.example/a.png">'), "external resource in <img> src")
+fails("a remote srcset candidate", page('<img srcset="local.png 1x, https://evil.example/r.png 2x">'),
+      "external resource in <img> srcset")
+fails("a remote src on any element", page('<input type="image" src="//evil.example/a.png">'), "<input> src")
+fails("@import", styled("@import 'https://evil.example/a.css';"), "CSS @import")
+for css in (".x { background: url(//evil.example/x.png) }", ".x { background: url(https\\3a //evil.example/x) }"):
+    fails(f"css {css}", styled(css), "non-fragment CSS url()")
+passes("a fragment url", styled(".x { fill: url(#mark) }"))
+for case, markup, phrase in (
+    ("an event handler", '<div onclick="alert(1)"></div>', "onclick on <div>"),
+    ("a javascript url", '<iframe src="javascript:alert(1)"></iframe>', "src on <iframe>"),
+    ("a javascript url with a tab", '<iframe src="jav&#9;ascript:alert(1)"></iframe>', "src on <iframe>"),
+    ("a base href", '<base href="https://evil.example/">', "href on <base>"),
+    ("srcdoc", '<iframe srcdoc="x"></iframe>', "srcdoc on <iframe>"),
+):
+    fails(case, page(markup), f"executable attribute {phrase}")
+
+# --- Paper Mono's one file --------------------------------------------------
+
+REFUSED = "non-fragment CSS url()"
+passes("Paper Mono's own face", styled(FACE + " text { font-family: 'Paper Mono', monospace }"))
+passes("the URL unquoted", styled(f"@font-face {{ font-family: Paper Mono; src: url({URL}) }}"))
+for case, css in (
+    ("another path", FACE.replace("@v1.000", "@v2.000")),
+    ("another host", FACE.replace("cdn.jsdelivr.net", "cdn.jsdelivr.net.evil.test")),
+    ("another family", FACE.replace("'Paper Mono'", "'Paper Sans'")),
+    ("a query added", FACE.replace(".woff2\"", ".woff2?x=1\"")),
+    ("a space inside the quotes", FACE.replace(".woff2\"", ".woff2 \"")),
+    ("background", f".x {{ background: url(\"{URL}\") }}"),
+    ("background inside the face", f"@font-face {{ font-family: 'Paper Mono'; background: url(\"{URL}\") }}"),
+    ("a commented-out family", f"@font-face {{ /* font-family: 'Paper Mono'; */ src: url(\"{URL}\") }}"),
+):
+    fails(f"the URL: {case}", styled(css), REFUSED)
+fails("the URL in a style attribute", page(f"<div style=\"background: url('{URL}')\"></div>"), REFUSED)
+
+# --- fonts and colours ------------------------------------------------------
+
+UNSUPPORTED = "unsupported font family: "
+for case, stack, words in (
+    ("Japanese sans", "'IBM Plex Sans', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif", "\u8a8d\u8a3c"),
+    ("Japanese mono", "'Paper Mono', 'Noto Sans Mono CJK JP', monospace", "\u8a8d\u8a3c"),
+    ("Korean sans", "'IBM Plex Sans', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif", "\uc778\uc99d"),
+    ("Korean mono", "'Paper Mono', 'Noto Sans Mono CJK KR', monospace", "\ud3ec\ud2b8"),
+    ("Simplified Chinese", "'IBM Plex Sans', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif", "\u8ba4\u8bc1"),
+    ("Simplified Chinese mono", "'Paper Mono', 'Noto Sans Mono CJK SC', monospace", "\u7aef\u53e3"),
+    ("Traditional Chinese", "'IBM Plex Sans', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif", "\u8a8d\u8b49"),
+):
+    passes(f"a {case} stack in an attribute", lettered(stack, words))
+    passes(f"a {case} stack in CSS", styled(f"text {{ font-family: {stack.replace(chr(39), chr(34))} }}"))
+for face in ("Unapproved Sans", "Yu Gothic UI", "Malgun Gothic Semilight"):
+    fails(f"the face {face}", styled(f'text {{ font-family: "{face}", sans-serif; }}'), UNSUPPORTED + face)
+
+PLEX = UNSUPPORTED + "IBM Plex Mono"
+CYRILLIC = "'Paper Mono', 'IBM Plex Mono', monospace"
+passes("IBM Plex Mono behind Paper Mono for Cyrillic", lettered(CYRILLIC, "\u043f\u043e\u0440\u0442"))
+fails("IBM Plex Mono with no Cyrillic", lettered(CYRILLIC), PLEX)
+fails("IBM Plex Mono first", lettered("'IBM Plex Mono', monospace", "\u043f\u043e\u0440\u0442"), PLEX)
+fails("IBM Plex Mono in a font token", styled(":root { --font-mono: 'IBM Plex Mono', monospace }"), PLEX)
+passes("a font token may list local fallbacks", styled(":root { --font-mono: 'Paper Mono', Menlo, monospace }"))
+fails("linking IBM Plex Mono does not admit it",
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono">' + lettered("IBM Plex Mono"),
+      PLEX)
+
+fails("a colour off the palette", styled(".x { fill: #123456 }"), "not in the style-guide palette")
+fails("pure black", styled(".x { fill: #000 }"), "pure black #000")
+fails("black as rgb()", styled(".x { fill: rgb(0, 0, 0) }"), "pure black rgb")
+fails("a tint of no palette colour", styled(".x { fill: rgba(1, 2, 3, .5) }"), "not derived from")
+
+# --- icons the builder makes ------------------------------------------------
+
+icons = importlib.import_module("build-icons")
+for source, icon in (("tabler", icons.normalize_tabler("<svg><path/></svg>")),
+                     ("simple", icons.normalize_simple("<svg><path/></svg>")),
+                     ("url", icons.normalize_url('<svg viewBox="0 0 24 24"><path/></svg>')),
+                     ("devicon", icons.normalize_devicon("<svg><path/></svg>")),
+                     ("logz", icons.normalize_logz("<svg><path/></svg>"))):
+    passes(f"a {source} icon", svg(extra=icon))
+
+# --- the command, run in a copy of the project ------------------------------
+
+with tempfile.TemporaryDirectory() as folder:
+    project = Path(folder)
+    for part in ("scripts", "skills/inkline/assets", "skills/inkline/references"):
+        (project / part).mkdir(parents=True)
+    for part in ("scripts/lint-skin.py", "scripts/verify-motion.py", "scripts/chartcheck.py",
+                 "skills/inkline/references/style-guide.md", "skills/inkline/assets/template-motion.html"):
+        shutil.copy2(cc.ROOT / part, project / part)
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-I", "-B", str(project / "scripts/lint-skin.py"), *args],
+                              capture_output=True, text=True, encoding="utf-8")
+
+    guide = project / "skills/inkline/references/style-guide.md"
+    before = guide.read_text(encoding="utf-8")
+    branded = before.replace("| `title` | Fraunces |", "| `title` | Inter Tight |", 1)
+    t.holds("the guide has a title row to customise", branded != before)
+    guide.write_text(branded, encoding="utf-8")
+    brand = project / "brand.html"
+    brand.write_text(svg(slug="brand", extra='<text style="font-family: Inter Tight;">Brand</text>'), encoding="utf-8")
+    result = run(str(brand))
+    t.holds("a family added to the style guide is allowed", result.returncode == 0, result.stdout + result.stderr)
+
+    assets = project / "skills/inkline/assets"
+    (project / "scripts/lint-skin-baseline.txt").write_text("# old\nexample-baseline.html\n", encoding="utf-8")
+    (assets / "example-baseline.html").write_text('<svg style="color: #123456"></svg>\n', encoding="utf-8")
+    (assets / "template.html").write_text('<img src="https://evil.example/t.png">\n' + svg(slug="[diagram-slug]"),
+                                          encoding="utf-8")
+    result = run("--all", "--baseline")
+    out = result.stdout
+    t.holds("--all --baseline finds things", result.returncode == 1, out + result.stderr)
+    t.holds("a baseline file still needs names", 'must carry role="img"' in out, out)
+    t.holds("a baseline file keeps its visual exemption", "#123456" not in out, out)
+    t.holds("--all reads templates", "external resource in <img> src" in out, out)
+    t.holds("template placeholders are allowed", "placeholder" not in out, out)
+    t.holds("the summary counts what was skipped", "1 skipped" in out, out)
+    t.holds("--quiet prints one line", len(run("--all", "--quiet").stdout.splitlines()) == 1)
+    absent = run(str(project / "absent.html"))
+    t.holds("a missing file is a finding", absent.returncode == 1 and "read-error" in absent.stdout, absent.stdout)
+    t.holds("no files and no --all exits 2", run().returncode == 2)
+    t.holds("files and --all exits 2", run("--all", str(brand)).returncode == 2)
+
+sys.exit(t.done())

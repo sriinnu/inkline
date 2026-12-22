@@ -1,65 +1,53 @@
-# UML Class Diagram
+# UML class
 
-**Best for:** the static structure of an object model — classes, what they own, what they inherit, and what they merely depend on. The distinguishing content is the **operations compartment** and the **typed relationship vocabulary** (the arrowheads carry meaning). ER cannot express either — use this type only when operations or the inheritance/composition vocabulary are the point of the diagram, and `type-er.md` when the story is entities and cardinality.
+**Best for:** the static structure of a few classes or interfaces: what inherits from what, what owns what, and which methods matter. Suits an object model: inheritance, composition, cardinality and typed operations.
 
-**Other UML diagrams — route elsewhere.** UML is a family; only the class diagram gets its own grammar here:
+**Not this type:**
 
-| UML diagram | Use instead |
-|---|---|
-| Sequence | [type-sequence.md](type-sequence.md) |
-| State machine | [type-state.md](type-state.md) |
-| Component | [type-architecture.md](type-architecture.md) |
-| Deployment | [type-architecture.md](type-architecture.md) |
-| Activity | [type-swimlane.md](type-swimlane.md) or [type-flowchart.md](type-flowchart.md) |
-| Conceptual / domain ER | [type-er.md](type-er.md) |
+- Tables, keys and indexes: `type-db-schema.md`.
+- Entities and cardinality without behaviour: `type-er.md`.
+- Calls between objects over time: `type-sequence.md`.
+- The life of one object: `type-state.md`.
+- Running services: `type-architecture.md`. Where they run: `type-deployment.md`.
+- Activities and decisions: `type-flowchart.md` or `type-swimlane.md`.
 
-## Layout conventions
+## Class box
 
-- Each class is a **single box** (`rx=6`), divided by full-width hairlines into up to three compartments. Compartment heights follow content — never pad to a uniform height.
-  1. **Name** — class name in the `node-name` role, 12px, weight 600, **centered**. An interface carries an `eyebrow`-role 8px `«interface»` stereotype line above the name. An abstract class sets the name in *italic*.
-  2. **Attributes** — one line each, `sublabel` role 9px, left-aligned: `+ name: Type`. Visibility markers: `+` public, `-` private, `#` protected.
-  3. **Operations** — one line each, `sublabel` role 9px, left-aligned: `+ method(arg): Return`.
-  Omit a compartment entirely when a class has no members in it (an interface with no attributes skips that compartment).
-- Attribute/operation lines are a single combined string, not the two-column field/type layout ER uses — that visual distinction keeps the two types from reading the same.
-- Accent is reserved for the class being implemented or extended (the focal type) — accent-tint fill, accent stroke. Its inbound inheritance/realization edges count as **one** additional accent element (treated as a group), for 2 accent elements total per diagram.
+Radius 6, up to three compartments:
 
-## Relationship vocabulary
+1. Name, 12px semibold, centred. An interface has `«interface»` in 8px above it. An abstract name is italic.
+2. Attributes, 9px mono, left aligned.
+3. Operations, same style.
 
-Define every marker used in `<defs>` and show all six in the legend, even the ones not used in the diagram body — the legend is this type's complete grammar reference.
+Mark visibility with `+`, `-` and `#`. Leave out an empty compartment. Show only the members the reader needs, five at most per compartment, then a `…` line.
 
-| Relationship | Line | Ending (at the target/owner end) |
+## Relationships
+
+| Relationship | Line | End |
 |---|---|---|
-| Inheritance (`extends`) | solid | large **hollow triangle** — `paper` fill, `ink` stroke |
-| Realization (`implements`) | dashed `5,4` | same hollow triangle |
-| Composition (owns, cascades) | solid | **filled diamond** at the OWNER end, `ink` fill |
-| Aggregation (has, independent) | solid | **hollow diamond** at the OWNER end |
-| Association | solid | plain open arrowhead, multiplicity at BOTH ends |
-| Dependency (uses) | dashed `4,3` | plain open arrowhead |
+| Inheritance | solid | hollow triangle at the parent |
+| Realisation | dashed `5,4` | hollow triangle at the interface |
+| Composition | solid | filled diamond at the owner |
+| Aggregation | solid | hollow diamond at the owner |
+| Association | solid | open arrow if one way. Multiplicity at both ends |
+| Dependency | dashed `4,3` | open arrow |
 
-Multiplicities (`1`, `0..*`, `1..*`) sit in the `arrow-label` role at 8px, 10–12px off the box edge, on an opaque mask over the line — same convention as ER cardinality labels.
+The triangle is `{paper}` filled with an ink stroke. Markers: `uml-triangle`, `uml-diamond-filled`, `uml-diamond-hollow`, `uml-open`. Multiplicity is 8px mono, 10 to 12px off the line. The legend shows all six line styles, so readers need not know UML.
 
-## Connector rules
+Accent one focal class. Its `{accent-tint}` box and the inheritance or realisation lines coming into it count as one of the two accent elements.
 
-All six SKILL.md §6 connector rules apply in full — orthogonal rounded elbows (`r=8`), no diagonals, bridge/hop for unavoidable crossings, fanned attach points ≥12px apart when several relationships share an edge, masked labels with the 6–10px gap, connectors drawn before boxes. Prefer laying classes out so relationships resolve to straight lines or single-elbow routes; a class diagram with every edge bridging is over budget — split by package instead.
+## Budget
 
-## Complexity budget
-
-Max 7 classes, max 8 relationships, max 5 members per compartment (overflow becomes a `sublabel`-role `…` line), max 2 accent elements. Over budget → split by package.
-
-Seven is the ceiling rather than the target. Three compartments per box makes a class diagram dense fast, so treat 4–5 classes as the normal size; the shipped example uses all seven only because it doubles as the legend for the full relationship vocabulary.
+7 classes (4 or 5 reads best), 8 relationships, 5 members per compartment.
 
 ## Anti-patterns
 
-- Getters and setters listed as operations — they're noise; show behavior that matters.
-- Every attribute and method dumped in — a class diagram is an argument, not a header file.
-- Composition and aggregation used interchangeably — the filled diamond means the part dies with the whole. Say so, or use the hollow diamond.
-- Association arrows with no multiplicity.
-- Drawing a class diagram when there's no inheritance and no operations — that's ER.
-- Stereotype guillemets on everything, not just the interfaces/abstracts that need them.
-- Boxes padded to equal height.
+- Every field and getter copied from the source.
+- Composition used where the part outlives the whole.
+- Inheritance lines that cross. Reorder the children.
 
 ## Examples
 
-- `assets/example-uml-class.html` — minimal light
-- `assets/example-uml-class-dark.html` — minimal dark
-- `assets/example-uml-class-full.html` — full editorial
+- `assets/example-uml-class.html`: minimal light
+- `assets/example-uml-class-dark.html`: minimal dark
+- `assets/example-uml-class-full.html`: full editorial

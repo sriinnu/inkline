@@ -2,21 +2,21 @@
 
 Semantic patterns describe **what a system does**; the 58 visual types describe **how information is arranged**. Choose a pattern first when behavior, state, enforcement, or risk is load-bearing, then use its nearest visual type as the layout grammar. If no pattern matches, choose a visual type directly.
 
-Use one primary pattern per figure. A second pattern may supply at most one supporting primitive; if both need full treatment, split overview and detail. Labels and outcomes must remain complete in a static frame.
+A figure has one primary pattern. It may borrow one primitive from a second; if both need their full grammar, draw an overview and a detail. The static frame must show every label and outcome.
 
 ## Routing table
 
 | The reader must understand… | Semantic pattern | Nearest visual type |
 |---|---|---|
-| Many arrivals competing for finite service capacity | **Fan-in queue / bottleneck** | Data flow |
-| Repeated questions, inputs, controls, and outputs across stages | **Stage framework with semantic slots** | Process |
-| A loose conversation becoming a durable structured record | **Unstructured input → structured artifact** | Data flow |
-| Why two policy decisions differ and where they first diverge | **Paired policy-evaluation traces** | Flowchart |
-| Which routes cross a trust boundary and which routes are blocked | **Secure paved road** | Architecture |
-| Which controls apply at each enforcement surface | **Governance / control catalog** | Layer stack |
-| How defenses reduce risk and what risk remains | **Compensating security layers** | Layer stack |
-| Which sub-elements a system decomposes into, each independently citable and traced to its implementation | **Traceable block decomposition** | Tree |
-| How one subject progresses through phases, waits, retries, cancellation, and terminal outcomes | **Lifecycle phase map** | State Machine |
+| Why work waits when many sources feed one limited server | **Fan-in queue / bottleneck** | Data flow |
+| What goes into and comes out of each stage, asked the same way | **Stage framework with semantic slots** | Process |
+| How loose talk turns into a record you can rely on | **Unstructured input → structured artifact** | Data flow |
+| Which rule first makes two similar requests end differently | **Paired policy-evaluation traces** | Flowchart |
+| What may cross a trust boundary and what is stopped there | **Secure paved road** | Architecture |
+| Where each control is enforced | **Governance / control catalog** | Layer stack |
+| What each defence catches, and what still gets through | **Compensating security layers** | Layer stack |
+| What a system is made of, with an ID and code path for each part | **Traceable block decomposition** | Tree |
+| Where one thing is in its life, including waits, retries and endings | **Lifecycle phase map** | State Machine |
 | How a model moves from data to predictions on separate training and serving paths, gated and retrained | **ML training / serving pipeline** | Data flow |
 | What an LLM is given at query time and where its answer's sources come from | **RAG pipeline** | Data flow |
 | How an agent cycles plan → act → observe, what it can call, and what stops it | **Agent loop** | Loop |
@@ -46,131 +46,131 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 
 ## 1. Fan-in queue / bottleneck
 
-**Selection triggers:** Several producers converge on one reviewer, service, gate, or constrained resource; the story depends on arrival rate, queue depth, wait, capacity, or backpressure.
+**Selection triggers:** One checker, service or gate receives work from several places, and the point is that it cannot keep up: arrivals, backlog, waiting, backpressure.
 
-**Required primitives:** Distinct sources; fanned ingress; an ordered queue with visible slots and count; a capacity/service-rate label; one constrained service point; admitted and deferred/rejected outcomes. Label units (`8/hour`, `3 slots`), not just “high.”
+**Required primitives:** The sources, drawn apart; their separate arrows into the queue; queue slots in order, with a count; the service rate; the one constrained point; what gets through and what is deferred or rejected. Give units (`8/hour`, `3 slots`), never "high".
 
-**Complexity budget:** ≤5 sources, ≤5 queue slots, one bottleneck, two outcomes, and ≤9 primary nodes. Aggregate excess sources as a named cohort.
+**Complexity budget:** At most 9 primary nodes: up to 5 sources, up to 5 queue slots, one bottleneck, two outcomes. Group extra sources into one named cohort.
 
-**Anti-patterns:** Equal-width pipeline that hides contention; arrows merged before they can be traced; capacity implied only by box size; decorative pile-up; animation that changes item order; red alone meaning overloaded.
+**Anti-patterns:** An evenly spaced pipeline that hides the contention. Arrows joined before you can trace them. Capacity shown only by box size. A pile drawn for decoration. Motion that reorders items. Overload signalled by red alone.
 
-**Static fallback:** Show the representative final queue, numeric count/capacity, bottleneck label, and both outcome paths. A still must reveal why work waits.
+**Static fallback:** The queue at a typical moment, with count against capacity, the named bottleneck and both exits. A screenshot must explain why work waits.
 
-**Nearest visual type:** **Data flow** by default; use **Process** when service stages, rather than sources, dominate.
+**Nearest visual type:** **Data flow**; **Process** when the service stages matter more than the sources.
 
 ## 2. Stage framework with semantic slots
 
-**Selection triggers:** A lifecycle or operating model repeats the same semantic questions across stages, commonly Question, Input, Governance, and Output. Cross-stage comparability matters more than message timing.
+**Selection triggers:** Each stage of a lifecycle or operating model answers the same questions, usually Question, Input, Governance and Output, and the reader compares across stages. Message timing is not the point.
 
-**Required primitives:** Ordered stage headers; a consistent slot grid; explicit empty/not-applicable slots; stage-to-stage handoff; stable slot labels; one primary output per stage. Preserve slot order in every stage.
+**Required primitives:** Stage headers in order; one slot grid with the same labelled rows in the same order everywhere; a handoff between stages; one main output per stage; an explicit entry for empty or not-applicable slots.
 
-**Complexity budget:** 3–6 stages, 3–4 slot kinds, ≤20 populated cells, ≤2 lines per cell. Split detail when a cell needs prose.
+**Complexity budget:** 3–6 stages, 3–4 slot kinds, at most 20 filled cells, at most 2 lines a cell. A cell that needs prose belongs in a detail figure.
 
-**Anti-patterns:** Each stage invents a different internal layout; slot meaning encoded by position with no labels; fake precision from dozens of cells; confusing stage order with ownership lanes; shrinking text to keep one canvas.
+**Anti-patterns:** A new internal layout per stage. Slots identified by position only. Dozens of cells that claim more precision than you have. Stages confused with owners. Smaller type to fit one canvas.
 
-**Static fallback:** Render the full stage × slot matrix with handoffs and explicit `—` or `Not applicable` entries. Do not depend on staged reveal to teach the schema.
+**Static fallback:** The whole stage-by-slot matrix with its handoffs, using `—` or `Not applicable` for gaps. Nobody should need a reveal to learn the structure.
 
-**Nearest visual type:** **Process**; use **Swimlane** only when the repeated rows represent owners rather than semantic slots.
+**Nearest visual type:** **Process**; **Swimlane** only if the repeated rows are owners.
 
 ## 3. Unstructured input → structured artifact
 
-**Selection triggers:** Dialogue, notes, prompts, or a rambling request are elicited, normalized, and written into a durable brief, ticket, record, schema, or other structured artifact.
+**Selection triggers:** Talk, notes or a rambling request are questioned, tidied and written down as a brief, ticket, record or schema.
 
-**Required primitives:** Source utterance(s); clarifying questions; extracted field/value pairs; a named transformation; the durable artifact boundary; provenance links from representative statements to fields; missing/unknown state.
+**Required primitives:** A real excerpt of the source; the clarifying questions; the fields pulled out, with values; a named step that does the work; a clear boundary around the artifact; lines tracing a few statements to their fields; a visible mark for unknown values.
 
-**Complexity budget:** ≤4 exchanges, ≤6 artifact fields, one transformation, and ≤3 provenance links. Show representative content, not a transcript.
+**Complexity budget:** At most 4 exchanges, 6 fields, one transformation and 3 provenance links. Quote samples, not the transcript.
 
-**Anti-patterns:** “AI magic” sparkle between two boxes; artifact shown as another chat bubble; fields appearing without sources; inventing certainty for missing facts; typing animation as the only readable copy.
+**Anti-patterns:** A sparkle between two boxes standing in for the work. The result drawn as one more chat bubble. Fields with no source. Confident values for things nobody said. Text readable only while it types itself.
 
-**Static fallback:** Show a short source excerpt beside the completed labeled artifact, with at least one provenance mapping and any unknown fields visible.
+**Static fallback:** The excerpt beside the finished, labelled artifact, with at least one trace line and the unknown fields showing.
 
-**Nearest visual type:** **Data flow**; use **Process** when elicitation has several ordered gates.
+**Nearest visual type:** **Data flow**; **Process** when the questioning has several ordered gates.
 
 ## 4. Paired policy-evaluation traces
 
-**Selection triggers:** Two otherwise similar requests reach different outcomes; the reader needs rule-by-rule `PASS`, `FAIL`, `SKIPPED`, or `NOT REACHED` state and the first divergence.
+**Selection triggers:** Two near-identical requests get different answers, and the reader needs each rule's result and the first place they part.
 
-**Required primitives:** The same ordered rules on both traces; explicit status text plus symbol/shape; inputs that differ; final outcomes; a labeled first-divergence marker; a distinction between `SKIPPED` (applicable flow intentionally bypassed) and `NOT REACHED` (evaluation stopped earlier).
+**Required primitives:** Both traces run the same rules in the same order. Each cell says `PASS`, `FAIL`, `SKIPPED` or `NOT REACHED` in words, with a symbol or shape. `SKIPPED` means an applicable rule was bypassed on purpose; `NOT REACHED` means evaluation had already stopped. Show the differing inputs, a label on the first divergence and each final outcome.
 
-**Complexity budget:** Exactly 2 traces, 3–6 rules, one first divergence, ≤12 status cells, and one outcome per trace. Move rule prose to notes if labels exceed one line.
+**Complexity budget:** Exactly 2 traces, 3–6 rules, at most 12 status cells, one first divergence, one outcome per trace. Rule text longer than a line goes in a note.
 
-**Anti-patterns:** Comparing two independently ordered flows; green/red dots without words; treating skipped and not-reached as synonyms; highlighting every difference; continuing a denied trace as if downstream rules ran.
+**Anti-patterns:** Two flows ordered differently. Coloured dots with no words. `SKIPPED` and `NOT REACHED` used as one. Every difference highlighted. Rules shown running after a trace was denied.
 
-**Static fallback:** Show all rule states and both outcomes at once; use a persistent bracket/line and label for the first divergence.
+**Static fallback:** All states and both outcomes at once, with a fixed bracket or line labelling the divergence.
 
-**Nearest visual type:** **Flowchart** for ordered decision logic; use **Sequence** only when messages between actors and time are also load-bearing.
+**Nearest visual type:** **Flowchart**; **Sequence** only if actors, messages and time also matter.
 
 ## 5. Secure paved road
 
-**Selection triggers:** A supported architecture creates a bounded route from intake/build to deployment; trust boundaries, privileged moments, permitted ingress, forbidden ingress, and approved versus blocked deploy paths are the point.
+**Selection triggers:** There is one supported route from build to deployment, and the story is its trust boundaries: what may enter, what may not, which steps are privileged, and which deploy path is blocked.
 
-**Required primitives:** Labeled trust boundaries; actors and identities; permitted ingress with a positive text label; forbidden ingress terminating at the boundary; approved deployment path; blocked bypass path; privileged gate; isolated runtime; audit destination. Use different line styles and stop symbols in addition to color.
+**Required primitives:** Named trust boundaries; actors and their identities; each allowed entry labelled; each forbidden entry stopping at the boundary; the approved deploy path and the blocked bypass; the privileged gate; the isolated runtime; where audit records go. Tell allowed from blocked by line style and a stop mark as well as colour.
 
-**Complexity budget:** ≤3 trust zones, ≤8 components, ≤10 paths, ≤2 forbidden paths, and one privileged gate. Split control detail into a catalog figure.
+**Complexity budget:** At most 3 trust zones, 8 components, 10 paths, 2 of them forbidden, and one privileged gate. Control detail goes in a catalog figure.
 
-**Anti-patterns:** Dashed box called “security” with no route semantics; forbidden arrow crossing into the protected zone; secrets or identity implied but unlabeled; every component styled as trusted; a bypass path that visually rejoins the approved route.
+**Anti-patterns:** A dashed box marked "security" that changes no route. A forbidden arrow that gets inside. Identity or secrets implied but not named. Everything styled as trusted. A bypass that rejoins the approved path.
 
-**Static fallback:** Render every boundary and both permitted/forbidden routes. Blocked paths must visibly stop before entry or deployment.
+**Static fallback:** Every boundary and both kinds of route, with blocked ones visibly ending before entry or deploy.
 
 **Nearest visual type:** **Architecture**.
 
 ## 6. Governance / control catalog
 
-**Selection triggers:** A control inventory must be understood by where it is enforced: authoring, workspace, merge/CI, deploy/runtime, or another named surface. A single checklist would hide those enforcement points.
+**Selection triggers:** The reader needs to know where each control is enforced (authoring, workspace, merge and CI, deploy and runtime, or other named surfaces). A flat checklist would hide that.
 
-**Required primitives:** Enforcement-surface groups; named controls; enforcement actor (`code`, `platform`, `human`); timing (`write`, `merge`, `deploy`, `run`); bypassability or exception route; coverage/gap notation.
+**Required primitives:** One group per enforcement surface; a name for each control; who enforces it (`code`, `platform`, `human`); when (`write`, `merge`, `deploy`, `run`); how it can be bypassed or excepted; where coverage is missing.
 
-**Complexity budget:** 3–5 surfaces, 3–7 controls per surface, ≤24 controls total, and ≤3 attributes per control. Summarize counts only when the item list exists elsewhere.
+**Complexity budget:** 3–5 surfaces with 3–7 controls each, 24 at most, and up to 3 attributes per control. Show counts instead of names only if the list exists elsewhere.
 
-**Anti-patterns:** 35 tiny pills; grouping by vague themes instead of enforcement point; mixing aspirations with enforced controls; icons without control names; claiming defense-in-depth without showing surface coverage.
+**Anti-patterns:** Thirty-odd tiny pills. Vague themes instead of places of enforcement. Wishes mixed with enforced controls. Unnamed icons. "Defence in depth" with no coverage shown.
 
-**Static fallback:** Show the complete grouped catalog with surface headers and text labels for actor and enforcement timing; preserve gaps and exceptions.
+**Static fallback:** The full grouped catalog, actor and timing in words, gaps and exceptions included.
 
-**Nearest visual type:** **Layer stack**; use **DP security matrix** when role permissions, not enforcement surfaces, are the dominant comparison.
+**Nearest visual type:** **Layer stack**; **DP security matrix** when the comparison is between roles' permissions.
 
 ## 7. Compensating security layers
 
-**Selection triggers:** No layer is perfect; each defense covers a failure left by the previous layer, and residual risk must visibly narrow, transfer, or remain through the stack.
+**Selection triggers:** Every defence leaks, each layer catches some of what the one before let through, and the reader must see what risk is left.
 
-**Required primitives:** Ordered threat/risk input; named defensive layers; each layer's mitigation; explicit limitation or escape; residual-risk carrier between layers; final residual risk and consequence/response. Use labels or decreasing measures, never area alone.
+**Required primitives:** The incoming threat; the layers in order; what each one stops and what escapes it; the risk carried to the next; the remaining risk at the end and what happens then. State amounts in words or numbers, not by area.
 
-**Complexity budget:** 3–5 layers, one primary risk thread, ≤2 mitigations per layer, and one final residual-risk statement. Split multiple unrelated threats into separate figures.
+**Complexity budget:** 3–5 layers, one main risk thread, at most 2 mitigations per layer, one closing statement of residual risk. Unrelated threats get separate figures.
 
-**Anti-patterns:** Implying the final layer makes risk zero; equal opaque slabs with no propagation; treating audit as prevention; shrinking shapes without numeric or verbal meaning; reversing prevention/detection/recovery order without explanation.
+**Anti-patterns:** A last layer that leaves zero risk. Identical solid slabs with nothing passing through. Audit presented as prevention. Shrinking shapes that stand for no quantity. Prevent, detect and recover reordered without saying why.
 
-**Static fallback:** Show the complete propagation chain: initial risk → mitigation → escaped risk at every layer → final residual risk and response.
+**Static fallback:** The whole chain: first risk, then mitigation and escape at each layer, then residual risk and response.
 
-**Nearest visual type:** **Layer stack**; use **Nested** when containment boundaries, rather than ordered compensation, carry the meaning.
+**Nearest visual type:** **Layer stack**; **Nested** when the story is containment rather than order.
 
 ## 8. Traceable block decomposition
 
-**Selection triggers:** A system or product must decompose into addressable, individually citable sub-elements — each with a stable identifier a reader (or a compliance, audit, or IP record) can point at directly, not a name alone. The reader needs to trace a specific block to its parent, to what it consumes and produces, and to the code that implements it. This describes *structure* (what the system is made of), not a process — for a sequence of actions, choose a pattern that routes to Flowchart or Swimlane instead.
+**Selection triggers:** A system must be broken into parts that can each be cited by an ID, in a review, audit or IP record, and followed to its parent, its inputs and outputs and its code. It shows what the system is made of. A sequence of actions belongs to Flowchart or Swimlane.
 
-**Required primitives:** A stable dotted ID per block (e.g. `PAY-001-02`), shown as a compact badge using the existing node-box type-tag chip (SKILL.md §6; markup in [primitives-core.md](primitives-core.md#node-box--full-pattern)) — never as a separate connector-adjacent label. A noun-phrase block name — the structural element itself ("Fraud Screening"), not an action performed on it — in the node's existing name slot. Parent-child structure is Tree's own elbow connector; this pattern adds no new connector semantics or connector labels. At most one short inbound and one short outbound flow-port label per block, in the existing `sublabel` slot, shown only when both fit without crowding the name — omit by default. Every block's full record — inputs, outputs, constraints, assumptions, and an implementation path — lives in `data-block-*` attributes on the node (`data-block-id`, `data-block-parent`, `data-block-name`, and terse `data-block-input` / `-output` / `-constraint` / `-assumption` / `-impl` values) and, for anything longer than a short phrase, in the sidecar registry (see `export-registry.md`) — never as additional visible diagram text.
+**Required primitives:** A dotted ID per block (`GDN-001-02`) in the node's type-tag chip (SKILL.md §6, [primitives-core.md](primitives-core.md#node-box--full-pattern)). A noun-phrase name for the thing itself ("Fraud Screening"). Tree's elbow connectors, unlabelled. In the `sublabel` slot, at most one inbound and one outbound port label, left out unless both fit comfortably. The full record sits in `data-block-id`, `data-block-parent`, `data-block-name` and short `data-block-input`, `-output`, `-constraint`, `-assumption` and `-impl` values. Anything longer goes to the registry file ([export-registry.md](export-registry.md)), not onto the canvas.
 
-**Complexity budget:** Tree's own root+3-tier / 5-per-level caps and the global 9-node ceiling apply as-is — this pattern does not raise them. A hierarchy that needs more splits into a linked set of diagrams, one per subsystem, each independently traceable; the sidecar registry is the layer that reassembles the full graph across files. At most one in/out port-label pair per block when shown at all; constraints and assumptions are never rendered as visible text, only carried in metadata.
+**Complexity budget:** Tree's limits (root plus 3 tiers, 5 per level) and 9 nodes in all. A bigger system becomes one diagram per subsystem, joined through the registry. Constraints and assumptions are never drawn.
 
-**Anti-patterns:** Four-sided ICOM boxes with Input/Control/Output/Mechanism arrows on every side — that is IDEF0's grammar, not this pattern's, and it does not fit Tree's connector rules. Drawing input/output arrows between siblings or cousins — that is a dependency graph's job; route to that type instead if cross-block flow must be drawn. Verb-phrase block names — name the structural element, not an action; if a block is genuinely an activity, it likely belongs in a companion Flowchart or Swimlane diagram, not this tree. An ID badge with no matching `data-block-id`, or a rename not mirrored in the registry. Treating the visible diagram as the complete record — it is a bounded view; the registry is the source of truth for anything not drawn. Labeling the tree connector itself with an ID or name — Tree has no connector-label convention today and this pattern must not invent one.
+**Anti-patterns:** IDEF0 boxes with arrows on all four sides. Data arrows between siblings or cousins (use Dependency graph). Verbs as block names. An ID chip without a matching `data-block-id`, or a rename the registry does not get. Treating the picture as the complete record. Labels on the tree connectors.
 
-**Static fallback:** This pattern has no animated form — it is always static; bespoke interaction (click-to-expand, filter-by-ID) is out of this skill's scope entirely (see ADR 0001). Every ID badge, block name, and any shown port label must be legible in the single rendered frame.
+**Static fallback:** This pattern is never animated, and click-to-expand or filtering is out of scope (ADR 0001). Every ID, name and port label is readable in the one frame.
 
-**Nearest visual type:** **Tree** — Nested's single-chain containment cannot show two children of one parent; Dependency graph permits multi-parent nodes and cycles this pattern must forbid; Architecture's zones are flat, capped at 3, and explicitly route overflow to Swimlane, not to nested grouping.
+**Nearest visual type:** **Tree**. Nested cannot give a parent two children, Dependency graph allows several parents and cycles, and Architecture zones are flat.
 
-**A note on provenance, not a claim of compliance:** "block," noun-phrase naming, and "flow port" are SysML Block Definition Diagram vocabulary, used because this pattern documents structure, the thing SysML's naming convention is for (IDEF0's verb-phrase convention documents *functions* instead — the wrong fit here). This is SysML-*informed* vocabulary applied to Tree's existing layout grammar, not a claim of SysML compliance: no OCL constraints, no XMI interchange, no tool-certified conformance, and no IDEF0 compliance either.
+The words "block" and "flow port" come from SysML block definition diagrams, which name structure. That is borrowed vocabulary only: no SysML compliance, OCL, XMI or IDEF0 is claimed.
 
 ## 9. Lifecycle phase map
 
-**Selection triggers:** One subject advances through a small set of named phases, while waits, retries, cancellation, recovery, and terminal outcomes are as important as the happy path. Use this for the subject's lifecycle, not for messages exchanged between actors.
+**Selection triggers:** One thing moves through named phases, and its waits, retries, cancellation, recovery and endings matter as much as the happy path. For messages between actors, use Sequence.
 
-**Required primitives:** A left-to-right primary phase rail; 4–5 ordered phase states; a separate interruption/recovery band for waits or retries; a separate terminal-outcome band; labeled transitions; distinct terminal state boxes for cancellation and failure when both can occur. Those labeled boxes are sufficient terminal outcomes; optional start/end pseudo-state markers follow the State Machine reference and count toward the transition budget.
+**Required primitives:** A left-to-right rail of 4–5 phases; a separate band for waiting and recovery; a separate band for endings; a label on every transition, including where a retry re-enters; separate boxes for cancelled and failed when both can happen. Start and end markers are optional, follow the State machine reference and count as transitions.
 
-**Complexity budget:** 4–5 primary phases, ≤2 supporting wait/recovery states, ≤2 terminal states, ≤9 states, and ≤10 transitions. Split lifecycle overview from dense guard logic once either ceiling is reached.
+**Complexity budget:** 4–5 primary phases, at most 2 wait or recovery states, at most 2 terminal states, 9 states and 10 transitions overall. Past that, split the overview from the guard logic.
 
-**Anti-patterns:** Actor lifelines or message arrows disguised as phases; a request/response exchange that belongs in Sequence; every guard and event from the underlying implementation; interruption states placed on the primary rail; cancellation and failure collapsed into one color-only state; a retry loop with no labeled re-entry point.
+**Anti-patterns:** Lifelines or messages posing as phases. A request and its reply. Every guard in the code. Interruptions on the main rail. Cancel and failure merged and told apart by colour. A retry with no re-entry point.
 
-**Static fallback:** Show the complete primary rail, every supporting state, both terminal outcomes, and all labeled transitions in one frame. Position and band labels must distinguish progress, interruption/recovery, and termination without relying on color.
+**Static fallback:** The rail, side states, both endings and every transition in one frame. Position and band labels separate progress, interruption and end without colour.
 
-**Nearest visual type:** **State Machine**. Use **Sequence** when actor messages or request timing carry the story; use ordinary **State Machine** without this pattern when dense transition logic and guards matter more than one subject's progress.
+**Nearest visual type:** **State machine**, without this pattern when guards and transition logic are the subject.
 
 ## 10. ML training / serving pipeline
 
@@ -570,7 +570,7 @@ Example: `assets/example-pattern-robot-cell.html`.
 
 ## Composition rules
 
-- The semantic pattern may specialize status, boundary, queue, or propagation primitives; the selected type still owns page axis, connector grammar, spacing, and type-specific limits.
-- Apply the stricter of the pattern budget and visual-type budget. Semantic cells/statuses are not permission to exceed the nine-node overview target.
-- Use stable text for states and outcomes. Color, motion, and position reinforce meaning but never carry it alone.
-- Optional animation is a presentation layer, not another pattern. Load [`animation.md`](animation.md) only when motion is requested or materially clarifies ordered change.
+- A pattern may shape status, boundary, queue and propagation marks. The visual type keeps the axes, connectors, spacing and its own limits.
+- Where the two budgets differ, the stricter one wins. Cells and status marks do not excuse going past nine nodes.
+- Write states and outcomes as words. Colour, motion and position only support them.
+- Animation is optional and is not a pattern. Read [`animation.md`](animation.md) only when motion is asked for or makes an ordered change clearer.

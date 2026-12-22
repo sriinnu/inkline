@@ -28,11 +28,12 @@ ASSETS = ROOT / "skills/inkline/assets"
 # `python -I` (and importlib loading from tests) does not put this script's
 # directory on sys.path, so add it explicitly for the sibling module.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from axonometry import FONT_LINK, FULL, MINIMAL, SKINS, cards_html, f  # noqa: E402
+import pageshell  # noqa: E402
+from axonometry import SKINS, f  # noqa: E402
 
-EYEBROW = "Section · Inkline"
+EYEBROW = "Section"
 SANS = "'IBM Plex Sans', sans-serif"
-MONO = "'IBM Plex Mono', monospace"
+MONO = "'Paper Mono', monospace"
 SERIF = "'Fraunces', serif"
 
 SCALE = 1        # px per unit
@@ -124,7 +125,7 @@ def checkout() -> Section:
                   "stacks above it, the servers dig below. Rooms that share a floor run in parallel, so the "
                   "empty headroom over a short room is slack nobody is spending."),
         cards=[
-            ("Below grade", "coral", "Payments sets the depth of B3",
+            ("Below grade", "accent", "Payments sets the depth of B3",
              ["Inventory and tax finish in 64 and 32 ms", "Payments takes the full 180 ms storey",
               "Speeding up inventory buys nothing"]),
             ("Detail A", "ink", "Fraud score is two thirds of payments",
@@ -416,23 +417,23 @@ def lens_css(slug):
     for i in range(BAYS):
         left = max(0, (i - 1) * 100 // BAYS)
         right = max(0, 100 - (i + 2) * 100 // BAYS)
-        rules.append(f"    .diagram-container:has(.bay-{i}:hover) .bp {{ clip-path: inset(0 {right}% 0 {left}%); }}")
-    return ("\n    .lens-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem;"
-            " flex-wrap: wrap; margin: -0.75rem 0 1rem; font-family: var(--font-mono); font-size: 0.72rem;"
-            " letter-spacing: 0.06em; color: var(--color-muted); }\n"
+        rules.append(f"    .plate:has(.bay-{i}:hover) .bp {{ clip-path: inset(0 {right}% 0 {left}%); }}")
+    return ("    .lens-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem;"
+            " flex-wrap: wrap; margin-top: 16px; font: 400 13px/1.4 var(--font-sans);"
+            " color: var(--color-muted); }\n"
             "    .lens-bar label { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }\n"
             "    .lens-bar input { accent-color: var(--color-accent); width: 1rem; height: 1rem; }\n"
             "    .lens-bar input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }\n"
             "    .bay { cursor: crosshair; }\n"
             + "\n".join(rules) + "\n"
-            "    .frame:has(#" + slug + "-toggle:checked) .bp { clip-path: none; }\n")
+            "    .sheet:has(#" + slug + "-toggle:checked) .bp { clip-path: none; }\n")
 
 
 def lens_bar(slug):
-    return (f'    <div class="lens-bar">\n'
+    return (f'\n    <div class="lens-bar">\n'
             f'      <span>Move across the drawing to see the blueprint.</span>\n'
             f'      <label for="{slug}-toggle"><input type="checkbox" id="{slug}-toggle"> Show the whole blueprint</label>\n'
-            f'    </div>\n\n')
+            f'    </div>')
 
 
 def render_all() -> dict[Path, str]:
@@ -442,16 +443,14 @@ def render_all() -> dict[Path, str]:
         sec = checkout()
         slug = sec.slug + variant
         body, vh = build_svg(sec, skin, blueprint, slug)
+        extra = {}
         if variant == "-full":
-            html = FULL.format(eyebrow=EYEBROW, title=sec.title, font=FONT_LINK, slug=slug, desc=sec.desc, vh=vh,
-                               body=body, subtitle=sec.subtitle, cards=cards_html(sec.cards), footer=sec.footer)
-        else:
-            sk = SKINS[skin]
-            html = MINIMAL.format(eyebrow=EYEBROW, title=sec.title, font=FONT_LINK, slug=slug, desc=sec.desc, vh=vh,
-                                  body=body, **{k: sk[k] for k in ("paper", "ink", "muted", "accent")})
-            if blueprint:
-                html = html.replace("  </style>", lens_css(slug) + "  </style>", 1)
-                html = html.replace('    <div class="diagram-container">', lens_bar(slug) + '    <div class="diagram-container">', 1)
+            extra = dict(lede=sec.subtitle, remarks=pageshell.remarks(sec.cards), colophon=[sec.footer, "drawn with Inkline"])
+        elif skin == "dark":
+            extra = dict(tokens={f"--color-{k}": SKINS[skin][k] for k in ("paper", "ink", "muted", "accent")})
+        elif blueprint:
+            extra = dict(css=lens_css(slug), after=lens_bar(slug))
+        html = pageshell.page(kicker=EYEBROW, title=sec.title, figure=pageshell.figure(slug, sec.title, sec.desc, vh, body), **extra)
         files[ASSETS / f"example-{slug}.html"] = html
     return files
 

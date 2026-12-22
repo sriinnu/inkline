@@ -1,30 +1,37 @@
-# State Machine
+# State machine
 
-**Best for:** finite state logic — order status, auth state, connection lifecycle, form wizard, job queue status — and the [`Lifecycle phase map`](semantic-patterns.md#9-lifecycle-phase-map) pattern when one subject's progress, waits, retries, cancellation, and outcomes are the story.
+**Best for:** the statuses one thing can be in and what moves it between them: the lifecycle of an order, a document, a connection, a queued job with retries or a multi-step wizard. A finite state machine. Suits order status, form logic, auth sessions and queue items.
 
-## Routing distinctions
+**Not this type:**
 
-- Use **Sequence** for time-ordered messages between actors, including request/message lifecycles.
-- Use ordinary **State Machine** for dense transition logic where events, guards, and legal transitions dominate.
-- Use the **Lifecycle phase map** semantic pattern for one subject moving through 4–5 primary phases with separate wait/recovery and terminal-outcome bands.
+- Messages between several parties: `type-sequence.md`.
+- Steps and decisions of a procedure: `type-flowchart.md`.
+- A cycle of work feeding a shared store: `type-loop.md`.
 
-## Layout conventions
-- States are rounded rectangles (`rx=8`), labeled in the `node-name` role.
-- **Start**: filled ink dot (`r=6`). **End**: ringed dot (outer `r=8` outline, inner filled `r=5`).
-- Transitions: curved arrows labeled in the `arrow-label` role as `event [guard] / action` (omit sections you don't need).
-- Self-loops curve above the state.
-- Orient along the dominant flow direction (left→right or top→down); rearrange before crossing transitions.
-- Accent on the state the reader should notice — typically the error state, or "happy completion".
+## Marks
+
+| Mark | Drawing |
+|---|---|
+| State | radius 8 box, tagged `STATE`, name and a short sublabel |
+| Start | filled `{ink}` dot, radius 6 |
+| End | ring of radius 8 around a dot of radius 5 |
+| Transition | arrow labelled `event [guard] / action`, as much of it as applies |
+
+Main transitions run straight along the reading direction. A return path or self-loop arcs above, dashed `5,4`, so it reads as going back. Accent the transition that matters most, or its target.
+
+If there are more than twice as many transitions as states, split the machine. For "any state can fail", write `* → Error on timeout` as a note instead of drawing every line.
+
+## Lifecycle
+
+A lifecycle with four or five phases can group its states into bands such as wait and recovery, primary phases and terminal outcomes. See `semantic-patterns.md#9-lifecycle-phase-map`.
 
 ## Anti-patterns
-- More transitions than states × 2 → likely two state machines.
-- "From any state" transitions drawn from every state — use a single annotation (`* → Error on timeout`) instead.
-- Unlabeled transitions (the whole point is *what triggers this*).
+
+- A state named for an action ("Sending email"). States are conditions that hold.
+- No start, or a dead state that is not marked as an end.
+- Guards that overlap, so two transitions could both fire.
 
 ## Examples
-- `assets/example-state.html` — minimal light
-- `assets/example-state-dark.html` — minimal dark
-- `assets/example-state-full.html` — full editorial
-- `assets/example-state-lifecycle.html` — lifecycle phase map, minimal light
-- `assets/example-state-lifecycle-dark.html` — lifecycle phase map, minimal dark
-- `assets/example-state-lifecycle-full.html` — lifecycle phase map, full editorial
+
+- `assets/example-state.html`, `-dark`, `-full`: draft to archived
+- `assets/example-state-lifecycle.html`, `-dark`, `-full`: the phase map

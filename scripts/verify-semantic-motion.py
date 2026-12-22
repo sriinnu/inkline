@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Verify semantic-pattern routing and the animated example contract.
+"""Check that semantic patterns are documented and routed, and that the worked
+animated example (two policy traces) tells its story with or without motion.
 
-Uses only the Python standard library and never executes example JavaScript.
+Usage: python3 scripts/verify-semantic-motion.py [--markdown-only | --example-only]
+Exit: 0 clean, 1 findings, 2 usage or a file that cannot be read.
 """
-
 from __future__ import annotations
 
 import argparse
 import datetime
+import importlib
 import os
 import re
 import shutil
@@ -15,22 +17,28 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chartcheck as cc
 
-ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / "skills/inkline/SKILL.md"
-GIT_ROOT = ROOT
-PATTERNS = ROOT / "skills/inkline/references/semantic-patterns.md"
-ANIMATION = ROOT / "skills/inkline/references/animation.md"
-CATALOG = ROOT / "skills/inkline/references/catalog.md"
-EXAMPLE = ROOT / "skills/inkline/assets/example-policy-trace-animated.html"
-ADR_0002 = ROOT / "docs/adr/0002-semantic-patterns-do-not-expand-the-taxonomy.md"
+motion = importlib.import_module("verify-motion")
+skin = importlib.import_module("lint-skin")
+
+SKILL_DIR = cc.ROOT / "skills/inkline"
+SKILL = SKILL_DIR / "SKILL.md"
+PATTERNS = SKILL_DIR / "references/semantic-patterns.md"
+ANIMATION = SKILL_DIR / "references/animation.md"
+CATALOG = SKILL_DIR / "references/catalog.md"
+EXAMPLE = cc.EXAMPLES / "example-policy-trace-animated.html"
+ADR_0002 = cc.ROOT / "docs/adr/0002-semantic-patterns-do-not-expand-the-taxonomy.md"
+GIT_ROOT = cc.ROOT
+
 MAX_SKILL_BYTES = 40_000
 VISUAL_TYPE_COUNT = 58
 
+# In the order of the numbered sections of semantic-patterns.md.
 PATTERN_NAMES = (
     "Fan-in queue / bottleneck",
     "Stage framework with semantic slots",
@@ -68,543 +76,249 @@ PATTERN_NAMES = (
     "Digital twin sync",
     "Robot cell layout",
 )
-PATTERN_FIELDS = (
-    "Selection triggers:",
-    "Required primitives:",
-    "Complexity budget:",
-    "Anti-patterns:",
-    "Static fallback:",
-    "Nearest visual type:",
-)
-MOTION_MODES = ("none", "reveal", "step", "loop")
-MOTION_PRIMITIVES = (
-    "Path draw",
-    "Staggered reveal",
-    "Queue counter",
-    "Typing / field population",
-    "Policy evaluation",
-    "Flow token",
-    "Containment",
-    "Audit append",
-)
-CONTROL_ACTIONS = {"play", "pause", "replay", "prev", "next"}
+PATTERN_FIELDS = ("Selection triggers", "Required primitives", "Complexity budget",
+                  "Anti-patterns", "Static fallback", "Nearest visual type")
+MOTION_PRIMITIVES = ("Path draw", "Staggered reveal", "Queue counter", "Typing / field population",
+                     "Policy evaluation", "Flow token", "Containment", "Audit append")
+ANIMATION_TERMS = ("prefers-reduced-motion", "CSS-only", "inline JavaScript",
+                   "Play, Pause, Replay, Previous, and Next", "deterministic", "static",
+                   "color-only", "screenshot", "export")
+
+EXAMPLE_STEPS = [1, 2, 3, 4, 5]
+# The states a trace can be in, each of which must be written out in the drawing.
+TRACE_STATES = ("PASS", "FAIL", "SKIPPED", "NOT REACHED", "FIRST DIVERGENCE")
+
+_NUMBER_WORDS = ("one two three four five six seven eight nine ten eleven twelve thirteen "
+                 "fourteen fifteen sixteen seventeen eighteen nineteen twenty").split()
 
 
-def is_approved_google_fonts_stylesheet(value: str) -> bool:
-    try:
-        parsed = urlparse(value)
-        port = parsed.port
-    except ValueError:
-        return False
-    return (
-        parsed.scheme.casefold() == "https"
-        and parsed.hostname is not None
-        and parsed.hostname.casefold() == "fonts.googleapis.com"
-        and port in (None, 443)
-        and parsed.path == "/css2"
-        and not parsed.fragment
-        and any(
-            family.strip()
-            for family in parse_qs(parsed.query, keep_blank_values=True).get("family", [])
-        )
-    )
+# --- the documents ----------------------------------------------------------
 
-
-class ContractParser(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.ids: list[str] = []
-        self.controls: set[str] = set()
-        self.motion_roots: list[dict[str, str]] = []
-        self.motion_items: list[dict[str, str]] = []
-        self.statuses: list[dict[str, str]] = []
-        self.scripts: list[dict[str, str]] = []
-        self.remote_assets: list[tuple[str, str]] = []
-        self.trace_connectors: list[dict[str, str]] = []
-        self.trace_b_terminals: list[dict[str, str]] = []
-        self.trace_b_not_reached: list[dict[str, str]] = []
-        self.trace_b_outcomes: list[dict[str, str]] = []
-        self.svg_lines: list[dict[str, str]] = []
-        self.noscript_count = 0
-        self.svgs: list[dict[str, object]] = []
-        self._svg_depth = 0
-        self._current_svg: dict[str, object] | None = None
-        self._capture: str | None = None
-
-    def handle_starttag(
-        self, tag: str, attrs: list[tuple[str, str | None]]
-    ) -> None:
-        data = {name.casefold(): value or "" for name, value in attrs}
-        if data.get("id"):
-            self.ids.append(data["id"])
-        if "data-motion-root" in data:
-            self.motion_roots.append(data)
-        if "data-motion-item" in data:
-            self.motion_items.append(data)
-        if data.get("data-motion-action"):
-            self.controls.add(data["data-motion-action"])
-        if data.get("role") == "status":
-            self.statuses.append(data)
-        if tag == "script":
-            self.scripts.append(data)
-        if tag == "noscript":
-            self.noscript_count += 1
-        if data.get("data-trace-connector") == "trace-b":
-            self.trace_connectors.append(data)
-        if data.get("data-trace-b-terminal") == "fail":
-            self.trace_b_terminals.append(data)
-        if data.get("data-trace-b-state") == "not-reached":
-            self.trace_b_not_reached.append(data)
-        if data.get("data-trace-b-outcome") == "denied":
-            self.trace_b_outcomes.append(data)
-        if tag == "line":
-            self.svg_lines.append(data)
-
-        for attr in ("src", "href"):
-            value = data.get(attr, "").strip()
-            try:
-                parsed_value = urlparse(value)
-                remote = parsed_value.scheme.casefold() in {"http", "https"} or bool(parsed_value.netloc)
-            except ValueError:
-                remote = True
-            if value and remote:
-                allowed_font = tag == "link" and attr == "href" and is_approved_google_fonts_stylesheet(value)
-                if not allowed_font:
-                    self.remote_assets.append((tag, value))
-
-        if tag == "svg" and self._svg_depth == 0:
-            self._svg_depth = 1
-            self._current_svg = {
-                "attrs": data,
-                "first_child": None,
-                "title": {"attrs": {}, "text": ""},
-                "desc": {"attrs": {}, "text": ""},
-            }
-            self.svgs.append(self._current_svg)
-            return
-        if self._svg_depth:
-            self._svg_depth += 1
-            assert self._current_svg is not None
-            if self._svg_depth == 2 and self._current_svg["first_child"] is None:
-                self._current_svg["first_child"] = tag
-            if tag in {"title", "desc"} and self._svg_depth == 2:
-                self._current_svg[tag] = {"attrs": data, "text": ""}
-                self._capture = tag
-
-    def handle_endtag(self, tag: str) -> None:
-        if self._svg_depth:
-            if tag in {"title", "desc"}:
-                self._capture = None
-            self._svg_depth -= 1
-            if self._svg_depth == 0:
-                self._current_svg = None
-
-    def handle_data(self, data: str) -> None:
-        if self._capture and self._current_svg:
-            node = self._current_svg[self._capture]
-            assert isinstance(node, dict)
-            node["text"] = str(node.get("text", "")) + data
-
-
-def section(markdown: str, heading: str, next_heading: str | None) -> str:
-    start = markdown.find(heading)
-    if start < 0:
-        return ""
-    end = markdown.find(next_heading, start + len(heading)) if next_heading else -1
-    return markdown[start:] if end < 0 else markdown[start:end]
-
-
-NUMBER_WORDS = (
-    "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
-    "fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty"
-)
 
 def verify_type_count_record() -> list[str]:
-    """ADR 0002 is the authority for the visual-type count; the counter follows it.
-
-    Every dated amendment is titled "the count is N" or "the pattern count is
-    <n>", amendments are in date order, and the newest "the count is N" must name
-    VISUAL_TYPE_COUNT, so a PR cannot move the counter without recording the
-    admission.
-    """
-    errors: list[str] = []
-    adr = ADR_0002.read_text(encoding="utf-8")
-    # Find every bold paragraph that opens with a digit before judging its
-    # form, so a malformed date cannot hide an amendment from the check.
-    amendments = re.findall(
-        r"^\*\*(\d[\d-]*\d)\s+\S+\s+(.+?)\.\*\*", adr, re.MULTILINE
-    )
-    dates: list[str] = []
-    for date, _title in amendments:
+    """ADR 0002 admits types, so its newest count must be the one enforced here."""
+    text = ADR_0002.read_text(encoding="utf-8")
+    # Any bold paragraph opening with a digit counts, so a malformed date cannot
+    # hide an amendment from the checks below.
+    amendments = re.findall(r"^\*\*(\d[\d-]*\d)\s+\S+\s+(.+?)\.\*\*", text, re.M)
+    errors, dates, counts = [], [], []
+    for date, title in amendments:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
             errors.append(f"ADR 0002 amendment date {date!r} is not a YYYY-MM-DD date")
-            continue
-        try:
-            datetime.date(int(date[:4]), int(date[5:7]), int(date[8:]))
-        except ValueError:
-            errors.append(f"ADR 0002 amendment date {date!r} is not a real date")
-            continue
-        dates.append(date)
-    counts: list[tuple[str, int]] = []
-    for date, title in amendments:
-        count = re.fullmatch(r"the count is (\d+)", title)
-        if count:
-            counts.append((date, int(count.group(1))))
-        elif not re.fullmatch(rf"the pattern count is (?:\d+|{NUMBER_WORDS})", title):
-            errors.append(
-                f"ADR 0002 amendment dated {date} is titled {title!r}; title it "
-                "'the count is N' (or 'the pattern count is N' for a semantic "
-                "pattern) so the counters can be checked against it"
-            )
+        else:
+            try:
+                datetime.date.fromisoformat(date)
+                dates.append(date)
+            except ValueError:
+                errors.append(f"ADR 0002 amendment date {date!r} is not a real date")
+        if found := re.fullmatch(r"the count is (\d+)", title):
+            counts.append(int(found[1]))
+        elif not re.fullmatch(rf"the pattern count is (\d+|{'|'.join(_NUMBER_WORDS)})", title):
+            errors.append(f"ADR 0002 amendment dated {date} is titled {title!r}; title it 'the count is N' "
+                          "(or 'the pattern count is N' for a semantic pattern) so it can be checked")
     if dates != sorted(dates):
-        errors.append(f"ADR 0002 amendments are not in date order: {', '.join(dates)}")
+        errors.append("ADR 0002 amendments are not in date order: " + ", ".join(dates))
     if not counts:
         errors.append("ADR 0002 records no visual-type count amendment")
-    elif counts[-1][1] != VISUAL_TYPE_COUNT:
-        errors.append(
-            f"ADR 0002's latest amendment records the visual-type count as {counts[-1][1]}, "
-            f"but the counters say {VISUAL_TYPE_COUNT}; add an amendment titled "
-            f"'the count is {VISUAL_TYPE_COUNT}' as the last entry, dated on or after "
-            f"{max(dates) if dates else 'the newest amendment'}"
-        )
+    elif counts[-1] != VISUAL_TYPE_COUNT:
+        errors.append(f"ADR 0002's latest amendment records the visual-type count as {counts[-1]}, but the "
+                      f"counters say {VISUAL_TYPE_COUNT}; add 'the count is {VISUAL_TYPE_COUNT}' as the last "
+                      f"entry, dated on or after {max(dates, default='the newest amendment')}")
     return errors
-
-
-SKILL_PATH_IN_REPO = "skills/inkline/SKILL.md"
 
 
 def skill_lf_pin_problem(root: Path) -> str | None:
     """Why the committed .gitattributes would not keep SKILL.md LF, or None.
 
-    Git itself resolves the attributes (`git check-attr`), so every rule,
-    glob, bracket expression, and later override counts exactly as git
-    counts it. It runs in a scratch repository holding only the committed
-    .gitattributes files on SKILL.md's path, with global and system config
-    switched off and inherited GIT_* variables dropped, so neither a
-    contributor's own attributes nor a hook's repository can stand in for the
-    repository pin.
+    Git resolves the rules itself, in an empty repository holding only those
+    files, so that globs and overrides count exactly as git counts them and no
+    contributor's own configuration can stand in for the repository's pin.
     """
     git = shutil.which("git")
     if git is None:
         return None
-    parts = Path(SKILL_PATH_IN_REPO).parent.parts
-    committed = [Path(*parts[:depth], ".gitattributes") for depth in range(len(parts) + 1)]
-    with tempfile.TemporaryDirectory(prefix="skill-lf-pin-") as scratch:
-        scratch_root = Path(scratch)
-        # Drop inherited GIT_* variables: a hook's GIT_DIR or GIT_WORK_TREE would
-        # otherwise point both commands at the caller's repository.
-        env = {
-            **{name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
-            # Paths that do not exist read as empty on every platform.
-            "GIT_CONFIG_GLOBAL": str(scratch_root / "no-global-config"),
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "HOME": scratch,
-            "XDG_CONFIG_HOME": scratch,
-        }
-        subprocess.run([git, "init", "-q", scratch], capture_output=True, env=env, check=True)
-        for relative in committed:
-            source = root / relative
-            if source.is_file():
-                target = scratch_root / relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(source.read_bytes())
-        result = subprocess.run(
-            [git, "-C", scratch, "-c", f"core.attributesFile={(scratch_root / 'no-attributes').as_posix()}",
-             "check-attr", "text", "eol", "--", SKILL_PATH_IN_REPO],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-    if result.returncode != 0:
-        return f"git check-attr failed: {result.stderr.strip()}"
-    values = dict(
-        line.rsplit(": ", 2)[1:] for line in result.stdout.splitlines() if line.count(": ") >= 2
-    )
-    if values.get("text") not in ("set", "auto") or values.get("eol") != "lf":
-        return (
-            ".gitattributes must pin skills/inkline/SKILL.md to `text eol=lf` "
-            f"so the byte cap measures the committed file (git resolves text={values.get('text')}, "
-            f"eol={values.get('eol')})"
-        )
-    return None
+    pinned = "skills/inkline/SKILL.md"
+    with tempfile.TemporaryDirectory() as folder:
+        scratch = Path(folder)
+        absent = (scratch / "absent").as_posix()
+        # A hook's GIT_DIR or GIT_WORK_TREE would point git back at the caller.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(HOME=folder, XDG_CONFIG_HOME=folder, GIT_CONFIG_GLOBAL=absent, GIT_CONFIG_NOSYSTEM="1")
+        subprocess.run([git, "init", "-q", folder], env=env, capture_output=True, check=True)
+        for directory in Path(pinned).parents:
+            committed = root / directory / ".gitattributes"
+            if committed.is_file():
+                (scratch / directory).mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(committed, scratch / directory / ".gitattributes")
+        asked = subprocess.run(
+            [git, "-C", folder, "-c", f"core.attributesFile={absent}", "check-attr", "text", "eol", "--", pinned],
+            env=env, capture_output=True, text=True)
+    if asked.returncode:
+        return f"git check-attr failed: {asked.stderr.strip()}"
+    # Each line reads "path: attribute: value".
+    values = dict(line.rsplit(": ", 2)[1:] for line in asked.stdout.splitlines())
+    if values.get("text") in ("set", "auto") and values.get("eol") == "lf":
+        return None
+    return (f".gitattributes must pin {pinned} to `text eol=lf` so the byte cap measures the committed file "
+            f"(git resolves text={values.get('text')}, eol={values.get('eol')})")
 
-def verify_markdown() -> list[str]:
-    errors: list[str] = []
-    # Measure the committed LF content. A checkout with core.autocrlf=true adds
-    # one CR per line, which would otherwise fail the cap on Windows (#246).
-    skill_bytes = SKILL.read_bytes().replace(b"\r\n", b"\n")
-    skill = skill_bytes.decode("utf-8")
-    patterns = PATTERNS.read_text(encoding="utf-8")
-    animation = ANIMATION.read_text(encoding="utf-8")
 
-    if len(skill_bytes) > MAX_SKILL_BYTES:
-        errors.append(
-            f"SKILL.md exceeds {MAX_SKILL_BYTES} bytes: {len(skill_bytes)} bytes"
-        )
-    pin_problem = skill_lf_pin_problem(GIT_ROOT)
-    if pin_problem:
-        errors.append(pin_problem)
+def _skill_rules() -> list[str]:
+    # A core.autocrlf checkout adds a CR per line; the cap is on the committed bytes.
+    raw = SKILL.read_bytes().replace(b"\r\n", b"\n")
+    skill = raw.decode("utf-8")
+    errors = []
+    if len(raw) > MAX_SKILL_BYTES:
+        errors.append(f"SKILL.md exceeds {MAX_SKILL_BYTES} bytes: {len(raw)} bytes")
+    if problem := skill_lf_pin_problem(GIT_ROOT):
+        errors.append(problem)
     if "Selection: semantic pattern, then visual type" not in skill:
         errors.append("SKILL.md must choose semantic pattern before visual type")
-    router_position = skill.find("semantic-patterns.md")
-    guide_heading = f"### Visual-type guide ({VISUAL_TYPE_COUNT})"
-    guide_position = skill.find(guide_heading)
-    if router_position < 0:
+    router = skill.find("semantic-patterns.md")
+    guide = skill.find(f"### Visual-type guide ({VISUAL_TYPE_COUNT})")
+    if router < 0:
         errors.append("SKILL.md must link to semantic-patterns.md")
-    if guide_position < 0:
-        errors.append(
-            f"SKILL.md must contain the {VISUAL_TYPE_COUNT}-row visual-type guide"
-        )
-    if router_position >= 0 and guide_position >= 0 and router_position > guide_position:
+    if guide < 0:
+        errors.append(f"SKILL.md must contain the {VISUAL_TYPE_COUNT}-row visual-type guide")
+    if 0 <= guide < router:
         errors.append("semantic-pattern router must precede the visual-type guide")
-
-    # The 45-row guide lives in the generated catalog; SKILL.md routes to it.
-    catalog = CATALOG.read_text(encoding="utf-8")
-    visual_rows = re.findall(r"^\|.*\[type-[^)]+\.md\]", catalog, re.MULTILINE)
-    if len(visual_rows) != VISUAL_TYPE_COUNT:
-        errors.append(
-            f"catalog.md visual-type guide must hold {VISUAL_TYPE_COUNT} rows; found {len(visual_rows)}"
-        )
-    for needle in ("scripts/pick_type.py", "references/catalog.md"):
-        if needle not in skill:
-            errors.append(f"SKILL.md must route type selection through {needle}")
-
-    opening = next(
-        (
-            block
-            for block in re.split(r"\n\s*\n", patterns)
-            if block.strip() and not block.lstrip().startswith("#")
-        ),
-        "",
-    )
-    if f"the {VISUAL_TYPE_COUNT} visual types" not in opening:
-        errors.append(
-            f"semantic-patterns.md must name the {VISUAL_TYPE_COUNT} visual types in its "
-            "opening paragraph, matching the counters"
-        )
-
-    for index, name in enumerate(PATTERN_NAMES, 1):
-        if name not in skill:
-            errors.append(f"SKILL.md does not route semantic pattern: {name}")
-        next_heading = f"## {index + 1}." if index < len(PATTERN_NAMES) else "## Composition rules"
-        block = section(patterns, f"## {index}. {name}", next_heading)
-        if not block:
-            errors.append(f"semantic-patterns.md is missing section {index}: {name}")
-            continue
-        for field in PATTERN_FIELDS:
-            if f"**{field}**" not in block:
-                errors.append(f"{name} is missing required field {field}")
-
-    for mode in MOTION_MODES:
-        if f"`{mode}`" not in animation:
-            errors.append(f"animation.md is missing mode {mode}")
-    for primitive in MOTION_PRIMITIVES:
-        if f"**{primitive}**" not in animation:
-            errors.append(f"animation.md is missing primitive {primitive}")
-
-    required_animation_terms = (
-        "prefers-reduced-motion",
-        "CSS-only",
-        "inline JavaScript",
-        "Play, Pause, Replay, Previous, and Next",
-        "deterministic",
-        "static",
-        "color-only",
-        "screenshot",
-        "export",
-    )
-    for term in required_animation_terms:
-        if term not in animation:
-            errors.append(f"animation.md is missing contract term {term!r}")
-    errors.extend(verify_type_count_record())
+    errors += [f"SKILL.md must route type selection through {tool}"
+               for tool in ("scripts/pick_type.py", "references/catalog.md") if tool not in skill]
+    errors += [f"SKILL.md does not route semantic pattern: {name}" for name in PATTERN_NAMES if name not in skill]
     return errors
 
 
-def verify_example(path: Path = EXAMPLE) -> list[str]:
-    errors: list[str] = []
-    source = path.read_text(encoding="utf-8")
-    parser = ContractParser()
-    parser.feed(source)
-    parser.close()
+def _pattern_rules() -> list[str]:
+    text = PATTERNS.read_text(encoding="utf-8")
+    errors = []
+    blocks = (b for b in re.split(r"\n\s*\n", text) if b.strip() and not b.lstrip().startswith("#"))
+    if f"the {VISUAL_TYPE_COUNT} visual types" not in next(blocks, ""):
+        errors.append(f"semantic-patterns.md must name the {VISUAL_TYPE_COUNT} visual types "
+                      "in its opening paragraph, matching the counters")
+    sections = re.split(r"^## ", text, flags=re.M)[1:]
+    for number, name in enumerate(PATTERN_NAMES, 1):
+        section = next((s for s in sections if s.startswith(f"{number}. {name}")), None)
+        if section is None:
+            errors.append(f"semantic-patterns.md is missing section {number}: {name}")
+            continue
+        errors += [f"{name} is missing required field {field}:" for field in PATTERN_FIELDS
+                   if f"**{field}:**" not in section]
+    return errors
 
-    duplicates = sorted(name for name, count in Counter(parser.ids).items() if count > 1)
-    if duplicates:
+
+def verify_markdown() -> list[str]:
+    errors = _skill_rules() + _pattern_rules()
+    rows = len(re.findall(r"^\|.*\[type-[^)]+\.md\]", CATALOG.read_text(encoding="utf-8"), re.M))
+    if rows != VISUAL_TYPE_COUNT:
+        errors.append(f"catalog.md visual-type guide must hold {VISUAL_TYPE_COUNT} rows; found {rows}")
+    animation = ANIMATION.read_text(encoding="utf-8")
+    errors += [f"animation.md is missing mode {mode}" for mode in motion.MODES if f"`{mode}`" not in animation]
+    errors += [f"animation.md is missing primitive {p}" for p in MOTION_PRIMITIVES if f"**{p}**" not in animation]
+    errors += [f"animation.md is missing contract term {t!r}" for t in ANIMATION_TERMS if t not in animation]
+    return errors + verify_type_count_record()
+
+
+# --- the worked example -----------------------------------------------------
+
+
+def _remote(page) -> list[str]:
+    """Anything fetched or linked from elsewhere, bar a Google Fonts stylesheet. The Paper Mono file is checked in motion.verify."""
+    found = []
+    for tag in page.tags:
+        for name in ("src", "href"):
+            value = tag.get(name, "").strip()
+            try:
+                url = urlparse(value)
+                away = url.scheme.casefold() in ("http", "https") or bool(url.netloc)
+            except ValueError:
+                away = True
+            if away and not (tag.name == "link" and name == "href" and skin.linked_faces(value)):
+                found.append(f"<{tag.name}> on line {tag.line} points at a remote {name}: {value}")
+    return found
+
+
+def _trace_b(page) -> list[str]:
+    """Trace B stops at its first FAIL: the line must not run on into what never ran."""
+    def marked(attribute: str, value: str) -> list:
+        return [t for t in page.all(having=attribute) if t.get(attribute) == value]
+
+    connectors = marked("data-trace-connector", "trace-b")
+    fails = marked("data-trace-b-terminal", "fail")
+    skipped = marked("data-trace-b-state", "not-reached")
+    outcomes = marked("data-trace-b-outcome", "denied")
+    if (len(connectors), len(fails), len(skipped), len(outcomes)) != (1, 1, 2, 1):
+        return ["Trace B needs one persistent connector, one terminal FAIL, two NOT REACHED rows, and one "
+                f"denied outcome; it has {len(connectors)}, {len(fails)}, {len(skipped)} and {len(outcomes)}"]
+    line = connectors[0]
+    try:
+        x, x2, end = (float(line.attrs[k]) for k in ("x1", "x2", "y2"))
+        bottom = float(fails[0].attrs["y"]) + float(fails[0].attrs["height"])
+        later = [float(t.attrs["y"]) for t in skipped + outcomes]
+        below = [other for other in page.all("line") if other is not line
+                 and float(other.get("x1", "nan")) == x == float(other.get("x2", "nan"))
+                 and max(float(other.get("y1", "nan")), float(other.get("y2", "nan"))) > bottom]
+    except (KeyError, ValueError):
+        return ["Trace B structural coordinates must be numeric"]
+    if x == x2 and end == bottom and end < min(later) and not below:
+        return []
+    return ["Trace B persistent connector must terminate at the first FAIL before NOT REACHED rows and the "
+            f"denied outcome: it ends at y={end:g}, the FAIL box ends at y={bottom:g}, and "
+            f"{len(below)} other line(s) carry on below"]
+
+
+def verify_example(path: Path | None = None) -> list[str]:
+    path = path or EXAMPLE
+    page = motion.read(path)
+    # Controls, status line, script, stylesheet and naming are every figure's rules.
+    errors = motion.verify(path) + _remote(page) + _trace_b(page)
+    ids = Counter(t.get("id") for t in page.tags if t.get("id"))
+    if duplicates := sorted(name for name, n in ids.items() if n > 1):
         errors.append("duplicate HTML/SVG IDs: " + ", ".join(duplicates))
-    if parser.remote_assets:
-        errors.append(f"remote dependencies other than allowed fonts: {parser.remote_assets}")
-    if len(parser.scripts) != 1:
-        errors.append(f"expected one minimal inline control script; found {len(parser.scripts)}")
-    else:
-        script = parser.scripts[0]
-        if script.get("src"):
-            errors.append("remote or file-based scripts are forbidden")
-        if "data-diagram-controls" not in script:
-            errors.append("inline script must be scoped with data-diagram-controls")
 
-    if len(parser.motion_roots) != 1:
-        errors.append(f"expected one motion root; found {len(parser.motion_roots)}")
-    else:
-        root = parser.motion_roots[0]
-        if root.get("data-motion-mode") != "step":
-            errors.append("working example must use step mode")
-        if root.get("data-static-frame") != "complete":
-            errors.append("motion root must declare a complete static fallback")
-        if root.get("data-frame") != "static":
-            errors.append("source first frame must be static")
+    for root in page.all(having="data-motion-root"):
+        for attribute, wanted, why in (
+            ("data-motion-mode", "step", "working example must use step mode"),
+            ("data-static-frame", "complete", "motion root must declare a complete static fallback"),
+            ("data-frame", "static", "source first frame must be static"),
+        ):
+            if root.get(attribute) != wanted:
+                errors.append(f'{why}: {attribute}="{wanted}", not {root.get(attribute)!r}')
+    for name, wanted in (("script", "minimal inline control script"), ("noscript", "explicit no-JavaScript fallback")):
+        if (n := len(page.all(name))) != 1:
+            errors.append(f"expected one {wanted}; found {n}")
+    if (n := len(motion.accessible_svgs(page))) != 1:
+        errors.append(f"expected one accessible SVG; found {n}")
 
-    missing_controls = CONTROL_ACTIONS - parser.controls
-    if missing_controls:
-        errors.append("missing controls: " + ", ".join(sorted(missing_controls)))
-    if not parser.statuses:
-        errors.append("interactive example needs accessible status text")
-    else:
-        status = parser.statuses[0]
-        if status.get("aria-live") != "polite" or status.get("aria-atomic") != "true":
-            errors.append("status needs aria-live=polite and aria-atomic=true")
-    if parser.noscript_count != 1:
-        errors.append("example needs one explicit no-JavaScript fallback")
-
-    if (
-        len(parser.trace_connectors) != 1
-        or len(parser.trace_b_terminals) != 1
-        or len(parser.trace_b_not_reached) != 2
-        or len(parser.trace_b_outcomes) != 1
-    ):
-        errors.append(
-            "Trace B needs one persistent connector, one terminal FAIL, "
-            "two NOT REACHED rows, and one denied outcome"
-        )
-    else:
-        connector = parser.trace_connectors[0]
-        terminal = parser.trace_b_terminals[0]
-        not_reached = parser.trace_b_not_reached
-        outcome = parser.trace_b_outcomes[0]
-        try:
-            connector_end = float(connector["y2"])
-            fail_end = float(terminal["y"]) + float(terminal["height"])
-            later_starts = [float(node["y"]) for node in not_reached] + [float(outcome["y"])]
-            connector_x = float(connector["x1"])
-            vertical = connector_x == float(connector["x2"])
-            continuations = [
-                line
-                for line in parser.svg_lines
-                if line is not connector
-                and float(line.get("x1", "nan")) == connector_x
-                and float(line.get("x2", "nan")) == connector_x
-                and max(float(line.get("y1", "nan")), float(line.get("y2", "nan"))) > fail_end
-            ]
-        except (KeyError, ValueError):
-            errors.append("Trace B structural coordinates must be numeric")
-        else:
-            if (
-                not vertical
-                or connector_end != fail_end
-                or any(connector_end >= start for start in later_starts)
-                or continuations
-            ):
-                errors.append(
-                    "Trace B persistent connector must terminate at the first FAIL "
-                    "before NOT REACHED rows and the denied outcome"
-                )
-
-    steps: list[int] = []
-    for item in parser.motion_items:
-        try:
-            step = int(item.get("data-step", ""))
-        except ValueError:
-            errors.append("every motion item needs an integer data-step")
-            continue
-        if "data-motion-decorative" in item:
-            if item.get("aria-hidden") != "true" or item.get("focusable") != "false":
-                errors.append(
-                    "decorative motion items need aria-hidden=true and focusable=false"
-                )
-            continue
-        steps.append(step)
-        if not item.get("aria-label", "").strip():
-            errors.append("every semantic motion item needs an aria-label")
-    if steps != [1, 2, 3, 4, 5]:
-        errors.append(f"policy steps must be exactly [1, 2, 3, 4, 5]; found {steps}")
-
-    checkable = [svg for svg in parser.svgs
-                 if str(svg["attrs"].get("aria-hidden", "")).casefold() != "true"]
-    if len(checkable) != 1:
-        errors.append(f"expected one accessible SVG; found {len(checkable)}")
-    else:
-        svg = checkable[0]
-        attrs = svg["attrs"]
-        title = svg["title"]
-        desc = svg["desc"]
-        assert isinstance(attrs, dict) and isinstance(title, dict) and isinstance(desc, dict)
-        title_attrs = title.get("attrs", {})
-        desc_attrs = desc.get("attrs", {})
-        labelled = attrs.get("aria-labelledby", "").split()
-        if attrs.get("role") != "img" or svg["first_child"] != "title":
-            errors.append("SVG needs role=img and title as first child")
-        if not str(title.get("text", "")).strip() or not str(desc.get("text", "")).strip():
-            errors.append("SVG title and description must be non-empty")
-        if not isinstance(title_attrs, dict) or not isinstance(desc_attrs, dict):
-            errors.append("SVG title/description attributes could not be parsed")
-        elif labelled != [title_attrs.get("id"), desc_attrs.get("id")]:
-            errors.append("SVG aria-labelledby must resolve to title then description")
-
-    required_source = {
-        "@media (prefers-reduced-motion: reduce)": "reduced-motion fallback",
-        "@media print": "print/static fallback",
-        'data-static-frame="complete"': "complete source fallback",
-        "?motion=static": "static query documentation",
-        "params.get('motion') === 'static'": "static screenshot path",
-        "document.fonts.ready": "font-stable screenshot hook",
-        "visibilitychange": "background pause",
-        "ArrowRight": "right-arrow keyboard path",
-        "ArrowLeft": "left-arrow keyboard path",
-        "event.code === 'Space'": "space play/pause path",
-        "Home": "home/reset keyboard path",
-        "toLowerCase() === 'r'": "replay keyboard path",
-        "window.setTimeout": "deterministic timer",
-        "requestedStep !== null": "non-null test-step validation",
-        "Number.isSafeInteger(parsedStep)": "integer test-step validation",
-        "parsedStep <= count": "bounded test-step validation",
-        "playback controls unavailable": "static/reduced-motion browser status",
-        "PASS": "pass text state",
-        "FAIL": "fail text state",
-        "SKIPPED": "skipped text state",
-        "NOT REACHED": "not-reached text state",
-        "FIRST DIVERGENCE": "first-divergence marker",
-    }
-    for needle, label in required_source.items():
-        if needle not in source:
-            errors.append(f"missing {label}: {needle}")
-    if "setInterval" in source or "Math.random" in source:
+    steps = [int(t.get("data-step")) for t in page.all(having="data-motion-item")
+             if "data-motion-decorative" not in t and re.fullmatch(r"[0-9]+", t.get("data-step", ""))]
+    if steps != EXAMPLE_STEPS:
+        errors.append(f"policy steps must be exactly {EXAMPLE_STEPS}; found {steps}")
+    drawn = "\n".join(t.text for t in page.all("text", "tspan"))
+    errors += [f"no drawn text says {state}" for state in TRACE_STATES if state not in drawn]
+    code = motion.without_comments("\n".join(s.text for s in page.all("script")))
+    if "setInterval" in code or "Math.random" in code:
         errors.append("motion timing must not use setInterval or randomness")
-    if re.search(r"<script\b[^>]*\bsrc\s*=", source, re.IGNORECASE):
-        errors.append("example must not load any remote script")
     return errors
 
 
-def main() -> int:
-    argument_parser = argparse.ArgumentParser(description=__doc__)
-    group = argument_parser.add_mutually_exclusive_group()
-    group.add_argument("--markdown-only", action="store_true")
-    group.add_argument("--example-only", action="store_true")
-    args = argument_parser.parse_args()
-    errors = (
-        verify_markdown()
-        if args.markdown_only
-        else verify_example()
-        if args.example_only
-        else verify_markdown() + verify_example()
-    )
+def main(argv: list[str] | None = None) -> int:
+    cli = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    only = cli.add_mutually_exclusive_group()
+    only.add_argument("--markdown-only", action="store_true")
+    only.add_argument("--example-only", action="store_true")
+    args = cli.parse_args(argv)
+    try:
+        errors = [] if args.example_only else verify_markdown()
+        errors += [] if args.markdown_only else verify_example()
+    except (OSError, UnicodeError) as error:
+        print(f"ERROR: cannot read: {error}")
+        return 2
     if errors:
-        print("Semantic/motion verification failed:")
-        for error in errors:
-            print(f"- {error}")
+        print("Semantic/motion verification failed:", *(f"- {e}" for e in errors), sep="\n")
         return 1
     if not args.example_only:
-        print(
-            f"OK: {len(PATTERN_NAMES)} semantic patterns route independently to the preserved "
-            f"{VISUAL_TYPE_COUNT} visual types"
-        )
+        print(f"OK: {len(PATTERN_NAMES)} semantic patterns route independently to the preserved "
+              f"{VISUAL_TYPE_COUNT} visual types")
         print("OK: animation modes, primitives, static fallback, and accessibility contract")
     if not args.markdown_only:
         print("OK: policy-trace example controls, structure, reduced motion, and unique IDs")

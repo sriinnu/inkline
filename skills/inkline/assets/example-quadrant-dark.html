@@ -1,135 +1,76 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Content ideas · Impact × Effort</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Warming an old house, in order</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #1b2733;
-      --color-ink:     #f7f5f0;
-      --color-muted:   #c3c8cc;
-      --color-accent:  #4cc4ad;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #1b2733; --color-paper-2: #ece9e1; --color-ink: #f7f5f0; --color-muted: #c3c8cc; --color-soft: #56687a; --color-rule: rgba(247,245,240,0.18); --color-accent: #4cc4ad; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Quadrant · Inkline</p>
-    <h1>Content ideas · Impact × Effort</h1>
-
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="quadrant-dark-title quadrant-dark-desc">
-      <title id="quadrant-dark-title">Content ideas · Impact × Effort</title>
-      <desc id="quadrant-dark-desc">Impact-effort matrix showing eight content projects across do first, major projects, quick wins, and avoid quadrants.</desc>
-        <defs>
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(247,245,240,0.10)"/>
-          </pattern>
-        </defs>
-
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Warming an old house, in order</h1>
+      <p class="kicker">Quadrant</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 492" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="quadrant-dark-title quadrant-dark-desc">
+        <title id="quadrant-dark-title">Warming an old house, in order</title>
+        <desc id="quadrant-dark-desc">Quadrant of eight home improvements by work and effect. Sealing draughts takes little work and helps a lot.</desc>
         <rect width="100%" height="100%" fill="#1b2733"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- Quadrant backgrounds (very subtle, only coral on DO FIRST) -->
-        <rect x="120" y="80" width="380" height="170" fill="rgba(76,196,173,0.03)"/>
-
-        <!-- Axis cross -->
-        <line x1="120" y1="250" x2="880" y2="250" stroke="rgba(247,245,240,0.45)" stroke-width="1"/>
-        <line x1="500" y1="80" x2="500" y2="420" stroke="rgba(247,245,240,0.45)" stroke-width="1"/>
-
-        <!-- Axis end labels -->
-        <text x="880" y="266" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.14em">HIGH EFFORT →</text>
-        <text x="120" y="266" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">← LOW EFFORT</text>
-        <text x="512" y="80" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">↑ HIGH IMPACT</text>
-        <text x="512" y="432" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.14em">↓ LOW IMPACT</text>
-
-        <!-- Quadrant corner labels -->
-        <text x="140" y="104" fill="#4cc4ad" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em" font-weight="600">DO FIRST</text>
-        <text x="860" y="104" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.18em">MAJOR PROJECTS</text>
-        <text x="140" y="412" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">QUICK WINS</text>
-        <text x="860" y="412" fill="#c3c8cc" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="end" letter-spacing="0.18em">AVOID</text>
-
-        <!-- Items: TL (Do First) -->
-        <!-- coral focal -->
-        <circle cx="220" cy="140" r="6" fill="#4cc4ad"/>
-        <text x="232" y="144" fill="#f7f5f0" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif">Schematic skill v4</text>
-
-        <circle cx="320" cy="200" r="4" fill="#f7f5f0"/>
-        <text x="332" y="204" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">Update changelog</text>
-
-        <!-- Items: TR (Major Projects) -->
-        <circle cx="620" cy="140" r="4" fill="#f7f5f0"/>
-        <text x="632" y="144" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">Design v4 refresh</text>
-
-        <circle cx="760" cy="180" r="4" fill="#f7f5f0"/>
-        <text x="772" y="184" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">New publication</text>
-
-        <!-- Items: BL (Quick Wins) -->
-        <circle cx="260" cy="320" r="4" fill="#f7f5f0"/>
-        <text x="272" y="324" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">Fix footer link</text>
-
-        <circle cx="360" cy="380" r="4" fill="#f7f5f0"/>
-        <text x="372" y="384" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">Update OG tags</text>
-
-        <!-- Items: BR (Avoid) -->
-        <circle cx="640" cy="380" r="4" fill="#f7f5f0"/>
-        <text x="652" y="384" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">Rewrite build pipeline</text>
-
-        <circle cx="780" cy="320" r="4" fill="#f7f5f0"/>
-        <text x="792" y="324" fill="#c3c8cc" font-size="11" font-family="'IBM Plex Sans', sans-serif">Port to Nuxt</text>
-
-        <!-- Legend -->
-        <line x1="40" y1="456" x2="960" y2="456" stroke="rgba(247,245,240,0.10)" stroke-width="0.8"/>
-        <text x="40" y="472" fill="#c3c8cc" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-        <circle cx="52" cy="488" r="6" fill="#4cc4ad"/>
-        <text x="68" y="492" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Start tomorrow</text>
-
-        <circle cx="192" cy="488" r="4" fill="#f7f5f0"/>
-        <text x="208" y="492" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Candidate project</text>
-
-        <text x="336" y="492" fill="#c3c8cc" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">Position is the signal. Colour is reserved for the single action item.</text>
+        <rect x="140" y="40" width="360" height="188" fill="rgba(76,196,173,0.03)"/>
+        <line x1="140" y1="228" x2="860" y2="228" stroke="#f7f5f0" stroke-width="1"/>
+        <line x1="500" y1="40" x2="500" y2="416" stroke="#f7f5f0" stroke-width="1"/>
+        <text x="140" y="244" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">← LITTLE WORK</text>
+        <text x="860" y="244" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="end">A LOT OF WORK →</text>
+        <text x="508" y="36" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">↑ WARMER HOUSE</text>
+        <text x="508" y="428" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start">↓ HARDLY WARMER</text>
+        <text x="140" y="32" fill="#4cc4ad" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">This weekend</text>
+        <text x="860" y="32" fill="#c3c8cc" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" font-style="italic">Save up for it</text>
+        <text x="140" y="428" fill="#c3c8cc" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">If you are bored</text>
+        <text x="860" y="428" fill="#c3c8cc" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="end" font-style="italic">Skip</text>
+        <circle cx="255.2" cy="130.24" r="6" fill="#4cc4ad"/>
+        <text x="267.2" y="134.24" fill="#f7f5f0" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Seal the draughts</text>
+        <circle cx="356" cy="85.12" r="4" fill="#f7f5f0"/>
+        <text x="368" y="89.12" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Insulate the loft</text>
+        <circle cx="312.8" cy="280.64" r="4" fill="#f7f5f0"/>
+        <text x="324.8" y="284.64" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Curtains</text>
+        <circle cx="226.4" cy="352.08" r="4" fill="#f7f5f0"/>
+        <text x="238.4" y="356.08" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Smart plugs</text>
+        <circle cx="759.2" cy="70.08" r="4" fill="#f7f5f0"/>
+        <text x="747.2" y="74.08" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Heat pump</text>
+        <circle cx="716" cy="167.84" r="4" fill="#f7f5f0"/>
+        <text x="704" y="171.84" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">New windows</text>
+        <circle cx="809.6" cy="118.96" r="4" fill="#f7f5f0"/>
+        <text x="797.6" y="122.96" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Outside walls</text>
+        <circle cx="564.8" cy="382.16" r="4" fill="#f7f5f0"/>
+        <text x="576.8" y="386.16" fill="#f7f5f0" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Repaint radiators</text>
+        <line x1="40" y1="448" x2="960" y2="448" stroke="rgba(247,245,240,0.12)" stroke-width="0.8"/>
+        <text x="40" y="472" fill="#c3c8cc" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <circle cx="132" cy="469" r="6" fill="#4cc4ad"/>
+        <text x="152" y="472" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Start here: one roll of tape, one afternoon</text>
+        <circle cx="420.2" cy="469" r="4" fill="#f7f5f0"/>
+        <text x="440.2" y="472" fill="#c3c8cc" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Placed by judgement, not measured</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

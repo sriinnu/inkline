@@ -1,28 +1,37 @@
-# Tree / Hierarchy
+# Tree
 
-**Best for:** org charts, dependency trees, taxonomy, file trees, decision breakdowns, skill trees. For hierarchical, ID-addressable block decomposition with per-block I/O, constraints, and implementation traceability, load [`semantic-patterns.md`](semantic-patterns.md) § Traceable block decomposition first — it specializes this layout without changing it.
+**Best for:** a hierarchy where every node has one parent: a taxonomy, a folder layout, a breakdown of a goal. Suits a file tree, a decomposition or a decision hierarchy.
 
-## Layout conventions
-- Root at top, children fan out below (or root at left, children to right).
-- Nodes are small labeled rectangles (`rx=6`), `node-name` role 12px 600 name + optional `sublabel` role 9px. Width 120–180px, height 40–52px.
-- **Connectors are orthogonal (elbow-style), never diagonal.** Parent drops a short vertical line, then a horizontal bus connects siblings, then each child has a short vertical drop into its top edge. 1px muted stroke.
-- Leaf indicator: thinner stroke (0.8) or different fill — OR let terminal position do the work.
-- Max depth: 4 (root + 3 tiers). Max breadth per level: 5.
-- Accent on **one** node: root OR critical leaf. Not both.
-- Draw connectors before nodes.
+**Not this type:**
+
+- People and ownership: `type-org-chart.md`.
+- More than one parent, or cycles: `type-dependency.md`.
+- Containment as area: `type-nested.md`. Sizes by quantity: `type-treemap.md`.
+
+## Layout
+
+The root goes at the top or the left. Nodes are radius 6, 120 to 180 wide and 40 to 52 tall (160 by 48 in the example), with a 12px name and an optional 9px sublabel. A parent joins its children with a drop, a shared bar and a drop to each, as 1px `{muted}` paths drawn before the nodes. Round the corners as the connector rules ask. Centre each parent over its children.
+
+Accent one node: the root or the leaf that matters.
+
+## Budget
+
+Depth 4, 5 children per node, 9 nodes. Collapse the rest into `+ N more`.
 
 ## Mind map requests
 
-A mind map is a tree: the central topic is the root and ideas branch from it. Draw it root at left, children to the right, so long idea labels have room. Keep the tree limits above; if the map is wider, split it into one tree per main branch. Inkline has no radial layout, so say in one line that the mind map was drawn as a tree.
+Draw it as a tree: root at the left, one branch per topic, children to the right. No radial layout or curved branches. Say in one line that you drew it as a tree.
+
+For a breakdown whose leaves must trace back to requirements, see `semantic-patterns.md § Traceable block decomposition`.
 
 ## Anti-patterns
-- Tree 5+ levels deep on a single page (illegible — split).
-- Nodes of wildly varying widths — pick 2 widths max.
-- Diagonal connector lines.
-- Skipped levels (parent connected to grandchild with no middle).
-- Accent on root AND a leaf.
+
+- The same node under two parents.
+- Levels that mix kinds of thing, such as teams beside tasks.
+- A tree with one child at every level. That is a list.
 
 ## Examples
-- `assets/example-tree.html` — minimal light
-- `assets/example-tree-dark.html` — minimal dark
-- `assets/example-tree-full.html` — full editorial
+
+- `assets/example-tree.html`: minimal light
+- `assets/example-tree-dark.html`: minimal dark
+- `assets/example-tree-full.html`: full editorial

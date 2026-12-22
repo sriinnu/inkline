@@ -1,139 +1,82 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Storage backends · Capability radar</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>The city bike has no weak side</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Radar · Inkline</p>
-    <h1>Storage backends · Capability radar</h1>
-
-    <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="radar-title radar-desc">
-      <title id="radar-title">Storage backends · Capability radar</title>
-      <desc id="radar-desc">Radar chart comparing MinIO, Amazon S3, Ceph, and Google Cloud Storage across five storage capabilities.</desc>
-        <defs>
-          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.9" fill="rgba(27,39,51,0.10)"/>
-          </pattern>
-        </defs>
-
+  <main class="sheet">
+    <header class="masthead">
+      <h1>The city bike has no weak side</h1>
+      <p class="kicker">Radar</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="radar-title radar-desc">
+        <title id="radar-title">The city bike has no weak side</title>
+        <desc id="radar-desc">Radar of three bikes on five criteria. The city bike scores 6 to 9 everywhere; the folding bike wins on weight only and the cargo bike on nothing.</desc>
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
-
-        <!-- Concentric grid rings (f = 0.2, 0.4, 0.6, 0.8, 1.0) -->
-        <polygon points="500,208 530,230 519,266 481,266 470,230" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <polygon points="500,176 561,220 538,292 462,292 439,220" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <polygon points="500,144 591,211 556,317 444,317 409,211" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <polygon points="500,112 622,201 575,343 425,343 378,201" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <polygon points="500,80 652,191 594,369 406,369 348,191" fill="none" stroke="rgba(27,39,51,0.20)" stroke-width="1"/>
-
-        <!-- Axis spokes (center to outer vertex) -->
-        <line x1="500" y1="240" x2="500" y2="80" stroke="rgba(27,39,51,0.20)" stroke-width="1"/>
-        <line x1="500" y1="240" x2="652" y2="191" stroke="rgba(27,39,51,0.20)" stroke-width="1"/>
-        <line x1="500" y1="240" x2="594" y2="369" stroke="rgba(27,39,51,0.20)" stroke-width="1"/>
-        <line x1="500" y1="240" x2="406" y2="369" stroke="rgba(27,39,51,0.20)" stroke-width="1"/>
-        <line x1="500" y1="240" x2="348" y2="191" stroke="rgba(27,39,51,0.20)" stroke-width="1"/>
-
-        <!-- Axis labels (one word per spoke, IBM Plex Sans 11px 600) -->
-        <text x="500" y="62" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Small-file handling</text>
-        <text x="669" y="189" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Large-object reads</text>
-        <text x="605" y="400" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Write throughput</text>
-        <text x="395" y="400" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Operational simplicity</text>
-        <text x="331" y="189" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Iceberg integration</text>
-
-        <!-- Scale ticks on first (top) axis only -->
-        <text x="494" y="82" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end">10</text>
-        <text x="494" y="114" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end">8</text>
-        <text x="494" y="146" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end">6</text>
-        <text x="494" y="178" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end">4</text>
-        <text x="494" y="210" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" text-anchor="end">2</text>
-
-        <!-- Non-focal series (smallest to largest, back to front) -->
-        <!-- Ceph · series-2 dusty-blue · [7,7,7,4,6] -->
-        <polygon points="500,128 606,206 566,330 462,292 409,211" fill="rgba(154,95,122,0.18)" stroke="#9a5f7a" stroke-width="1.5"/>
-        <!-- GCS · series-3 mustard · [6,9,8,6,7] -->
-        <polygon points="500,144 637,196 575,343 444,317 394,206" fill="rgba(184,145,90,0.18)" stroke="#b8915a" stroke-width="1.5"/>
-        <!-- Amazon S3 · series-1 sage · [6,10,9,5,8] -->
-        <polygon points="500,144 652,191 585,356 453,305 378,201" fill="rgba(138,143,90,0.18)" stroke="#8a8f5a" stroke-width="1.5"/>
-
-        <!-- Focal series · MinIO · accent · [9,8,9,9,9] -->
-        <polygon points="500,96 622,201 585,356 415,356 363,196" fill="rgba(13,122,106,0.18)" stroke="#0d7a6a" stroke-width="1.8"/>
-
-        <!-- Focal vertex dots (only on focal series) -->
-        <circle cx="500" cy="96"  r="4" fill="#0d7a6a"/>
-        <circle cx="622" cy="201" r="4" fill="#0d7a6a"/>
-        <circle cx="585" cy="356" r="4" fill="#0d7a6a"/>
-        <circle cx="415" cy="356" r="4" fill="#0d7a6a"/>
-        <circle cx="363" cy="196" r="4" fill="#0d7a6a"/>
-
-        <!-- Legend -->
-        <line x1="40" y1="456" x2="960" y2="456" stroke="rgba(27,39,51,0.10)" stroke-width="0.8"/>
-        <text x="40" y="472" fill="#475a6b" font-size="8" font-family="'IBM Plex Mono', monospace" letter-spacing="0.18em">LEGEND</text>
-
-        <rect x="40"  y="484" width="16" height="8" fill="rgba(13,122,106,0.18)" stroke="#0d7a6a" stroke-width="1.5"/>
-        <text x="64"  y="492" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">MinIO · recommended</text>
-
-        <rect x="220" y="484" width="16" height="8" fill="rgba(138,143,90,0.18)" stroke="#8a8f5a" stroke-width="1.5"/>
-        <text x="244" y="492" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Amazon S3</text>
-
-        <rect x="344" y="484" width="16" height="8" fill="rgba(154,95,122,0.18)" stroke="#9a5f7a" stroke-width="1.5"/>
-        <text x="368" y="492" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Ceph</text>
-
-        <rect x="424" y="484" width="16" height="8" fill="rgba(184,145,90,0.18)" stroke="#b8915a" stroke-width="1.5"/>
-        <text x="448" y="492" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif">Google Cloud Storage</text>
-
-        <text x="608" y="492" fill="#475a6b" font-size="8.5" font-family="'IBM Plex Sans', sans-serif" font-style="italic">One coral. Position is the signal — color reserved for the recommended option.</text>
+        <path d="M 500 200 L 530 222 L 519 258 L 481 258 L 470 222 Z" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M 500 168 L 561 212 L 538 284 L 462 284 L 439 212 Z" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M 500 136 L 591 202 L 556 310 L 444 310 L 409 202 Z" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M 500 104 L 622 192 L 575 336 L 425 336 L 378 192 Z" fill="none" stroke="rgba(27,39,51,0.10)" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M 500 72 L 652 183 L 594 361 L 406 361 L 348 183 Z" fill="none" stroke="rgba(27,39,51,0.20)" stroke-width="0.8" stroke-linejoin="round"/>
+        <line x1="500" y1="232" x2="500" y2="72" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="500" y="53" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Range</text>
+        <line x1="500" y1="232" x2="652" y2="183" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="670" y="185" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Comfort</text>
+        <line x1="500" y1="232" x2="594" y2="361" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="605" y="385" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Price</text>
+        <line x1="500" y1="232" x2="406" y2="361" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="395" y="385" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Repairs</text>
+        <line x1="500" y1="232" x2="348" y2="183" stroke="rgba(27,39,51,0.20)" stroke-width="0.8"/>
+        <text x="330" y="185" fill="#1b2733" font-size="11" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">Weight</text>
+        <path d="M 500 136 L 607 197 L 519 258 L 453 297 L 470 222 Z" fill="rgba(138,143,90,0.18)" stroke="#8a8f5a" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 500 168 L 561 212 L 556 310 L 444 310 L 363 188 Z" fill="rgba(184,145,90,0.18)" stroke="#b8915a" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 500 120 L 622 192 L 566 323 L 415 348 L 409 202 Z" fill="rgba(13,122,106,0.18)" stroke="#0d7a6a" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="500" cy="120" r="4" fill="#0d7a6a"/>
+        <circle cx="622" cy="192" r="4" fill="#0d7a6a"/>
+        <circle cx="566" cy="323" r="4" fill="#0d7a6a"/>
+        <circle cx="415" cy="348" r="4" fill="#0d7a6a"/>
+        <circle cx="409" cy="202" r="4" fill="#0d7a6a"/>
+        <text x="494" y="203" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">2</text>
+        <text x="494" y="171" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">4</text>
+        <text x="494" y="139" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">6</text>
+        <text x="494" y="107" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">8</text>
+        <text x="494" y="75" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">10</text>
+        <text x="700" y="112" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">beaten only on weight,</text>
+        <text x="700" y="130" fill="#475a6b" font-size="14" font-weight="400" font-family="'Fraunces', serif" text-anchor="start" font-style="italic">6 against 9</text>
+        <line x1="40" y1="424" x2="960" y2="424" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="448" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="441" width="16" height="8" fill="rgba(13,122,106,0.18)" stroke="#0d7a6a" stroke-width="1"/>
+        <text x="152" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">City bike</text>
+        <rect x="224.6" y="441" width="16" height="8" fill="rgba(184,145,90,0.18)" stroke="#b8915a" stroke-width="1"/>
+        <text x="256.6" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Folding bike</text>
+        <rect x="345.4" y="441" width="16" height="8" fill="rgba(138,143,90,0.18)" stroke="#8a8f5a" stroke-width="1"/>
+        <text x="377.4" y="448" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Cargo bike</text>
+        <text x="960" y="468" fill="#475a6b" font-size="8" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">SCORES 0 TO 10, HIGHER IS BETTER: A HIGH PRICE SCORE IS A LOW PRICE. SAMPLE DATA</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>

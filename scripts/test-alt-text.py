@@ -45,14 +45,14 @@ def main() -> int:
     print("OK alt: every example has a 1-125 character alt and a description")
 
     arch = data(ASSETS / "example-architecture.html")
-    if arch["alt"] != "Content site in production (architecture diagram)":
+    if arch["alt"] != "The locker opens without a signal":
         fail(f"architecture alt: {arch['alt']!r}")
-    for needle in ("Cloudflare", "Astro Origin", "CONTENT: MDX Bundle, Content CMS", "Reader → Cloudflare (HTTPS)",
-                   "Astro Origin → Content CMS (QUERY)"):
+    for needle in ("OUR CLOUD: Bookings, Locker service, Door events", "Courier phone → Locker service (HTTPS)",
+                   "Locker service → Bookings (SQL)"):
         if needle not in arch["long"]:
             fail(f"architecture long text is missing {needle!r}:\n{arch['long']}")
     seq = data(ASSETS / "example-sequence-oauth.html")
-    if "1. Client → Resource API: GET /RESOURCE + BEARER" not in seq["long"] or "Participants:" not in seq["long"]:
+    if "1. Podcast app → Episode API: GET + BEARER" not in seq["long"] or "Participants:" not in seq["long"]:
         fail(f"sequence messages are not numbered:\n{seq['long']}")
     if data(ASSETS / "example-bar.html")["long"]:
         fail("a chart has no nodes and connectors, so it gets no structured long text")
@@ -64,19 +64,24 @@ def main() -> int:
     # long text must not read out unlabelled shapes, rooms joined to themselves
     # or layout lines, and a labelled self-loop in a graph must survive.
     loop = re.compile(r"^\s*- (.+) [—→↔] \1$", re.M)
-    for name in ("wardley", "journey", "axonometric-plan", "axonometric-plan-coffee-shop",
+    for name in ("wardley", "journey", "axonometric-plan", "axonometric-plan-bakery",
                  "service-blueprint", "line", "slopegraph"):
         text = data(ASSETS / f"example-{name}.html")["long"]
         if "unnamed" in text or loop.search(text) or len(set(text.splitlines())) != len(text.splitlines()):
             fail(f"{name} long text reads out unnamed shapes, self-loops or repeats:\n{text}")
     if data(ASSETS / "example-wardley.html")["long"]:
         fail("a Wardley map has no named nodes, so it gets no structured long text")
-    if "Kitchen — Restroom" in data(ASSETS / "example-axonometric-plan-coffee-shop.html")["long"]:
+    if "Cold store — Counter" in data(ASSETS / "example-axonometric-plan-bakery.html")["long"]:
         fail("an unlabelled wall line in a plan was read as a connection")
     if "Payments — Fraud score" in data(ASSETS / "example-section.html")["long"]:
         fail("the leader to a section's detail inset was read as a connection")
-    if "API Gateway → API Gateway (VERIFY RETRY)" not in data(ASSETS / "example-import-mermaid.html")["long"]:
-        fail("a labelled self-loop was dropped")
+    # An unlabelled self-loop is left out as layout; one with a label is a statement.
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "retry.html"
+        page.write_text((ASSETS / "example-import-mermaid.html").read_text(encoding="utf-8").replace(
+            "</svg>", '<text x="632" y="100" font-size="9">RETRY</text></svg>'), encoding="utf-8")
+        if "API Gateway → API Gateway (RETRY)" not in data(page)["long"]:
+            fail("a labelled self-loop was dropped")
     print("OK alt: maps, plans and blueprints skip unnamed shapes, self-loops and layout lines")
 
     # export_svg.py turns rgba() fills into fill + fill-opacity; the faint step

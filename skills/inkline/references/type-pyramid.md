@@ -1,33 +1,29 @@
-# Pyramid / Funnel
+# Pyramid and funnel
 
-**Best for:** hierarchy of needs, prioritization ranks, value pyramids, conversion funnels, content importance stacks.
+**Best for:** ranked levels where width means something. A pyramid stacks rare over common. A funnel shows what is left after each step. Draw one or the other. Suits a hierarchy of importance, a ranking or a conversion funnel.
 
-## Two orientations — pick one
-- **Pyramid** (point up) — narrow apex = most important / rarest / most valuable. Base is broadest / foundational.
-- **Funnel** (point down) — narrow end = conversion (smallest group). Top is widest / audience.
+**Not this type:**
 
-Don't mix orientations on one diagram.
+- Equal layers where width means nothing: `type-layers.md`.
+- Flows that split and merge: `type-sankey.md`.
+- Step-by-step change in a number: `type-waterfall.md`.
 
-## Layout conventions
-- 4–6 layers. Each layer is a trapezoid built from an SVG `<polygon>` with 4 points.
-- Consistent layer height (56–72px).
-- Widths decrease linearly from base to apex (pyramid) or top to bottom (funnel). When showing real funnel data, widths must be honest (proportional to count/percentage).
-- Each layer has:
-  - **Name label** centered inside the trapezoid — `node-name` role, 12–14px 600.
-  - **Sublabel** below or beside the name — `sublabel` role, 9–10px.
-  - **Side annotation** (right or left) — optional. For funnels: drop-off percentage here (`−40%`).
-- Fill: subtle graded tints OR all paper-2 with hairline dividers (cleaner). Pick one.
-- Stroke: 1px hairline between layers; outer silhouette 1px muted or ink.
-- **Accent on ONE layer only**: apex of pyramid, conversion layer of funnel, or critical bottleneck.
-- Optional left-margin axis arrow + `eyebrow`-role label (`rarer ↑`, `drop-off ↓`).
+## Construction
+
+Four to six trapezoid polygons, each 56 to 72 tall (68 in the example). If the figure carries counts, widths are proportional to them. If it only ranks, say so and keep the slope straight. Do not mix the two.
+
+Each level has a name at 12 to 14px semibold and a sublabel at 9 to 10px, both centred. Figures go to the side: `~48/yr`, or a drop such as `−40%` in a funnel. A short arrow and eyebrow at the left name the direction.
+
+Levels are tinted fills or paper-2 with `{rule}` hairlines. One level takes the accent.
 
 ## Anti-patterns
-- 7+ layers (illegible — compress or split).
-- Pyramid for non-hierarchical data (use a tree or bar chart).
-- Dishonest widths (fake equal spacing when drops are unequal).
-- Accent on the base layer (dilutes the "apex = rare" signal).
+
+- Seven or more levels.
+- A pyramid for items with no order.
+- Funnel widths drawn smoother than the numbers.
 
 ## Examples
-- `assets/example-pyramid.html` — minimal light
-- `assets/example-pyramid-dark.html` — minimal dark
-- `assets/example-pyramid-full.html` — full editorial
+
+- `assets/example-pyramid.html`: minimal light, a content cadence
+- `assets/example-pyramid-dark.html`: minimal dark
+- `assets/example-pyramid-full.html`: full editorial

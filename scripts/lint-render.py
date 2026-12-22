@@ -1,83 +1,34 @@
 #!/usr/bin/env python3
-"""Lint diagram examples as *rendered* — catches breakage the source can't show.
+"""Lint diagrams as Chromium paints them.
 
-``lint-skin.py`` reads the HTML. This one renders it in headless Chromium and
-asks the browser what actually got painted, so it catches content cut off by the
-SVG viewport, collapsed SVGs, sideways page overflow and runtime errors.
+`lint-skin.py` reads the source. This one asks the browser, so it finds paint cut
+off by an SVG or its wrapper, collapsed SVGs, sideways page scroll, runtime
+errors, and (with --all) phone layout and PNG export faults.
 
-How the clipping check works
----------------------------
-Chromium's ``getBoundingClientRect()`` on an SVG child reports *geometry*, not
-paint: it excludes stroke width, markers and filter bleed (so a 40px stroke
-spilling past the viewport measures as inside), and it ignores ``clip-path``,
-``opacity: 0`` ancestors and ``overflow: visible`` (so safe content measures as
-outside). Both directions were reproduced in Chromium, so no geometry model is
-used here.
+Clipping is found by comparing pixels, not boxes: getBoundingClientRect() leaves
+out stroke, markers and filter bleed, and ignores clip-path and opacity. So the
+viewport is shot as authored and again with `overflow` released, and new ink
+outside the released box is ink a reader never saw. The SVG is released first,
+then each clipping ancestor, because every release repaints its own box and would
+hide a spill just outside the box inside it.
 
-Instead the browser is the oracle: screenshot the viewport as authored,
-screenshot it again with ``overflow`` released, and diff the two. New ink means
-paint was being cut off — ink is ink, so strokes, markers and filter bleed all
-count, while clip-path, invisible and already-visible content produce no new ink.
+Not seen: spill of about 2px or less, spill further than four viewports, and
+anything inside a scrolling ancestor (reported as `unmeasurable`, a note).
 
-Releases are **staged**, because a diagram can be clipped at more than one level
-and each release repaints its own box:
+This runs contributor HTML with JavaScript on; treat it like opening the file.
+The network is cut at the resolver, which also stops WebSockets, and again by
+request routing. --fonts lets the Google Fonts hosts, and the CDN that serves
+Paper Mono, through over HTTPS. The
+export check runs the recipe from export.md in its own browser, which is not
+under that block, so its fixtures carry no remote references.
 
-- stage 0 releases the SVG alone, and looks for ink outside the SVG's box;
-- stage *k* also releases the *k* nearest clipping ancestors, and looks for ink
-  outside the outermost released box.
+    python scripts/lint-render.py --all
+    python scripts/lint-render.py FILE...
+    python scripts/lint-render.py --self-test   # every check still fires
 
-Without staging, releasing an ancestor masks spill just outside the SVG (its box
-becomes part of the ignored area), and an SVG authored ``overflow: visible``
-inside a clipping wrapper looks clean while the wrapper cuts it off.
-
-What the diff ignores, and why:
-
-- The outermost released box for that stage. A released element repaints itself —
-  an ``overflow: hidden`` box with a ``border-radius`` loses its rounded corners —
-  which is not spill.
-- An ``EDGE_GUARD``-px band around it, and anything under ``MIN_DIFF_PIXELS``
-  pixels past ``CHANNEL_THRESHOLD``. Releasing ``overflow`` re-antialiases
-  boundary pixels by a channel step or two, which is not a clipped diagram.
-
-Every stage runs at each of ``DIFF_SCALES``: 1x resolves spill of a few px, 0.25x
-pulls spill up to four viewports wide back into frame. All geometry stays in one
-coordinate system — viewport pixels, straight from ``getBoundingClientRect()``,
-matching ``page.screenshot()`` — so an SVG below the fold measures the same as
-one above it.
-
-Known ceilings: spill of ~2px or less, spill past 0.25x framing, and SVGs inside
-a *scrolling* ancestor, which report ``unmeasurable`` rather than passing quietly.
-
-Every property this script mutates is snapshotted and restored verbatim in a
-``finally``, and ``--self-test`` asserts the DOM is byte-identical afterwards.
-
-Trust boundary
---------------
-This renders contributor HTML in a real browser with JavaScript enabled, so treat
-it like opening the file yourself. Network is cut at the resolver
-(``--host-resolver-rules``), which also stops WebSockets and anything else that
-does not go through Playwright's request routing, with request routing as a second
-layer. ``--fonts`` excludes exactly the two Google Fonts hostnames from the
-resolver block and allows them only over HTTPS on an exact hostname match.
-``--self-test`` proves the isolation against a local listener.
-
-One check sits outside that browser: ``--all`` and ``--self-test`` run the PNG
-rasterize snippet from ``references/export.md`` in a subprocess, the way the doc
-tells a user to, on local fixtures (the shipped templates re-drawn at a wide
-preset, with every remote ``<link>`` removed). That subprocess's Chromium is not
-under the resolver block, which is why the fixtures carry no remote references.
-
-Because the oracle is pixels, CI must pin Playwright and its bundled Chromium
-rather than taking whatever is newest; see ``.github/workflows/ci.yml``.
-
-    python3 scripts/lint-render.py --all
-    python3 scripts/lint-render.py skills/inkline/assets/example-venn.html
-    python3 scripts/lint-render.py --self-test   # proves every check still fires
-
-Requires Playwright (same dev dependency the PNG export uses):
-
-    pip install playwright && playwright install chromium
+Needs Playwright: pip install playwright && playwright install chromium
 """
+from __future__ import annotations
 
 import argparse
 import base64
@@ -88,1417 +39,705 @@ import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-ASSET_DIR = ROOT / "skills/inkline/assets"
+ASSETS = ROOT / "skills/inkline/assets"
 EXPORT_DOC = ROOT / "skills/inkline/references/export.md"
+SIZE_DOC = ROOT / "skills/inkline/references/output-spec.md"
 
-VIEWPORT = {"width": 1600, "height": 1000}
-TOLERANCE = 1.0  # px of slop before page overflow counts, absorbs subpixel layout
-CHANNEL_THRESHOLD = 16  # per-channel delta that counts as new ink, not antialiasing
-MIN_DIFF_PIXELS = 8  # new-ink pixels needed before a clip is reported
-# ponytail: 2px guard band around a released box absorbs boundary re-antialiasing;
-# the cost is that a spill of 2px or less goes unreported.
-EDGE_GUARD = 2
-# Two passes: 1x sees spills of a few px, 0.25x pulls a spill four viewports wide
-# back into frame. ponytail: anything past that stays unseen, and says so above.
-DIFF_SCALES = (1, 0.25)
-# Deepest ancestor chain to stage. Diagram wrappers are shallow; this only bounds
-# pathological nesting. ponytail: raise it if a real example needs more.
-MAX_ANCESTOR_STAGES = 4
+DESKTOP = {"width": 1600, "height": 1000}
+PHONE = {"width": 390, "height": 844}
+SLOP = 1.0              # px of subpixel layout noise
+INK_DELTA = 16          # a smaller channel change is re-antialiasing
+INK_PIXELS = 8          # fewer changed pixels than this is noise
+GUARD = 2               # px around a released box that may repaint itself
+SCALES = (1, 0.25)      # 1x sees a few px; 0.25x brings a far spill back into frame
+DEPTH = 4               # clipping ancestors worth releasing
+EXPORT_TIMEOUT = 120    # seconds, browser launch included
+FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net")
+NOTES = {"unmeasurable"}  # reported, never a failure: nothing was found wrong
 
-FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
-# Kill name resolution outright. Unlike request routing this also covers
-# WebSockets, EventSource and anything else that opens its own connection.
-RESOLVER_RULE = "MAP * ~NOTFOUND"
-
-# Findings in these categories are reported but do not fail the run: they say
-# "not checked", which is worth printing and wrong to treat as a defect.
-NOTE_CATEGORIES = {"unmeasurable"}
-
-# Per-svg facts that don't need paint: its box, whether the author already set
-# overflow visible, and the chain of ancestors that clip it. A clipping ancestor
-# that is currently scrolling cannot be released (its scrollbars would move and
-# change the pixels), so the chain stops there and the rest is reported unchecked.
-SURVEY_JS = """
-() => {
-  const label = (el) => {
-    const id = el.id ? '#' + el.id : '';
-    const cls = el.getAttribute('class') ? '.' + el.getAttribute('class').split(/\\s+/)[0] : '';
-    return el.tagName.toLowerCase() + id + cls;
-  };
-  return [...document.querySelectorAll('svg')].map((svg, index) => {
-    const box = svg.getBoundingClientRect();
-    const chain = [];
-    let blockedBy = null;
-    for (let el = svg.parentElement; el; el = el.parentElement) {
-      const overflow = getComputedStyle(el).overflow;
-      if (overflow === 'visible') continue;
-      const scrolls = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
-      if (scrolls) { blockedBy = `${label(el)} (overflow: ${overflow})`; break; }
-      chain.push(`${label(el)} (overflow: ${overflow})`);
-    }
-    return {
-      index,
-      label: label(svg),
-      width: box.width,
-      height: box.height,
-      ownOverflowVisible: getComputedStyle(svg).overflow === 'visible',
-      chain,
-      blockedBy,
-    };
-  });
+# Diagrams too detailed to shrink to a phone: glob, narrowest readable SVG,
+# whether the SVG's own parent has to be the scroller, and why.
+WIDE_PLOTS = {
+    "waterfall": ("example-waterfall*.html", 720, False, "its 8px labels"),
+    "excalidraw": ("example-import-excalidraw.html", 900, True, "its 900px labelled canvas"),
+    "marimekko": ("example-marimekko*.html", 760 - SLOP, False, "its segment labels (760px canvas)"),
 }
-"""
-
-# Mutations record the exact `style` attribute they replace, so RESTORE_JS can put
-# it back verbatim — including an authored inline transform, which an earlier
-# version clobbered by resetting the property to ''.
-REMEMBER_JS = """
-  window.__lintSnapshots = window.__lintSnapshots || [];
-  const remember = (el) => window.__lintSnapshots.push([el, el.getAttribute('style')]);
-"""
-
-RESTORE_JS = """
-() => {
-  const snapshots = window.__lintSnapshots || [];
-  // Reverse order, so an element mutated twice ends on its earliest snapshot.
-  for (const [el, style] of snapshots.slice().reverse()) {
-    if (style === null) el.removeAttribute('style');
-    else el.setAttribute('style', style);
-  }
-  delete window.__lintSnapshots;
-}
-"""
-
-# A paint-only scale on the svg. Transforms don't reflow, so the rest of the page
-# stays put and both screenshots of a pass are directly comparable. Shrinking the
-# svg pulls spill that would land off-screen back into the viewport.
-SET_SCALE_JS = (
-    """
-([index, scale]) => {
-"""
-    + REMEMBER_JS
-    + """
-  const svg = document.querySelectorAll('svg')[index];
-  remember(svg);
-  svg.style.setProperty('transform-origin', 'top left', 'important');
-  svg.style.setProperty('transform', `scale(${scale})`, 'important');
-}
-"""
-)
-
-# Release overflow on the svg plus the `depth` nearest clipping ancestors, and
-# return every released box in viewport coordinates, innermost first. `important`
-# so a class rule can't win; the exact prior style attribute is snapshotted.
-RELEASE_JS = (
-    """
-([index, depth]) => {
-"""
-    + REMEMBER_JS
-    + """
-  const svg = document.querySelectorAll('svg')[index];
-  const targets = [svg];
-  let taken = 0;
-  for (let el = svg.parentElement; el && taken < depth; el = el.parentElement) {
-    if (getComputedStyle(el).overflow === 'visible') continue;
-    targets.push(el);
-    taken++;
-  }
-  const rects = [];
-  for (const el of targets) {
-    remember(el);
-    const r = el.getBoundingClientRect();
-    rects.push([r.left, r.top, r.right, r.bottom]);
-    el.style.setProperty('overflow', 'visible', 'important');
-  }
-  return rects;
-}
-"""
-)
-
-DOM_STATE_JS = "() => document.documentElement.outerHTML"
-
-PAGE_OVERFLOW_JS = """
-() => {
-  const doc = document.documentElement;
-  return [doc.scrollWidth - doc.clientWidth, doc.clientWidth];
-}
-"""
-
-# Diff two screenshots of the same viewport inside the browser: no image library
-# on the Python side. Only ink OUTSIDE the released box counts, so an element
-# repainting its own area can't masquerade as clipping.
-DIFF_JS = """
-async ({a, b, interior, threshold, minPixels, guard}) => {
-  const load = async (src) => {
-    const bitmap = await createImageBitmap(await (await fetch(src)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0);
-    return canvas.getContext('2d').getImageData(0, 0, bitmap.width, bitmap.height);
-  };
-  const [before, after] = await Promise.all([load(a), load(b)]);
-  if (before.width !== after.width || before.height !== after.height) {
-    return {count: 0, resized: true, sides: {}};
-  }
-  const sides = {left: 0, top: 0, right: 0, bottom: 0};
-  let count = 0;
-  const g = guard;
-  for (let y = 0; y < before.height; y++) {
-    for (let x = 0; x < before.width; x++) {
-      if (x >= interior.left - g && x < interior.right + g &&
-          y >= interior.top - g && y < interior.bottom + g) continue;
-      const i = (y * before.width + x) * 4;
-      const delta = Math.max(
-        Math.abs(before.data[i] - after.data[i]),
-        Math.abs(before.data[i + 1] - after.data[i + 1]),
-        Math.abs(before.data[i + 2] - after.data[i + 2]),
-        Math.abs(before.data[i + 3] - after.data[i + 3]),
-      );
-      if (delta <= threshold) continue;
-      count++;
-      if (x < interior.left) sides.left = Math.max(sides.left, interior.left - x);
-      if (x >= interior.right) sides.right = Math.max(sides.right, x - interior.right + 1);
-      if (y < interior.top) sides.top = Math.max(sides.top, interior.top - y);
-      if (y >= interior.bottom) sides.bottom = Math.max(sides.bottom, y - interior.bottom + 1);
-    }
-  }
-  return {count, resized: false, sides, reported: count >= minPixels};
-}
-"""
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", nargs="*", type=Path, help="HTML files to render")
-    parser.add_argument("--all", action="store_true", help="render every example")
-    parser.add_argument("--quiet", action="store_true", help="summary only")
-    parser.add_argument(
-        "--fonts",
-        action="store_true",
-        help="allow exactly the Google Fonts hosts, over HTTPS, so text is measured "
-        "with the real typefaces",
-    )
-    parser.add_argument(
-        "--self-test",
-        action="store_true",
-        dest="self_test",
-        help="check the checks: detection, false flags, network isolation, DOM restore",
-    )
-    return parser.parse_args()
-
-
-def shipped_assets():
-    """Every asset that ships and renders: examples *and* the templates they are
-    scaffolded from. A broken template ships broken diagrams, so leaving templates
-    out of --all was a hole (thanks @greptile). index.html and icons.html are
-    galleries of the others, so they add no coverage.
-    """
-    patterns = ("example-*.html", "template*.html")
-    return sorted({path for pattern in patterns for path in ASSET_DIR.glob(pattern)})
-
-
-def display_path(path):
+def shown(path: Path) -> str:
     try:
         return str(path.resolve().relative_to(ROOT))
     except ValueError:
         return str(path)
 
 
-def resolver_rule(allow_fonts):
-    """Block every hostname, minus the font hosts when they are opted in."""
-    if not allow_fonts:
-        return RESOLVER_RULE
-    return ",".join([RESOLVER_RULE] + [f"EXCLUDE {host}" for host in FONT_HOSTS])
+def data_url(png: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
 
 
-def launch(playwright, allow_fonts):
-    """Bundled Chromium, or the channel named by DIAGRAM_LINT_BROWSER_CHANNEL.
+# --- the browser ------------------------------------------------------------
 
-    No silent fallback: in CI a missing bundled Chromium is a broken environment,
-    and quietly using whatever browser is lying around hides that.
-    """
-    args = [f"--host-resolver-rules={resolver_rule(allow_fonts)}"]
+
+def resolver_rule(fonts: bool) -> str:
+    return ",".join(["MAP * ~NOTFOUND", *(f"EXCLUDE {host}" for host in FONT_HOSTS if fonts)])
+
+
+def launch(playwright, fonts: bool):
+    # No fallback to another browser: a missing bundled Chromium is a broken setup.
+    options = {"args": [f"--host-resolver-rules={resolver_rule(fonts)}"]}
     channel = os.environ.get("DIAGRAM_LINT_BROWSER_CHANNEL")
     if channel:
         print(f"Using browser channel {channel!r} (DIAGRAM_LINT_BROWSER_CHANNEL).", file=sys.stderr)
-        return playwright.chromium.launch(channel=channel, args=args)
-    return playwright.chromium.launch(args=args)
+        options["channel"] = channel
+    return playwright.chromium.launch(**options)
 
 
-def block_network(context, allow_fonts):
-    """Second layer behind the resolver block: local documents only.
-
-    The font exception requires HTTPS and an exact hostname, so a URL merely
-    containing "fonts.googleapis.com" (a path, a query, a lookalike host) is not
-    enough to get through.
-    """
-
-    def handler(route):
-        url = route.request.url
-        if url.startswith(("file://", "data:", "blob:")):
-            route.continue_()
-            return
-        parsed = urlparse(url)
-        if allow_fonts and parsed.scheme == "https" and parsed.hostname in FONT_HOSTS:
-            route.continue_()
-            return
-        route.abort()
-
-    context.route("**/*", handler)
+def allowed(url: str, fonts: bool) -> bool:
+    if url.startswith(("file://", "data:", "blob:")):
+        return True
+    # Exact host over HTTPS: a lookalike, a path or a query must not get through.
+    parts = urlparse(url)
+    return fonts and parts.scheme == "https" and parts.hostname in FONT_HOSTS
 
 
-def watch(page, findings):
-    """Runtime failures. Local assets are reported precisely, via requestfailed."""
-    page.on("pageerror", lambda error: findings.append(("page-error", str(error))))
-    page.on(
-        "console",
-        lambda message: message.type == "error"
-        # Resource failures arrive on requestfailed with a URL, which is where they
-        # get judged. This drops the duplicate, not the signal.
-        and not message.text.startswith("Failed to load resource")
-        and findings.append(("console-error", message.text)),
-    )
+def block_network(context, fonts: bool) -> None:
+    context.route("**/*", lambda route: route.continue_() if allowed(route.request.url, fonts) else route.abort())
 
-    def on_request_failed(request):
+
+@contextmanager
+def opened(context, path: Path | None = None, size: dict | None = None, query: str = ""):
+    page = context.new_page()
+    try:
+        if size:
+            page.set_viewport_size(size)
+        if path:
+            page.goto(path.resolve().as_uri() + query, wait_until="load")
+        yield page
+    finally:
+        page.close()
+
+
+def watch(page, findings: list) -> None:
+    def console(message):
+        # A failed resource is judged once, with its URL, by requestfailed.
+        if message.type == "error" and not message.text.startswith("Failed to load resource"):
+            findings.append(("console-error", message.text))
+
+    def failed(request):
+        # Remote requests fail because this linter blocks them.
         if request.url.startswith("file://"):
             findings.append(("missing-asset", f"{request.url} failed to load"))
-        # Remote requests are blocked by policy (resolver + routing); that is this
-        # linter's doing, not the diagram's.
 
-    page.on("requestfailed", on_request_failed)
-
-
-def shoot(page):
-    """The viewport, not the page: fixed dimensions, so releasing overflow can't
-    resize the image, and the whole visible area is available to spill into.
-    Viewport pixels are also the coordinate system every rect here uses."""
-    return page.screenshot(animations="disabled")
+    page.on("pageerror", lambda error: findings.append(("page-error", str(error))))
+    page.on("console", console)
+    page.on("requestfailed", failed)
 
 
-def data_url(png_bytes):
-    return "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+# --- clipping ---------------------------------------------------------------
+
+# Box of every svg and the clipping ancestors that can be released. A scrolling
+# one cannot: its scrollbars would move pixels, so the chain stops there.
+SURVEY_JS = """() => {
+  const name = (el) => {
+    const cls = (el.getAttribute('class') || '').trim().split(/\\s+/)[0];
+    return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (cls ? '.' + cls : '');
+  };
+  return Array.from(document.querySelectorAll('svg'), (svg, index) => {
+    const { width, height } = svg.getBoundingClientRect();
+    const found = { index, width, height, name: name(svg), chain: [], scroller: null,
+                    open: getComputedStyle(svg).overflow === 'visible' };
+    for (let el = svg.parentElement; el && !found.scroller; el = el.parentElement) {
+      const overflow = getComputedStyle(el).overflow;
+      if (overflow === 'visible') continue;
+      const text = `${name(el)} (overflow: ${overflow})`;
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) found.scroller = text;
+      else found.chain.push(text);
+    }
+    return found;
+  });
+}"""
+
+# Every change keeps the old style attribute, so an authored one comes back as written.
+_KEEP = "const keep = (el) => (window.__undo ||= []).push([el, el.getAttribute('style')]);"
+
+# A transform repaints without reflow, so both shots of a pair stay comparable.
+SHRINK_JS = """([index, scale]) => {
+  %s
+  const svg = document.querySelectorAll('svg')[index];
+  keep(svg);
+  svg.style.setProperty('transform-origin', 'top left', 'important');
+  svg.style.setProperty('transform', `scale(${scale})`, 'important');
+}""" % _KEEP
+
+# Release the svg and its `depth` nearest clipping ancestors; boxes innermost first.
+RELEASE_JS = """([index, depth]) => {
+  %s
+  const svg = document.querySelectorAll('svg')[index];
+  const chosen = [svg];
+  for (let el = svg.parentElement; el && chosen.length <= depth; el = el.parentElement) {
+    if (getComputedStyle(el).overflow !== 'visible') chosen.push(el);
+  }
+  return chosen.map((el) => {
+    keep(el);
+    const box = el.getBoundingClientRect();
+    el.style.setProperty('overflow', 'visible', 'important');
+    return [box.left, box.top, box.right, box.bottom];
+  });
+}""" % _KEEP
+
+# Newest first, so an element changed twice ends as it began.
+UNDO_JS = """() => {
+  for (const [el, style] of (window.__undo || []).reverse()) {
+    if (style === null) el.removeAttribute('style');
+    else el.setAttribute('style', style);
+  }
+  delete window.__undo;
+}"""
+
+# Changed pixels outside the box, and how far out they reach on each side.
+NEW_INK_JS = """async ({ shots, box: [left, top, right, bottom], delta, guard }) => {
+  const [a, b] = await Promise.all(shots.map(async (url) => {
+    const image = await createImageBitmap(await (await fetch(url)).blob());
+    const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    pen.drawImage(image, 0, 0);
+    return pen.getImageData(0, 0, image.width, image.height);
+  }));
+  if (a.width !== b.width || a.height !== b.height) return { resized: true };
+  const reach = { left: 0, top: 0, right: 0, bottom: 0 };
+  let count = 0;
+  for (let i = 0; i < a.data.length; i += 4) {
+    const x = (i / 4) % a.width, y = Math.floor(i / 4 / a.width);
+    if (x >= left - guard && x < right + guard && y >= top - guard && y < bottom + guard) continue;
+    if (![0, 1, 2, 3].some((c) => Math.abs(a.data[i + c] - b.data[i + c]) > delta)) continue;
+    count++;
+    reach.left = Math.max(reach.left, left - x);
+    reach.top = Math.max(reach.top, top - y);
+    reach.right = Math.max(reach.right, x - right + 1);
+    reach.bottom = Math.max(reach.bottom, y - bottom + 1);
+  }
+  return { count, reach };
+}"""
 
 
-def compare_release(page, index, depth, scale):
-    """One authored-vs-released paint comparison. Returns (diff, released_label_depth).
-
-    Restores every mutated property before returning, whatever happens.
-    """
+def new_ink(page, index: int, depth: int, scale: float) -> dict | None:
+    """Compare the viewport before and after a release, then put the page back."""
     try:
         if scale != 1:
-            page.evaluate(SET_SCALE_JS, [index, scale])
-        as_authored = shoot(page)
-        rects = page.evaluate(RELEASE_JS, [index, depth])
-        released = shoot(page)
+            page.evaluate(SHRINK_JS, [index, scale])
+        before = page.screenshot(animations="disabled")
+        boxes = page.evaluate(RELEASE_JS, [index, depth])
+        after = page.screenshot(animations="disabled")
     finally:
-        page.evaluate(RESTORE_JS)
-
-    if not rects:
+        page.evaluate(UNDO_JS)
+    if before == after:  # nothing to decode: most releases change nothing
         return None
-    # Outermost released box: the only area whose own repaint is expected.
-    left, top, right, bottom = rects[-1]
-    interior = {
-        "left": round(left),
-        "top": round(top),
-        "right": round(right),
-        "bottom": round(bottom),
-    }
-    return page.evaluate(
-        DIFF_JS,
-        {
-            "a": data_url(as_authored),
-            "b": data_url(released),
-            "interior": interior,
-            "threshold": CHANNEL_THRESHOLD,
-            "minPixels": MIN_DIFF_PIXELS,
-            "guard": EDGE_GUARD,
-        },
-    )
+    return page.evaluate(NEW_INK_JS, {"shots": [data_url(before), data_url(after)],
+                                      "box": [round(v) for v in boxes[-1]],
+                                      "delta": INK_DELTA, "guard": GUARD})
 
 
-def clipping_findings(page, survey):
-    """Staged paint comparisons per svg: the svg alone, then each clipping ancestor."""
+def spill_at(page, index: int, depth: int, where: str) -> tuple[str, str] | None:
+    worst = None
+    for scale in SCALES:
+        ink = new_ink(page, index, depth, scale)
+        if ink is None:
+            continue
+        if ink.get("resized"):
+            return "unmeasurable", f"{where} changed size when overflow was released"
+        if ink["count"] >= INK_PIXELS and (worst is None or ink["count"] > worst[0]["count"]):
+            worst = ink, scale
+    if worst is None:
+        return None
+    ink, scale = worst
+    sides = ", ".join(f"{side} by {int(px / scale)}px" for side, px in sorted(ink["reach"].items()) if px)
+    return "clipped", f"{where} paints outside its box: {sides} ({ink['count']} px of ink cut off at {scale:g}x)"
+
+
+def clipping(page) -> list[tuple[str, str]]:
     findings = []
-    handles = page.locator("svg")
-    for entry in survey:
-        if not entry["width"] or not entry["height"]:
-            findings.append(
-                ("svg-collapsed", f"{entry['label']} renders {entry['width']}x{entry['height']}")
-            )
+    for svg in page.evaluate(SURVEY_JS):
+        if not svg["width"] or not svg["height"]:
+            findings.append(("svg-collapsed", f"{svg['name']} renders {svg['width']}x{svg['height']}"))
             continue
-        if entry["blockedBy"]:
-            findings.append(
-                (
-                    "unmeasurable",
-                    f"{entry['label']} sits inside scrolling {entry['blockedBy']}; "
-                    "clipping cannot be measured through it",
-                )
-            )
-        chain = entry["chain"][:MAX_ANCESTOR_STAGES]
-        # Stage 0 is the svg's own overflow — skipped only when the author already
-        # set it visible. Ancestor stages run regardless, since a wrapper can clip
-        # an svg that does not clip itself.
-        stages = [] if entry["ownOverflowVisible"] else [0]
-        stages += list(range(1, len(chain) + 1))
-        if not stages:
+        if svg["scroller"]:
+            findings.append(("unmeasurable", f"{svg['name']} sits inside scrolling {svg['scroller']}; "
+                                             "clipping cannot be measured through it"))
+        chain = svg["chain"][:DEPTH]
+        # An svg already open clips nothing itself, but a wrapper still can.
+        depths = ([] if svg["open"] else [0]) + list(range(1, len(chain) + 1))
+        if not depths:
             continue
-
-        handles.nth(entry["index"]).scroll_into_view_if_needed()
-        for depth in stages:
-            where = entry["label"] if depth == 0 else f"{entry['label']} inside {chain[depth - 1]}"
-            worst = None
-            unmeasurable = False
-            for scale in DIFF_SCALES:
-                diff = compare_release(page, entry["index"], depth, scale)
-                if diff is None:
-                    continue
-                if diff.get("resized"):
-                    findings.append(
-                        ("unmeasurable", f"{where} changed size when overflow was released")
-                    )
-                    unmeasurable = True
-                    break
-                if diff.get("reported") and (worst is None or diff["count"] > worst[0]["count"]):
-                    worst = (diff, scale)
-            if unmeasurable or not worst:
-                continue
-            diff, scale = worst
-            spills = ", ".join(
-                f"{side} by {int(distance / scale)}px"
-                for side, distance in sorted(diff["sides"].items())
-                if distance
-            )
-            findings.append(
-                (
-                    "clipped",
-                    f"{where} paints outside its box: {spills} "
-                    f"({diff['count']} px of ink cut off at {scale:g}x)",
-                )
-            )
-            # One report per svg is enough; deeper stages describe the same spill.
-            break
+        page.locator("svg").nth(svg["index"]).scroll_into_view_if_needed()
+        for depth in depths:
+            where = svg["name"] if not depth else f"{svg['name']} inside {chain[depth - 1]}"
+            found = spill_at(page, svg["index"], depth, where)
+            if found:
+                findings.append(found)
+                if found[0] == "clipped":
+                    break  # deeper releases describe the same spill
     return findings
 
 
-def measure(page):
-    findings = []
-    # Playwright awaits a returned promise; no timeout kwarg exists on evaluate.
+def measure(page) -> list[tuple[str, str]]:
     page.evaluate("() => document.fonts.ready")
-    survey = page.evaluate(SURVEY_JS)
-    findings.extend(clipping_findings(page, survey))
-    spill, client_width = page.evaluate(PAGE_OVERFLOW_JS)
-    if spill > TOLERANCE:
-        findings.append(
-            ("page-overflow", f"page scrolls {spill:.0f}px horizontally at {client_width}px wide")
-        )
+    findings = clipping(page)
+    spill, width = page.evaluate(
+        "() => { const d = document.documentElement; return [d.scrollWidth - d.clientWidth, d.clientWidth]; }")
+    if spill > SLOP:
+        findings.append(("page-overflow", f"page scrolls {spill:.0f}px horizontally at {width}px wide"))
     return findings
 
 
-def check(page, path):
-    findings = []
-    watch(page, findings)
-    # CSS animation disabling does not stop the controller's JavaScript timer.
-    # Both overflow captures must observe the same complete diagram.
+def check(page, path: Path) -> list[tuple[str, str]]:
+    runtime: list[tuple[str, str]] = []
+    watch(page, runtime)
+    # motion=static stops the controller's timer, so both shots see the whole diagram.
     page.goto(path.resolve().as_uri() + "?motion=static", wait_until="load")
-    return measure(page) + findings
+    return measure(page) + runtime
 
 
-# --- self-test ---------------------------------------------------------------
+# --- phones -----------------------------------------------------------------
 
-SVG_CASES = [
-    # (name, svg markup, svg inline style, wrapper html or None, should_be_flagged)
-    ("plain-overflow", '<rect x="150" y="60" width="400" height="10" fill="#000"/>', "", None, True),
-    (
-        "thick-stroke-spill",
-        '<rect x="150" y="20" width="45" height="40" fill="none" stroke="#000" stroke-width="40"/>',
-        "",
-        None,
-        True,
-    ),
-    (
-        "marker-spill",
-        '<defs><marker id="a" markerWidth="30" markerHeight="30" refX="0" refY="5" overflow="visible">'
-        '<path d="M0,0 L30,5 L0,10 Z" fill="#000"/></marker></defs>'
-        '<line x1="100" y1="50" x2="199" y2="50" stroke="#000" marker-end="url(#a)"/>',
-        "",
-        None,
-        True,
-    ),
-    (
-        "filter-bleed",
-        '<filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="20"/></filter>'
-        '<rect x="165" y="10" width="30" height="20" fill="#000" filter="url(#b)"/>',
-        "",
-        None,
-        True,
-    ),
-    (
-        "clip-path-keeps-it-safe",
-        '<clipPath id="c"><rect x="0" y="0" width="200" height="100"/></clipPath>'
-        '<rect x="150" y="10" width="400" height="30" fill="#000" clip-path="url(#c)"/>',
-        "",
-        None,
-        False,
-    ),
-    (
-        "opacity-0-ancestor",
-        '<g opacity="0"><rect x="150" y="10" width="400" height="10" fill="#000"/></g>',
-        "",
-        None,
-        False,
-    ),
-    (
-        "display-none-ancestor",
-        '<g style="display:none"><rect x="150" y="10" width="400" height="10" fill="#000"/></g>',
-        "",
-        None,
-        False,
-    ),
-    ("all-inside", '<rect x="10" y="10" width="100" height="40" fill="#000"/>', "", None, False),
-    # The author set overflow visible: the svg itself clips nothing.
-    (
-        "overflow-visible-svg",
-        '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
-        "overflow:visible",
-        None,
-        False,
-    ),
-    # ... but a wrapper still clips it, and staging must catch that.
-    (
-        "overflow-visible-svg-in-clipping-wrapper",
-        '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
-        "overflow:visible",
-        '<div style="overflow:hidden;width:200px;height:100px">',
-        True,
-    ),
-    # Wrapper clipping declared inline, and via a class — both must be released.
-    (
-        "inline-wrapper",
-        '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
-        "",
-        '<div style="overflow:hidden;width:200px;height:100px">',
-        True,
-    ),
-    (
-        "class-wrapper",
-        '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
-        "",
-        '<style>.wrap{overflow:hidden;width:200px;height:100px}</style><div class="wrap">',
-        True,
-    ),
-    # A rounded clipping wrapper repaints its corners when released; not spill.
-    (
-        "rounded-wrapper",
-        '<rect x="10" y="10" width="100" height="40" fill="#000"/>',
-        "background:#eee",
-        '<div style="overflow:hidden;border-radius:12px;padding:40px;background:#222;width:280px">',
-        False,
-    ),
-    # An authored inline transform must survive the scale pass untouched.
-    (
-        "authored-transform",
-        '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
-        "transform:rotate(2deg)",
-        None,
-        True,
-    ),
-]
-
-FIXTURE_PAGE = """
-<!DOCTYPE html><html><body style="margin:40px">%(filler)s%(open)s
-<svg width="200" height="100" viewBox="0 0 200 100" style="display:block;%(svg_style)s">%(markup)s</svg>
-%(close)s</body></html>
-"""
-
-# Enough filler to push the svg below a 1000px-tall viewport, so the paired
-# above/below-fold cases exercise scrolled measurement.
-BELOW_FOLD_FILLER = '<div style="height:1800px;background:#eee"></div>'
+PHONE_JS = """(parentOnly) => {
+  const svg = document.querySelector('svg');
+  if (!svg) return null;
+  const chain = [];
+  if (parentOnly) chain.push(svg.parentElement);
+  else for (let el = svg.parentElement; el && el !== document.body; el = el.parentElement) chain.push(el);
+  let scroller = false, clipped = false;
+  for (const el of chain) {
+    const overflow = getComputedStyle(el).overflowX;
+    const wider = el.scrollWidth > el.clientWidth + 1;
+    if (wider && (overflow === 'auto' || overflow === 'scroll')) { scroller = true; break; }
+    if (wider && overflow === 'hidden') clipped = true;
+  }
+  const page = document.documentElement;
+  const view = (svg.getAttribute('viewBox') || '').trim().split(/[ ,]+/);
+  return { scroller, clipped,
+           spill: page.scrollWidth - page.clientWidth,
+           width: svg.getBoundingClientRect().width,
+           least: parseFloat(getComputedStyle(svg).minWidth) || 0,
+           drawing: view.length === 4 ? parseFloat(view[2]) : 0 };
+}"""
 
 
-def fixture_html(markup, svg_style="", wrapper=None, filler=""):
-    return FIXTURE_PAGE % {
-        "filler": filler,
-        "open": wrapper or "",
-        "close": "</div>" if wrapper else "",
-        "svg_style": svg_style,
-        "markup": markup,
-    }
+def phone_facts(context, path: Path, parent_only: bool = False) -> dict | None:
+    with opened(context, path, PHONE) as page:
+        return page.evaluate(PHONE_JS, parent_only)
 
 
-def network_isolation_failures(context):
-    """Point a page at a local listener four different ways; nothing may connect.
+def wide_plot_failures(context, kind: str, paths=None) -> list[str]:
+    """A detailed plot keeps its size and scrolls inside its own box."""
+    pattern, floor, parent_only, why = WIDE_PLOTS[kind]
+    out = []
+    for path in paths or sorted(ASSETS.glob(pattern)):
+        facts = phone_facts(context, path, parent_only)
 
-    Request routing alone does not stop a WebSocket — verified — which is why the
-    resolver block exists. This asserts the boundary rather than documenting it.
+        def fail(code, message):
+            out.append(f"{shown(path)}: {kind}-mobile-{code}: {message}")
+
+        if facts is None:
+            fail("svg", "no SVG found")
+            continue
+        if facts["spill"] > SLOP:
+            fail("page-overflow", f"page extends {facts['spill']:.1f}px past the 390px viewport")
+        if facts["width"] < floor:
+            fail("legibility", f"SVG shrinks to {facts['width']:.1f}px; keep it wide enough for {why}")
+        if not facts["scroller"]:
+            fail("containment", "wide SVG needs a local horizontal scroller")
+    return out
+
+
+def template_failures(context, paths=None) -> list[str]:
+    """Every diagram starts as a template, so each must work on a phone.
+
+    `min-width` has to equal the viewBox width: less scales the whole drawing
+    down, type included, and none at all does the same.
     """
-    connections = []
-    server = socket.socket()
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(("127.0.0.1", 0))
-    port = server.getsockname()[1]
-    server.listen(8)
+    out = []
+    for path in paths or sorted(ASSETS.glob("template*.html")):
+        facts = phone_facts(context, path)
 
-    def accept_loop():
+        def fail(code, message):
+            out.append(f"{shown(path)}: template-mobile-{code}: {message}")
+
+        if facts is None:
+            fail("svg", "no SVG found")
+            continue
+        least, drawing, width = facts["least"], facts["drawing"], facts["width"]
+        if facts["spill"] > SLOP:
+            fail("page-overflow", f"page extends {facts['spill']:.1f}px past the 390px viewport")
+        # Invisible to the overflow check: the content is gone, not sticking out.
+        if facts["clipped"] and not facts["scroller"]:
+            fail("clipped", f"an overflow:hidden ancestor cuts the {width:.0f}px SVG off with no scroller")
+        if least > SLOP and not facts["scroller"]:
+            fail("containment", "wide SVG needs a local horizontal scroller")
+        if least <= SLOP and drawing > SLOP:
+            fail("type-ramp", f"no min-width, so the SVG shrinks to {width:.0f}px of a {drawing:.0f} viewBox and "
+                              f"12px type lands at {12 * width / drawing:.1f}px; set min-width to the viewBox width")
+        elif drawing > SLOP and abs(least - drawing) > SLOP:
+            fail("type-ramp", f"min-width is {least:.0f}px but the viewBox is {drawing:.0f}px wide, so "
+                              f"12px type lands at {12 * least / drawing:.1f}px")
+    return out
+
+
+def gallery_failures(context, path: Path | None = None) -> list[str]:
+    """The gallery's wrapped controls must leave the preview usable on a phone."""
+    out = []
+    with opened(context, path or ASSETS / "index.html", PHONE) as page:
+        page.locator('[data-type="polar"]').click()
+        routed = page.locator("#preview").get_attribute("src")
+        if routed != "example-polar.html":
+            out.append(f"gallery-mobile-routing: Polar routed to {routed!r}, expected 'example-polar.html'")
+        height, spill = page.evaluate("""() => {
+          const d = document.documentElement;
+          return [document.querySelector('#preview').getBoundingClientRect().height, d.scrollWidth - d.clientWidth];
+        }""")
+        if height < 400:
+            out.append(f"gallery-mobile-preview: iframe height {height:.1f}px is below the 400px minimum")
+        if spill > SLOP:
+            out.append(f"gallery-mobile-overflow: page extends {spill:.1f}px past the mobile viewport")
+    return out
+
+
+# --- PNG export -------------------------------------------------------------
+
+
+def widest_preset() -> tuple[int, int] | None:
+    rows = re.findall(r"^\| `[a-z0-9-]+` \| `0 0 (\d+) (\d+)`", SIZE_DOC.read_text(encoding="utf-8"), re.M)
+    return max((int(w), int(h)) for w, h in rows) if rows else None
+
+
+# The widest fixed preset is the hardest to capture whole from a 1200px frame.
+WIDE = widest_preset() or (1280, 720)
+# A node near its right edge, in a colour no skin uses.
+PROBE = {"x": WIDE[0] - 100, "y": WIDE[1] // 2 - 32, "width": 80, "height": 60}
+PROBE_MARK = '<rect id="export-probe" x="{x}" y="{y}" width="{width}" height="{height}" fill="#ff00ff"/>'.format(**PROBE)
+
+PROBE_JS = """async ([url, probe, drawing]) => {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+  const pen = canvas.getContext('2d');
+  pen.drawImage(image, 0, 0);
+  const k = image.naturalWidth / drawing;
+  const y = Math.floor((probe.y + probe.height / 2) * k);
+  const pixels = [4, probe.width / 2, probe.width - 4].map(
+    (dx) => Array.from(pen.getImageData(Math.floor((probe.x + dx) * k), y, 1, 1).data));
+  return { width: image.naturalWidth, pixels };
+}"""
+
+
+def export_recipe() -> str | None:
+    """The python block under `### Rasterize`, found by heading, not by position."""
+    hit = re.search(r"^### Rasterize[ \t]*\n(.*?)^```python\n(.*?)^```",
+                    EXPORT_DOC.read_text(encoding="utf-8"), re.M | re.S)
+    return None if hit is None or re.search(r"^#{1,3} ", hit[1], re.M) else hit[2]
+
+
+def at_widest_preset(html: str) -> str | None:
+    """A template re-drawn as output-spec.md says, offline, with the probe added."""
+    view = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+) (\d+)"', html)
+    if view is None:
+        return None
+    html = html[:view.start(1)] + f"{WIDE[0]} {WIDE[1]}" + html[view.end(2):]
+    html, pinned = re.subn(rf"min-width:\s*{view[1]}px", f"min-width: {WIDE[0]}px", html)
+    if pinned != 1 or "</svg>" not in html:
+        return None
+    html = html.replace("</svg>", PROBE_MARK + "</svg>", 1)
+    html = re.sub(r"<link\b[^>]*\bhref=\"https?://[^>]*>", "", html)
+    return re.sub(r"@font-face\s*\{[^}]*\}", "", html)
+
+
+def png_failures(context, label: str, html: str, recipe: str) -> list[str]:
+    """Run the recipe as the doc says and look for the probe in the PNG."""
+    prefix = f"{label}: template-export:"
+    with tempfile.TemporaryDirectory() as folder:
+        script, source, out = (Path(folder) / n for n in ("rasterize.py", "wide-preset.html", "wide-preset.png"))
+        script.write_text(recipe, encoding="utf-8")
+        source.write_text(html, encoding="utf-8")
+        try:
+            done = subprocess.run([sys.executable, str(script), str(source), str(out), "1"],
+                                  capture_output=True, text=True, timeout=EXPORT_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return [f"{prefix} the export.md recipe did not finish in {EXPORT_TIMEOUT}s"]
+        if done.returncode or not out.is_file():
+            last = (done.stderr.strip().splitlines() or ["no output"])[-1]
+            return [f"{prefix} the export.md recipe failed: {last}"]
+        png = out.read_bytes()
+    with opened(context) as page:
+        facts = page.evaluate(PROBE_JS, [data_url(png), PROBE, WIDE[0]])
+    failures = []
+    if facts["width"] != WIDE[0]:
+        failures.append(f"{prefix} PNG is {facts['width']}px wide at scale 1, expected {WIDE[0]}px")
+    if not all(r > 200 and g < 60 and b > 200 and a > 200 for r, g, b, a in facts["pixels"]):
+        failures.append(f"{prefix} the node at x={PROBE['x']}-{PROBE['x'] + PROBE['width']} of a "
+                        f"{WIDE[0]}-wide drawing is missing from the PNG (sampled {facts['pixels']}); "
+                        "an ancestor clipped the SVG during capture")
+    return failures
+
+
+def export_failures(context, paths=None) -> list[str]:
+    """The recipe shoots the SVG's box, so what a scroller hides is left blank."""
+    recipe = export_recipe()
+    if recipe is None:
+        return [f"{shown(EXPORT_DOC)}: template-export: no ```python block under ### Rasterize"]
+    failures = []
+    for path in paths or sorted(ASSETS.glob("template*.html")):
+        wide = at_widest_preset(path.read_text(encoding="utf-8"))
+        if wide is None:
+            failures.append(f"{shown(path)}: template-export: cannot re-draw at {WIDE[0]} wide; it needs one "
+                            'viewBox="0 0 W H" and one `min-width: Wpx`')
+        else:
+            failures += png_failures(context, shown(path), wide, recipe)
+    return failures
+
+
+def all_phone_and_export_failures(context) -> list[str]:
+    plots = [line for kind in WIDE_PLOTS for line in wide_plot_failures(context, kind)]
+    return plots + template_failures(context) + export_failures(context)
+
+
+# --- self-test --------------------------------------------------------------
+
+BAR = '<rect x="150" y="60" width="400" height="10" fill="#000"/>'
+INSIDE = '<rect x="10" y="10" width="100" height="40" fill="#000"/>'
+CLIP_BOX = '<div style="overflow:hidden;width:200px;height:100px">'
+
+# name: (must be flagged, svg markup, svg style, wrapper)
+SPILLS = {
+    "plain-overflow": (True, BAR, "", ""),
+    "thick-stroke": (True, '<rect x="150" y="20" width="45" height="40" fill="none" stroke="#000" '
+                           'stroke-width="40"/>', "", ""),
+    "marker": (True, '<defs><marker id="a" markerWidth="30" markerHeight="30" refX="0" refY="5" '
+                     'overflow="visible"><path d="M0,0 L30,5 L0,10 Z" fill="#000"/></marker></defs>'
+                     '<line x1="100" y1="50" x2="199" y2="50" stroke="#000" marker-end="url(#a)"/>', "", ""),
+    "filter-bleed": (True, '<filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur '
+                           'stdDeviation="20"/></filter><rect x="165" y="10" width="30" height="20" '
+                           'fill="#000" filter="url(#b)"/>', "", ""),
+    "clip-path": (False, '<clipPath id="c"><rect width="200" height="100"/></clipPath><rect x="150" y="10" '
+                         'width="400" height="30" fill="#000" clip-path="url(#c)"/>', "", ""),
+    "opacity-0": (False, f'<g opacity="0">{BAR}</g>', "", ""),
+    "display-none": (False, f'<g style="display:none">{BAR}</g>', "", ""),
+    "all-inside": (False, INSIDE, "", ""),
+    "overflow-visible": (False, BAR, "overflow:visible", ""),
+    "visible-svg-clipping-wrapper": (True, BAR, "overflow:visible", CLIP_BOX),
+    "inline-wrapper": (True, BAR, "", CLIP_BOX),
+    "class-wrapper": (True, BAR, "",
+                      '<style>.wrap{overflow:hidden;width:200px;height:100px}</style><div class="wrap">'),
+    # Releasing a rounded wrapper repaints its corners, which is not a spill.
+    "rounded-wrapper": (False, INSIDE, "background:#eee",
+                        '<div style="overflow:hidden;border-radius:12px;padding:40px;background:#222;width:280px">'),
+    "authored-transform": (True, BAR, "transform:rotate(2deg)", ""),
+}
+# Pushes the svg below a 1000px viewport.
+FOLD = '<div style="height:1800px;background:#eee"></div>'
+SCROLL = ".s{width:100%;overflow-x:auto}"
+
+
+def spill_page(markup: str, style: str = "", wrapper: str = "", before: str = "") -> str:
+    return (f'<!DOCTYPE html><html><body style="margin:40px">{before}{wrapper}'
+            f'<svg width="200" height="100" viewBox="0 0 200 100" style="display:block;{style}">{markup}</svg>'
+            f'{"</div>" if wrapper else ""}</body></html>')
+
+
+def layout_page(wrap: str = "s", least: int | None = 1000, view: str = "1000 600", css: str = "") -> str:
+    """A bare SVG with a min-width, inside a wrapper of the given class."""
+    pinned = f"min-width:{least}px;" if least else ""
+    return (f"<!DOCTYPE html><html><style>body{{margin:0}}svg{{width:100%;{pinned}display:block}}{SCROLL}{css}"
+            f'</style><body><div class="frame"><div class="{wrap}"><svg viewBox="0 0 {view}"></svg>'
+            "</div></div></body></html>")
+
+
+def export_page(clip: str = "") -> str:
+    w, h = WIDE
+    return (f"<!DOCTYPE html><html><style>body{{margin:0;padding:32px}}.frame{{max-width:1200px}}{SCROLL}"
+            f"svg{{width:100%;min-width:{w}px;display:block}}</style><body><div class='frame'>"
+            f'<div class="s" style="{clip}"><svg viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg">'
+            f'<rect width="{w}" height="{h}" fill="#f7f5f0"/>{PROBE_MARK}</svg></div></div></body></html>')
+
+
+@contextmanager
+def saved(html: str, name: str = "case.html"):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / name
+        path.write_text(html, encoding="utf-8")
+        yield path
+
+
+def isolation_failures(context) -> list[str]:
+    """Try four ways out to a local listener; none may connect."""
+    server = socket.create_server(("127.0.0.1", 0))
+    port = server.getsockname()[1]
+    reached = []
+
+    def accept():
         while True:
             try:
                 connection, address = server.accept()
             except OSError:
                 return
-            connections.append(address)
+            reached.append(address)
             connection.close()
 
-    thread = threading.Thread(target=accept_loop, daemon=True)
-    thread.start()
-
-    page = context.new_page()
+    threading.Thread(target=accept, daemon=True).start()
+    attack = (f"<!DOCTYPE html><script>const at = '127.0.0.1:{port}';"
+              "try { new WebSocket('ws://' + at + '/ws'); } catch (e) {}"
+              "try { fetch('http://' + at + '/fetch').catch(() => {}); } catch (e) {}"
+              "try { new EventSource('http://' + at + '/sse'); } catch (e) {}"
+              "new Image().src = 'http://' + at + '/img.png';</script>")
     try:
-        with tempfile.TemporaryDirectory() as directory:
-            fixture = Path(directory) / "isolation.html"
-            fixture.write_text(
-                "<!DOCTYPE html><html><body><script>\n"
-                f"  const target = '127.0.0.1:{port}';\n"
-                "  try { new WebSocket('ws://' + target + '/ws'); } catch (e) {}\n"
-                "  try { fetch('http://' + target + '/fetch').catch(() => {}); } catch (e) {}\n"
-                "  try { new EventSource('http://' + target + '/sse'); } catch (e) {}\n"
-                "  const img = new Image(); img.src = 'http://' + target + '/img.png';\n"
-                "</script></body></html>",
-                encoding="utf-8",
-            )
-            page.goto(fixture.as_uri(), wait_until="load")
+        with saved(attack) as path, opened(context, path) as page:
             page.wait_for_timeout(1200)
     finally:
-        page.close()
         server.close()
-
-    if connections:
-        return [f"network-isolation: {len(connections)} connection(s) reached a local listener"]
-    return []
+    return [f"{len(reached)} connection(s) reached a local listener"] if reached else []
 
 
-def gallery_mobile_failures(context, gallery_path=None):
-    """Keep the wrapped gallery controls from collapsing its mobile preview."""
-    gallery_path = gallery_path or ASSET_DIR / "index.html"
-    failures = []
-    page = context.new_page()
-    page.set_viewport_size({"width": 390, "height": 844})
-    try:
-        page.goto(gallery_path.as_uri(), wait_until="load")
-        page.locator('[data-type="polar"]').click()
-        routed_source = page.locator("#preview").get_attribute("src")
-        if routed_source != "example-polar.html":
-            failures.append(
-                "gallery-mobile-routing: Polar routed to "
-                f"{routed_source!r}, expected 'example-polar.html'"
-            )
-        facts = page.evaluate(
-            """
-            () => {
-              const doc = document.documentElement;
-              const preview = document.querySelector('#preview');
-              const rect = preview.getBoundingClientRect();
-              return {
-                previewHeight: rect.height,
-                pageOverflow: doc.scrollWidth - doc.clientWidth,
-              };
-            }
-            """
-        )
-        if facts["previewHeight"] < 400:
-            failures.append(
-                "gallery-mobile-preview: iframe height "
-                f"{facts['previewHeight']:.1f}px is below the 400px minimum"
-            )
-        if facts["pageOverflow"] > TOLERANCE:
-            failures.append(
-                "gallery-mobile-overflow: page extends "
-                f"{facts['pageOverflow']:.1f}px past the mobile viewport"
-            )
-    finally:
-        page.close()
-    return failures
+def self_test(context) -> int:
+    ran, wrong = 0, []
 
+    def expect(case: str, truth, detail="") -> None:
+        nonlocal ran
+        ran += 1
+        if not truth:
+            wrong.append(f"{case}: {detail}" if detail else case)
 
-def waterfall_mobile_failures(context, waterfall_paths=None):
-    """Keep waterfall labels readable while containing its wide plot locally."""
-    paths = waterfall_paths or sorted(ASSET_DIR.glob("example-waterfall*.html"))
-    failures = []
-    for path in paths:
-        page = context.new_page()
-        page.set_viewport_size({"width": 390, "height": 844})
-        try:
-            page.goto(path.as_uri(), wait_until="load")
-            facts = page.evaluate(
-                """
-                () => {
-                  const doc = document.documentElement;
-                  const svg = document.querySelector('svg');
-                  if (!svg) return { missingSvg: true };
-                  let ancestor = svg.parentElement;
-                  let localScroller = false;
-                  while (ancestor && ancestor !== document.body) {
-                    const overflow = getComputedStyle(ancestor).overflowX;
-                    if ((overflow === 'auto' || overflow === 'scroll') &&
-                        ancestor.scrollWidth > ancestor.clientWidth + 1) {
-                      localScroller = true;
-                      break;
-                    }
-                    ancestor = ancestor.parentElement;
-                  }
-                  return {
-                    missingSvg: false,
-                    pageOverflow: doc.scrollWidth - doc.clientWidth,
-                    svgWidth: svg.getBoundingClientRect().width,
-                    localScroller,
-                  };
-                }
-                """
-            )
-        finally:
-            page.close()
+    def codes(findings) -> set:
+        return {code for code, _ in findings}
 
-        shown_path = display_path(path)
-        if facts["missingSvg"]:
-            failures.append(f"{shown_path}: waterfall-mobile-svg: no SVG found")
-            continue
-        if facts["pageOverflow"] > TOLERANCE:
-            failures.append(
-                f"{shown_path}: waterfall-mobile-page-overflow: page extends "
-                f"{facts['pageOverflow']:.1f}px past the 390px viewport"
-            )
-        if facts["svgWidth"] < 720:
-            failures.append(
-                f"{shown_path}: waterfall-mobile-legibility: SVG shrinks to "
-                f"{facts['svgWidth']:.1f}px; preserve at least 720px for its 8px labels"
-            )
-        if not facts["localScroller"]:
-            failures.append(
-                f"{shown_path}: waterfall-mobile-containment: wide SVG needs a local horizontal scroller"
-            )
-    return failures
+    with opened(context) as page:
+        def look(html: str) -> set:
+            page.set_content(html)
+            return codes(measure(page))
 
+        for case, (flagged, *parts) in SPILLS.items():
+            expect(case, ("clipped" in look(spill_page(*parts))) == flagged, f"expected flagged={flagged}")
+        # The same pair above and below the fold catches mixed coordinate systems.
+        for where, filler in (("above", ""), ("below", FOLD)):
+            expect(f"{where}-fold spill", "clipped" in look(spill_page(BAR, before=filler)))
+        expect("below-fold clean", "clipped" not in look(spill_page(INSIDE, before=FOLD)))
+        page.set_content(spill_page(BAR, "transform:rotate(2deg)"))
+        authored = page.content()
+        measure(page)
+        expect("DOM restored", page.content() == authored)
+        expect("scrolling ancestor", "unmeasurable" in
+               look(spill_page(BAR, wrapper='<div style="overflow:auto;width:120px">')))
+        found = look('<!DOCTYPE html><body style="margin:0"><div style="width:3000px">wide</div>'
+                     '<svg width="0" height="0" viewBox="0 0 200 100"></svg></body>')
+        expect("collapsed svg", "svg-collapsed" in found)
+        expect("page overflow", "page-overflow" in found)
 
-def excalidraw_mobile_failures(context, example_path=None):
-    """Keep the Excalidraw worked example readable without widening the page."""
-    path = example_path or ASSET_DIR / "example-import-excalidraw.html"
-    page = context.new_page()
-    page.set_viewport_size({"width": 390, "height": 844})
-    try:
+    seen: list = []
+    with saved('<img src="does-not-exist-12345.png">') as path, opened(context) as page:
+        watch(page, seen)
         page.goto(path.as_uri(), wait_until="load")
-        facts = page.evaluate(
-            """
-            () => {
-              const doc = document.documentElement;
-              const svg = document.querySelector('svg');
-              if (!svg) return { missingSvg: true };
-              const scroller = svg.parentElement;
-              const overflow = scroller && getComputedStyle(scroller).overflowX;
-              return {
-                missingSvg: false,
-                pageOverflow: doc.scrollWidth - doc.clientWidth,
-                svgWidth: svg.getBoundingClientRect().width,
-                localScroller: Boolean(scroller &&
-                  (overflow === 'auto' || overflow === 'scroll') &&
-                  scroller.scrollWidth > scroller.clientWidth + 1),
-              };
-            }
-            """
-        )
-    finally:
-        page.close()
+        page.wait_for_timeout(300)
+    expect("missing local asset", "missing-asset" in codes(seen))
+    broken_out = isolation_failures(context)
+    expect("network isolation", not broken_out, broken_out)
 
-    shown_path = display_path(path)
-    failures = []
-    if facts["missingSvg"]:
-        return [f"{shown_path}: excalidraw-mobile-svg: no SVG found"]
-    if facts["pageOverflow"] > TOLERANCE:
-        failures.append(
-            f"{shown_path}: excalidraw-mobile-page-overflow: page extends "
-            f"{facts['pageOverflow']:.1f}px past the 390px viewport"
-        )
-    if facts["svgWidth"] < 900:
-        failures.append(
-            f"{shown_path}: excalidraw-mobile-legibility: SVG shrinks to "
-            f"{facts['svgWidth']:.1f}px; preserve its 900px labeled canvas"
-        )
-    if not facts["localScroller"]:
-        failures.append(
-            f"{shown_path}: excalidraw-mobile-containment: wide SVG needs a local horizontal scroller"
-        )
-    return failures
+    # The real controller must hold still through the paired shots.
+    # By pattern, not by name: the examples' subjects change.
+    moving = [sorted(ASSETS.glob(f"example-{kind}*-animated.html"))[:1] for kind in ("exploded", "axonometric-plan")]
+    expect("animated examples found", all(moving), moving)
+    for name in (found[0].name for found in moving if found):
+        with opened(context) as page:
+            findings = check(page, ASSETS / name)
+            state = page.locator("[data-motion-root]").first.evaluate(
+                "el => [el.dataset.frame, el.dataset.motionState, el.dataset.stepCurrent === el.dataset.stepCount]")
+        expect(f"{name} static capture", not findings and state == ["static", "static", True], f"{state}, {findings}")
+    with saved(spill_page(BAR)) as path, opened(context) as page:
+        expect("clipping through the file entry point", "clipped" in codes(check(page, path)))
 
+    gallery = gallery_failures(context)
+    expect("shipped gallery", not gallery, gallery)
+    route = "const src = `example-${state.type}${state.variant}.html`;"
+    index = (ASSETS / "index.html").read_text(encoding="utf-8")
+    expect("gallery route line", index.count(route) == 1)
+    with saved(index.replace(route, 'const src = "wrong-example.html";'), "index.html") as path:
+        expect("broken gallery route", any(f.startswith("gallery-mobile-routing:")
+                                           for f in gallery_failures(context, path)))
 
-def marimekko_mobile_failures(context, marimekko_paths=None):
-    """Keep every marimekko at its readable 760px canvas, scrolled locally.
+    def phone(case: str, checker, html: str, *wanted: str) -> None:
+        """`wanted` codes must all appear; with none, the page must be clean."""
+        with saved(html) as path:
+            found = checker(context, [path])
+        ok = all(any(f"-mobile-{code}:" in f for f in found) for code in wanted) if wanted else not found
+        expect(case, ok, f"wanted {wanted or 'clean'}, got {found}")
 
-    Segment labels are 9-11px on a 1000-unit viewBox, so letting the SVG shrink
-    to a phone width makes them unreadable, and letting its min-width widen the
-    document scrolls the whole page sideways. The wide SVG must sit inside an
-    ancestor that scrolls horizontally on its own.
-    """
-    paths = marimekko_paths or sorted(ASSET_DIR.glob("example-marimekko*.html"))
-    failures = []
-    for path in paths:
-        page = context.new_page()
-        page.set_viewport_size({"width": 390, "height": 844})
-        try:
-            page.goto(path.as_uri(), wait_until="load")
-            facts = page.evaluate(
-                """
-                () => {
-                  const doc = document.documentElement;
-                  const svg = document.querySelector('svg');
-                  if (!svg) return { missingSvg: true };
-                  let ancestor = svg.parentElement;
-                  let localScroller = false;
-                  while (ancestor && ancestor !== document.body) {
-                    const overflow = getComputedStyle(ancestor).overflowX;
-                    if ((overflow === 'auto' || overflow === 'scroll') &&
-                        ancestor.scrollWidth > ancestor.clientWidth + 1) {
-                      localScroller = true;
-                      break;
-                    }
-                    ancestor = ancestor.parentElement;
-                  }
-                  return {
-                    missingSvg: false,
-                    pageOverflow: doc.scrollWidth - doc.clientWidth,
-                    svgWidth: svg.getBoundingClientRect().width,
-                    localScroller,
-                  };
-                }
-                """
-            )
-        finally:
-            page.close()
+    for kind, (_, floor, _, _) in WIDE_PLOTS.items():
+        def plot(context, paths, kind=kind):
+            return wide_plot_failures(context, kind, paths)
 
-        shown_path = display_path(path)
-        if facts["missingSvg"]:
-            failures.append(f"{shown_path}: marimekko-mobile-svg: no SVG found")
-            continue
-        if facts["pageOverflow"] > TOLERANCE:
-            failures.append(
-                f"{shown_path}: marimekko-mobile-page-overflow: page extends "
-                f"{facts['pageOverflow']:.1f}px past the 390px viewport"
-            )
-        if facts["svgWidth"] < 760 - TOLERANCE:
-            failures.append(
-                f"{shown_path}: marimekko-mobile-legibility: SVG shrinks to "
-                f"{facts['svgWidth']:.1f}px; preserve its 760px canvas for the segment labels"
-            )
-        if not facts["localScroller"]:
-            failures.append(
-                f"{shown_path}: marimekko-mobile-containment: wide SVG needs a local horizontal scroller"
-            )
-    return failures
+        least = round(floor) + (kind == "marimekko")
+        phone(f"{kind} loose", plot, layout_page("", least), "page-overflow", "containment")
+        phone(f"{kind} contained", plot, layout_page("s", least))
+        phone(f"{kind} shrunk", plot, layout_page("s", None), "legibility", "containment")
+    phone("template loose", template_failures, layout_page(""), "page-overflow", "containment")
+    phone("template clipped", template_failures, layout_page("h", css=".h{overflow:hidden}"), "clipped")
+    phone("template contained", template_failures, layout_page())
+    phone("template scaled", template_failures, layout_page(least=900, view="1280 720"), "type-ramp")
+    phone("template without min-width", template_failures, layout_page(least=None, view="1280 720"), "type-ramp")
 
-
-def template_mobile_failures(context, template_paths=None):
-    """Every template must survive a phone, because every diagram starts as one.
-
-    Two defects, both invisible on a desktop:
-
-    * An SVG whose ``min-width`` exceeds the viewport with no local scroller
-      drags the whole document sideways, and the nodes on the right are simply
-      gone unless the reader thinks to scroll the page.
-    * When an ancestor is ``overflow: hidden`` (the terminal template's window
-      chrome), the same SVG is clipped instead: no scrollbar, no page overflow,
-      nothing for a page-overflow check to see. The content is unreachable and
-      the linter reports the file clean.
-
-    ``min-width`` must also equal the viewBox width. Anything smaller scales the
-    whole drawing down and silently takes the type ramp with it - a 12px node
-    name on a 1280 viewBox pinned at 900 draws at 8.4px, under every floor the
-    style guide sets.
-    """
-    paths = template_paths or sorted(ASSET_DIR.glob("template*.html"))
-    failures = []
-    for path in paths:
-        page = context.new_page()
-        page.set_viewport_size({"width": 390, "height": 844})
-        try:
-            page.goto(path.as_uri(), wait_until="load")
-            facts = page.evaluate(
-                """
-                () => {
-                  const doc = document.documentElement;
-                  const svg = document.querySelector('svg');
-                  if (!svg) return { missingSvg: true };
-                  let ancestor = svg.parentElement;
-                  let localScroller = false, clipped = false;
-                  while (ancestor && ancestor !== document.body) {
-                    const overflow = getComputedStyle(ancestor).overflowX;
-                    const overflows = ancestor.scrollWidth > ancestor.clientWidth + 1;
-                    if ((overflow === 'auto' || overflow === 'scroll') && overflows) {
-                      localScroller = true;
-                      break;
-                    }
-                    if (overflow === 'hidden' && overflows) clipped = true;
-                    ancestor = ancestor.parentElement;
-                  }
-                  const viewBox = (svg.getAttribute('viewBox') || '').trim().split(/[ ,]+/);
-                  return {
-                    missingSvg: false,
-                    pageOverflow: doc.scrollWidth - doc.clientWidth,
-                    svgWidth: svg.getBoundingClientRect().width,
-                    minWidth: parseFloat(getComputedStyle(svg).minWidth) || 0,
-                    viewBoxWidth: viewBox.length === 4 ? parseFloat(viewBox[2]) : 0,
-                    localScroller,
-                    clipped,
-                  };
-                }
-                """
-            )
-        finally:
-            page.close()
-
-        shown_path = display_path(path)
-        if facts["missingSvg"]:
-            failures.append(f"{shown_path}: template-mobile-svg: no SVG found")
-            continue
-        if facts["pageOverflow"] > TOLERANCE:
-            failures.append(
-                f"{shown_path}: template-mobile-page-overflow: page extends "
-                f"{facts['pageOverflow']:.1f}px past the 390px viewport"
-            )
-        if facts["clipped"] and not facts["localScroller"]:
-            failures.append(
-                f"{shown_path}: template-mobile-clipped: an overflow:hidden ancestor cuts the "
-                f"{facts['svgWidth']:.0f}px SVG off with no scroller - the content is unreachable"
-            )
-        if facts["minWidth"] > TOLERANCE and not facts["localScroller"]:
-            failures.append(
-                f"{shown_path}: template-mobile-containment: wide SVG needs a local horizontal scroller"
-            )
-        if facts["minWidth"] <= TOLERANCE and facts["viewBoxWidth"] > TOLERANCE:
-            # An absent min-width is not a pass: the SVG then shrinks into the
-            # phone and the type ramp shrinks with it, which is the same defect
-            # the type-ramp check below reports - it just reads as 0 instead of
-            # a wrong number, and would otherwise skip both checks silently.
-            drawn = facts["svgWidth"]
-            failures.append(
-                f"{shown_path}: template-mobile-type-ramp: no min-width, so the SVG shrinks to "
-                f"{drawn:.0f}px against a {facts['viewBoxWidth']:.0f} viewBox and a 12px node name "
-                f"lands at {12 * drawn / facts['viewBoxWidth']:.1f}px; pin min-width to the viewBox width"
-            )
-        if (
-            facts["minWidth"] > TOLERANCE
-            and facts["viewBoxWidth"] > TOLERANCE
-            and abs(facts["minWidth"] - facts["viewBoxWidth"]) > TOLERANCE
-        ):
-            ratio = facts["minWidth"] / facts["viewBoxWidth"]
-            failures.append(
-                f"{shown_path}: template-mobile-type-ramp: min-width {facts['minWidth']:.0f}px "
-                f"!= viewBox width {facts['viewBoxWidth']:.0f}px, so everything draws at "
-                f"{ratio:.3f} scale and a 12px node name lands at {12 * ratio:.1f}px"
-            )
-    return failures
-
-
-OUTPUT_SPEC_DOC = ROOT / "skills/inkline/references/output-spec.md"
-
-
-def output_spec_widest_preset():
-    """The widest fixed viewBox in the output-spec.md size table, or None."""
-    text = OUTPUT_SPEC_DOC.read_text(encoding="utf-8")
-    sizes = re.findall(r"^\| `[a-z0-9-]+` \| `0 0 (\d+) (\d+)`", text, re.M)
-    return max((int(w), int(h)) for w, h in sizes) if sizes else None
-
-
-# The export check re-draws each template at the widest fixed preset in
-# output-spec.md (print-a3-landscape, 1584 wide, at the time of writing). With
-# min-width pinned to the viewBox width, every preset from 1280 up is wider than
-# the templates' 1200px frame; the widest is the hardest to capture whole. The
-# self-test fails if this falls back or drifts from the table.
-WIDE_PRESET = output_spec_widest_preset() or (1280, 720)
-# A node in the rightmost 100 units of the wide preset; the PNG must paint it.
-EXPORT_PROBE = {"x": WIDE_PRESET[0] - 100, "y": WIDE_PRESET[1] // 2 - 32, "width": 80, "height": 60}
-EXPORT_PROBE_MARKUP = (
-    '<rect id="export-probe" x="{x}" y="{y}" width="{width}" height="{height}" '
-    'fill="#ff00ff"/>'.format(**EXPORT_PROBE)
-)
-EXPORT_TIMEOUT = 120  # seconds for one run of the recipe, browser launch included
-
-PNG_PROBE_JS = """
-async ([src, probe, viewBoxWidth]) => {
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0);
-  const k = img.naturalWidth / viewBoxWidth;
-  const y = probe.y + probe.height / 2;
-  const xs = [probe.x + 4, probe.x + probe.width / 2, probe.x + probe.width - 4];
-  const pixels = xs.map((x) => Array.from(ctx.getImageData(Math.floor(x * k), Math.floor(y * k), 1, 1).data));
-  return { width: img.naturalWidth, height: img.naturalHeight, pixels };
-}
-"""
-
-
-def export_recipe():
-    """The PNG rasterize snippet from export.md, found by heading, not position."""
-    text = EXPORT_DOC.read_text(encoding="utf-8")
-    match = re.search(r"^### Rasterize[ \t]*\n(.*?)^```python\n(.*?)^```", text, re.M | re.S)
-    if match is None or re.search(r"^#{1,3} ", match.group(1), re.M):
-        return None
-    return match.group(2)
-
-
-def wide_preset_fixture(html):
-    """Re-draw a template at the widest preset the way output-spec.md says:
-    viewBox and min-width both at the preset width, plus a probe node at the
-    right edge.
-    Remote <link>s are dropped so the recipe runs without a network."""
-    match = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+) (\d+)"', html)
-    if match is None:
-        return None
-    width = match.group(1)
-    html = html[: match.start(1)] + f"{WIDE_PRESET[0]} {WIDE_PRESET[1]}" + html[match.end(2) :]
-    html, pinned = re.subn(rf"min-width:\s*{width}px", f"min-width: {WIDE_PRESET[0]}px", html)
-    if pinned != 1 or "</svg>" not in html:
-        return None
-    html = html.replace("</svg>", EXPORT_PROBE_MARKUP + "</svg>", 1)
-    return re.sub(r"<link\b[^>]*\bhref=\"https?://[^>]*>", "", html)
-
-
-def export_png_failures(context, label, html, recipe):
-    """Run export.md's rasterize recipe on ``html`` exactly as the doc says
-    (snippet in a temp file, ``python <tmp.py> <src.html> <out.png> 1``) and
-    report a PNG that is not the full viewBox width or does not paint the probe."""
-    with tempfile.TemporaryDirectory() as directory:
-        directory_path = Path(directory)
-        script = directory_path / "rasterize.py"
-        source = directory_path / "wide-preset.html"
-        out = directory_path / "wide-preset.png"
-        script.write_text(recipe, encoding="utf-8")
-        source.write_text(html, encoding="utf-8")
-        try:
-            run = subprocess.run(
-                [sys.executable, str(script), str(source), str(out), "1"],
-                capture_output=True, text=True, timeout=EXPORT_TIMEOUT,
-            )
-        except subprocess.TimeoutExpired:
-            return [f"{label}: template-export: the export.md recipe did not finish in {EXPORT_TIMEOUT}s"]
-        if run.returncode != 0 or not out.is_file():
-            tail = (run.stderr.strip().splitlines() or ["no output"])[-1]
-            return [f"{label}: template-export: the export.md recipe failed: {tail}"]
-        png = out.read_bytes()
-    page = context.new_page()
-    try:
-        facts = page.evaluate(PNG_PROBE_JS, [data_url(png), EXPORT_PROBE, WIDE_PRESET[0]])
-    finally:
-        page.close()
-    failures = []
-    if facts["width"] != WIDE_PRESET[0]:
-        failures.append(
-            f"{label}: template-export: PNG is {facts['width']}px wide at scale 1, "
-            f"expected the viewBox width {WIDE_PRESET[0]}px"
-        )
-    painted = [r > 200 and g < 60 and b > 200 and a > 200 for r, g, b, a in facts["pixels"]]
-    if not all(painted):
-        failures.append(
-            f"{label}: template-export: the node at x={EXPORT_PROBE['x']}-"
-            f"{EXPORT_PROBE['x'] + EXPORT_PROBE['width']} of a {WIDE_PRESET[0]}-wide preset is "
-            f"missing from the PNG (sampled {facts['pixels']}); an ancestor clipped the SVG "
-            f"during capture"
-        )
-    return failures
-
-
-def template_export_failures(context, template_paths=None):
-    """A template re-drawn at doc-wide or slide-16x9 must export to a whole PNG.
-
-    min-width equal to the viewBox width makes a 1280 SVG wider than the 1200px
-    frame, so the local scroller (and the terminal's overflow:hidden chrome)
-    clips it on screen. The rasterize recipe screenshots the SVG's box, and
-    whatever an ancestor clipped is simply not in the PNG: full size, blank on
-    the right, no error. This runs the recipe from export.md itself, so the
-    check follows the doc rather than a copy of it.
-    """
+    expect("widest preset", widest_preset() == WIDE, f"checking {WIDE}, output-spec.md has {widest_preset()}")
     recipe = export_recipe()
-    if recipe is None:
-        return [f"{display_path(EXPORT_DOC)}: template-export: no ```python block under ### Rasterize"]
-    paths = template_paths or sorted(ASSET_DIR.glob("template*.html"))
-    failures = []
-    for path in paths:
-        shown_path = display_path(path)
-        fixture = wide_preset_fixture(path.read_text(encoding="utf-8"))
-        if fixture is None:
-            failures.append(
-                f"{shown_path}: template-export: could not re-draw at the {WIDE_PRESET[0]} preset "
-                "(needs one viewBox=\"0 0 W H\" and one `min-width: Wpx`)"
-            )
-            continue
-        failures += export_png_failures(context, shown_path, fixture, recipe)
-    return failures
+    expect("export recipe found", recipe)
+    if recipe:
+        whole = png_failures(context, "scroller", export_page(), recipe)
+        expect("export through a scroller", not whole, whole)
+        cut = png_failures(context, "clipped", export_page("clip-path:inset(0 160px 0 0)"), recipe)
+        expect("export of a cut-off node", any("missing from the PNG" in f for f in cut), cut)
+
+    for line in wrong:
+        print("  FAIL", line)
+    print(f"self-test {'FAILED' if wrong else 'OK'}: {ran - len(wrong)} of {ran} cases")
+    return 1 if wrong else 0
 
 
-def self_test(context):
-    page = context.new_page()
-    failures = []
-    checks = 0
-
-    def flagged(html):
-        page.set_content(html)
-        return any(category == "clipped" for category, _ in measure(page))
-
-    for name, markup, svg_style, wrapper, expected in SVG_CASES:
-        checks += 1
-        if flagged(fixture_html(markup, svg_style, wrapper)) != expected:
-            failures.append(f"{name}: flagged={not expected}, expected={expected}")
-
-    # Paired above/below-fold: identical spill, so a scrolled measurement that
-    # mixed document and viewport coordinates would disagree with its twin.
-    for label, filler in (("above-fold", ""), ("below-fold", BELOW_FOLD_FILLER)):
-        checks += 1
-        if not flagged(fixture_html(SVG_CASES[0][1], filler=filler)):
-            failures.append(f"{label}-spill: not caught")
-    checks += 1
-    if flagged(fixture_html(SVG_CASES[7][1], filler=BELOW_FOLD_FILLER)):
-        failures.append("below-fold-clean: false clipped finding")
-
-    # The DOM must come back exactly as authored, including inline transforms.
-    checks += 1
-    page.set_content(fixture_html(SVG_CASES[0][1], svg_style="transform:rotate(2deg)"))
-    before = page.evaluate(DOM_STATE_JS)
-    measure(page)
-    if page.evaluate(DOM_STATE_JS) != before:
-        failures.append("dom-restore: markup changed after measuring")
-
-    # A *scrolling* ancestor must be reported unmeasurable, not clean.
-    checks += 1
-    page.set_content(
-        fixture_html(SVG_CASES[0][1], wrapper='<div style="overflow:auto;width:120px">')
-    )
-    if not any(category == "unmeasurable" for category, _ in measure(page)):
-        failures.append("scrolling-ancestor: no unmeasurable finding")
-
-    # Collapsed svg, and a page that scrolls sideways.
-    checks += 2
-    page.set_content(
-        '<!DOCTYPE html><html><body style="margin:0"><div style="width:3000px">wide</div>'
-        '<svg width="0" height="0" viewBox="0 0 200 100"><rect width="10" height="10"/></svg></body></html>'
-    )
-    categories = {category for category, _ in measure(page)}
-    for expected_category in ("svg-collapsed", "page-overflow"):
-        if expected_category not in categories:
-            failures.append(f"{expected_category}: check did not fire")
-    page.close()
-
-    # A missing local asset must surface, not be swallowed with the remote noise.
-    checks += 1
-    asset_page = context.new_page()
-    asset_findings = []
-    watch(asset_page, asset_findings)
-    with tempfile.TemporaryDirectory() as directory:
-        fixture = Path(directory) / "missing-asset.html"
-        fixture.write_text('<img src="does-not-exist-12345.png">', encoding="utf-8")
-        asset_page.goto(fixture.as_uri(), wait_until="load")
-        asset_page.wait_for_timeout(300)
-    asset_page.close()
-    if not any(category == "missing-asset" for category, _ in asset_findings):
-        failures.append("missing-asset: check did not fire")
-
-    checks += 1
-    failures += network_isolation_failures(context)
-
-    # Exercise the real reveal controller through the public file entry point.
-    # Its timers must stay stopped throughout the paired clipping screenshots.
-    for asset in ("example-exploded-phone-animated.html", "example-axonometric-plan-coffee-shop-animated.html"):
-        checks += 1
-        motion_page = context.new_page()
-        try:
-            findings = check(motion_page, ASSET_DIR / asset)
-            state = motion_page.locator("[data-motion-root]").first.evaluate(
-                "el => [el.dataset.frame, el.dataset.motionState, el.dataset.stepCurrent === el.dataset.stepCount]"
-            )
-            if findings or state != ["static", "static", True]:
-                failures.append(f"{asset}: static capture failed: {state}, {findings}")
-        finally:
-            motion_page.close()
-
-    checks += 1
-    with tempfile.TemporaryDirectory() as directory:
-        clipped_path = Path(directory) / "static-clipped.html"
-        clipped_path.write_text(fixture_html(SVG_CASES[0][1]), encoding="utf-8")
-        clipped_page = context.new_page()
-        try:
-            if not any(category == "clipped" for category, _ in check(clipped_page, clipped_path)):
-                failures.append("static file entry point stopped detecting actual clipping")
-        finally:
-            clipped_page.close()
-
-    checks += 1
-    failures += gallery_mobile_failures(context)
-
-    # The waterfall uses 8px SVG labels, so shrinking its 1000-unit canvas to
-    # a phone width is not a responsive layout. Keep it readable and scroll it
-    # inside a local container without widening the document.
-    checks += 2
-    with tempfile.TemporaryDirectory() as directory:
-        directory_path = Path(directory)
-        broken = directory_path / "example-waterfall-broken.html"
-        broken.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}svg{width:100%;min-width:760px;display:block}</style>'
-            '<body><svg viewBox="0 0 1000 500"></svg></body></html>',
-            encoding="utf-8",
-        )
-        if not waterfall_mobile_failures(context, [broken]):
-            failures.append("waterfall-mobile-broken-fixture: page overflow was not reported")
-
-        contained = directory_path / "example-waterfall-contained.html"
-        contained.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.wrap{width:100%;overflow-x:auto}'
-            'svg{width:100%;min-width:760px;display:block}</style><body><div class="wrap">'
-            '<svg viewBox="0 0 1000 500"></svg></div></body></html>',
-            encoding="utf-8",
-        )
-        contained_failures = waterfall_mobile_failures(context, [contained])
-        if contained_failures:
-            failures.append(
-                "waterfall-mobile-contained-fixture: false finding: "
-                + "; ".join(contained_failures)
-            )
-
-    checks += 2
-    with tempfile.TemporaryDirectory() as directory:
-        directory_path = Path(directory)
-        broken = directory_path / "example-import-excalidraw.html"
-        broken.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}svg{width:100%;min-width:900px;display:block}</style>'
-            '<body><svg viewBox="0 0 960 600"></svg></body></html>',
-            encoding="utf-8",
-        )
-        if not excalidraw_mobile_failures(context, broken):
-            failures.append("excalidraw-mobile-broken-fixture: page overflow was not reported")
-
-        contained = directory_path / "example-import-excalidraw-contained.html"
-        contained.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.wrap{width:100%;overflow-x:auto}'
-            'svg{width:100%;min-width:900px;display:block}</style><body><div class="wrap">'
-            '<svg viewBox="0 0 960 600"></svg></div></body></html>',
-            encoding="utf-8",
-        )
-        contained_failures = excalidraw_mobile_failures(context, contained)
-        if contained_failures:
-            failures.append(
-                "excalidraw-mobile-contained-fixture: false finding: "
-                + "; ".join(contained_failures)
-            )
-
-    # Marimekko: the same containment contract, pinned in both polarities -
-    # an uncontained min-width widens the page, a local scroller does not.
-    checks += 2
-    with tempfile.TemporaryDirectory() as directory:
-        directory_path = Path(directory)
-        broken = directory_path / "example-marimekko-broken.html"
-        broken.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}svg{width:100%;min-width:760px;display:block}</style>'
-            '<body><div class="frame"><svg viewBox="0 0 1000 500"></svg></div></body></html>',
-            encoding="utf-8",
-        )
-        broken_failures = marimekko_mobile_failures(context, [broken])
-        if not any("marimekko-mobile-page-overflow" in f for f in broken_failures):
-            failures.append("marimekko-mobile-broken-fixture: page overflow was not reported")
-        if not any("marimekko-mobile-containment" in f for f in broken_failures):
-            failures.append("marimekko-mobile-broken-fixture: missing local scroller was not reported")
-
-        contained = directory_path / "example-marimekko-contained.html"
-        contained.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.diagram-container{width:100%;overflow-x:auto}'
-            'svg{width:100%;min-width:760px;display:block}</style><body><div class="frame">'
-            '<div class="diagram-container"><svg viewBox="0 0 1000 500"></svg></div></div></body></html>',
-            encoding="utf-8",
-        )
-        contained_failures = marimekko_mobile_failures(context, [contained])
-        if contained_failures:
-            failures.append(
-                "marimekko-mobile-contained-fixture: false finding: "
-                + "; ".join(contained_failures)
-            )
-
-    # Templates: three polarities, because the clipped case is the one a
-    # page-overflow check cannot see - it reports clean precisely because the
-    # content was destroyed instead of overflowing.
-    checks += 5
-    with tempfile.TemporaryDirectory() as directory:
-        directory_path = Path(directory)
-
-        overflowing = directory_path / "template-overflow.html"
-        overflowing.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}'
-            'svg{width:100%;min-width:1000px;display:block}</style>'
-            '<body><div class="frame"><svg viewBox="0 0 1000 600"></svg></div></body></html>',
-            encoding="utf-8",
-        )
-        overflow_failures = template_mobile_failures(context, [overflowing])
-        if not any("template-mobile-page-overflow" in f for f in overflow_failures):
-            failures.append("template-overflow-fixture: page overflow was not reported")
-        if not any("template-mobile-containment" in f for f in overflow_failures):
-            failures.append("template-overflow-fixture: missing local scroller was not reported")
-
-        clipped = directory_path / "template-clipped.html"
-        clipped.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.chrome{overflow:hidden}'
-            'svg{width:100%;min-width:1000px;display:block}</style>'
-            '<body><div class="chrome"><svg viewBox="0 0 1000 600"></svg></div></body></html>',
-            encoding="utf-8",
-        )
-        clipped_failures = template_mobile_failures(context, [clipped])
-        if not any("template-mobile-clipped" in f for f in clipped_failures):
-            failures.append("template-clipped-fixture: unreachable clipped SVG was not reported")
-
-        contained = directory_path / "template-contained.html"
-        contained.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.diagram-container{width:100%;overflow-x:auto}'
-            'svg{width:100%;min-width:1000px;display:block}</style><body><div class="frame">'
-            '<div class="diagram-container"><svg viewBox="0 0 1000 600"></svg></div>'
-            '</div></body></html>',
-            encoding="utf-8",
-        )
-        contained_failures = template_mobile_failures(context, [contained])
-        if contained_failures:
-            failures.append(
-                "template-contained-fixture: false finding: " + "; ".join(contained_failures)
-            )
-
-        ramp = directory_path / "template-ramp.html"
-        ramp.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.diagram-container{width:100%;overflow-x:auto}'
-            'svg{width:100%;min-width:900px;display:block}</style><body><div class="frame">'
-            '<div class="diagram-container"><svg viewBox="0 0 1280 720"></svg></div>'
-            '</div></body></html>',
-            encoding="utf-8",
-        )
-        if not any("template-mobile-type-ramp" in f for f in template_mobile_failures(context, [ramp])):
-            failures.append("template-ramp-fixture: min-width below the viewBox width was not reported")
-
-        absent = directory_path / "template-no-min-width.html"
-        absent.write_text(
-            '<!DOCTYPE html><html><style>body{margin:0}.diagram-container{width:100%;overflow-x:auto}'
-            'svg{width:100%;display:block}</style><body><div class="frame">'
-            '<div class="diagram-container"><svg viewBox="0 0 1280 720"></svg></div>'
-            '</div></body></html>',
-            encoding="utf-8",
-        )
-        if not any("template-mobile-type-ramp" in f for f in template_mobile_failures(context, [absent])):
-            failures.append("template-no-min-width-fixture: absent min-width was treated as a pass")
-
-    # The export check must cover the widest preset output-spec.md offers, or
-    # clipping that only a wider preset hits goes untested.
-    checks += 1
-    widest = output_spec_widest_preset()
-    if widest is None:
-        failures.append("template-export-widest-preset: no viewBox rows in the output-spec.md size table")
-    elif WIDE_PRESET != widest:
-        failures.append(
-            f"template-export-widest-preset: the export check uses {WIDE_PRESET[0]}x{WIDE_PRESET[1]}, "
-            f"but the widest output-spec.md preset is {widest[0]}x{widest[1]}"
-        )
-
-    # Export of the wide preset, both polarities: an SVG wider than the 1200px
-    # frame, held in a local scroller, must come out whole, and a probe node that
-    # really is cut off (clip-path, which export does not release) must be reported.
-    checks += 2
-    recipe = export_recipe()
-    if recipe is None:
-        failures.append("template-export: no python snippet under ### Rasterize in export.md")
-    else:
-        wide_page = (
-            '<!DOCTYPE html><html><style>body{{margin:0;padding:32px;background:#f7f5f0}}'
-            '.frame{{max-width:1200px;width:100%}}.diagram-container{{width:100%;overflow-x:auto}}'
-            'svg{{width:100%;min-width:' + str(WIDE_PRESET[0]) + 'px;display:block}}</style>'
-            '<body><div class="frame"><div class="diagram-container"{clip}>'
-            '<svg viewBox="0 0 ' + f"{WIDE_PRESET[0]} {WIDE_PRESET[1]}" + '" '
-            'xmlns="http://www.w3.org/2000/svg"><rect width="' + str(WIDE_PRESET[0])
-            + '" height="' + str(WIDE_PRESET[1]) + '" fill="#f7f5f0"/>'
-            + EXPORT_PROBE_MARKUP
-            + "</svg></div></div></body></html>"
-        )
-        scroller_failures = export_png_failures(
-            context, "template-export-scroller-fixture", wide_page.format(clip=""), recipe
-        )
-        if scroller_failures:
-            failures.append(
-                f"template-export-scroller-fixture: the recipe clipped a {WIDE_PRESET[0]}-wide SVG held in a "
-                "local scroller: " + "; ".join(scroller_failures)
-            )
-        clipped_failures = export_png_failures(
-            context,
-            "template-export-clipped-fixture",
-            wide_page.format(clip=' style="clip-path:inset(0 160px 0 0)"'),
-            recipe,
-        )
-        if not any("is missing from the PNG" in f for f in clipped_failures):
-            failures.append("template-export-clipped-fixture: a cut-off probe node was not reported")
-
-    # A broken route should be a targeted failure, not a delayed Playwright
-    # timeout or traceback that escapes the self-test report.
-    checks += 1
-    with tempfile.TemporaryDirectory() as directory:
-        broken_gallery = Path(directory) / "index.html"
-        gallery_source = (ASSET_DIR / "index.html").read_text(encoding="utf-8")
-        route_line = "const src = `example-${state.type}${state.variant}.html`;"
-        if gallery_source.count(route_line) != 1:
-            failures.append("gallery-mobile-routing-fixture: route source changed unexpectedly")
-        else:
-            broken_gallery.write_text(
-                gallery_source.replace(route_line, 'const src = "wrong-example.html";'),
-                encoding="utf-8",
-            )
-            route_failures = gallery_mobile_failures(context, broken_gallery)
-            if not any(
-                failure.startswith("gallery-mobile-routing:") for failure in route_failures
-            ):
-                failures.append("gallery-mobile-routing: broken route was not reported")
-
-    if failures:
-        print("self-test FAILED:")
-        for failure in failures:
-            print(f"  {failure}")
-        return 1
-    print(f"self-test OK: {checks} cases, no false flags.")
-    return 0
+# --- the command line -------------------------------------------------------
 
 
-def main():
-    args = parse_args()
+def main() -> int:
+    cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    cli.add_argument("files", nargs="*", type=Path, help="HTML files to render")
+    cli.add_argument("--all", action="store_true", help="every example and template, plus phone and export checks")
+    cli.add_argument("--quiet", action="store_true", help="summary only")
+    cli.add_argument("--fonts", action="store_true", help="let the web fonts load, to measure real typefaces")
+    cli.add_argument("--self-test", action="store_true", help="prove that every check fires")
+    args = cli.parse_args()
+
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        print(
-            "Playwright is not installed. Install it with:\n"
-            "  pip install playwright && playwright install chromium",
-            file=sys.stderr,
-        )
+        print("Playwright is not installed: pip install playwright && playwright install chromium", file=sys.stderr)
         return 2
-
-    paths = shipped_assets() if args.all else args.files
+    paths = args.files
+    if args.all:
+        # Templates too: a broken one ships broken diagrams.
+        paths = sorted({*ASSETS.glob("example-*.html"), *ASSETS.glob("template*.html")})
     if not paths and not args.self_test:
         print("Nothing to check. Pass files, --all or --self-test.", file=sys.stderr)
         return 2
 
-    total_findings = 0
-    total_notes = 0
+    failures = notes = 0
     with sync_playwright() as playwright:
         try:
             browser = launch(playwright, args.fonts)
         except Exception as error:
-            print(
-                f"Could not launch a browser: {error}\n"
-                "  playwright install chromium\n"
-                "  (or set DIAGRAM_LINT_BROWSER_CHANNEL=chrome to use a system Chrome)",
-                file=sys.stderr,
-            )
+            print(f"Could not launch a browser: {error}\nRun `playwright install chromium`, or set "
+                  "DIAGRAM_LINT_BROWSER_CHANNEL=chrome to use a system Chrome.", file=sys.stderr)
             return 2
-        # The oracle is pixels, so record which browser produced them.
+        # Findings are pixels, so say which browser painted them.
         print(f"Chromium {browser.version}, network: {resolver_rule(args.fonts)}", file=sys.stderr)
-        context = browser.new_context(viewport=VIEWPORT)
+        context = browser.new_context(viewport=DESKTOP)
         block_network(context, args.fonts)
         if args.self_test:
             status = self_test(context)
@@ -1506,38 +745,25 @@ def main():
                 browser.close()
                 return status
         for path in paths:
-            page = context.new_page()
-            try:
-                findings = check(page, path)
-            except Exception as error:
-                findings = [("render-error", str(error).splitlines()[0])]
-            finally:
-                page.close()
-
-            findings.sort()
-            total_findings += sum(1 for category, _ in findings if category not in NOTE_CATEGORIES)
-            total_notes += sum(1 for category, _ in findings if category in NOTE_CATEGORIES)
+            with opened(context) as page:
+                try:
+                    findings = sorted(check(page, path))
+                except Exception as error:
+                    findings = [("render-error", str(error).splitlines()[0])]
+            notes += sum(code in NOTES for code, _ in findings)
+            failures += sum(code not in NOTES for code, _ in findings)
             if not args.quiet:
-                shown_path = display_path(path)
-                for category, message in findings:
-                    print(f"{shown_path}: {category}: {message}")
+                for code, message in findings:
+                    print(f"{shown(path)}: {code}: {message}")
         if args.all:
-            mobile_failures = waterfall_mobile_failures(context)
-            mobile_failures += excalidraw_mobile_failures(context)
-            mobile_failures += marimekko_mobile_failures(context)
-            mobile_failures += template_mobile_failures(context)
-            mobile_failures += template_export_failures(context)
-            total_findings += len(mobile_failures)
+            extra = all_phone_and_export_failures(context)
+            failures += len(extra)
             if not args.quiet:
-                for failure in mobile_failures:
-                    print(failure)
+                print(*extra, sep="\n", end="\n" if extra else "")
         browser.close()
 
-    print(
-        f"Summary: {len(paths)} file(s) rendered, {total_findings} finding(s), "
-        f"{total_notes} note(s) (not checked, not failed)."
-    )
-    return 1 if total_findings else 0
+    print(f"Summary: {len(paths)} file(s) rendered, {failures} finding(s), {notes} note(s) (not checked, not failed).")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

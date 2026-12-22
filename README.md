@@ -16,26 +16,31 @@ self-contained HTML file with inline SVG, exportable to SVG, PNG, PDF, PowerPoin
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/architecture-dark.png">
-    <img src="docs/assets/screenshots/architecture.png" alt="Architecture diagram: reader requests move through Cloudflare to an Astro origin, an MDX bundle and a content CMS" width="760">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/flowchart-threads-dark.png">
+    <img src="docs/assets/screenshots/flowchart-threads.png" alt="Counted flowchart: 32 requests drawn as 32 lines, of which 19 go to the assistant, 9 to support and 4 to a manager" width="760">
   </picture>
-  <br><em>"Draw the architecture of our content site": one file, light and dark.</em>
+  <br><em>"32 requests came in. Show who answered them." One line is one request, so you can count them.</em>
 </p>
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/assets/screenshots/sequence.png" alt="Sequence diagram of a cold-cache article request from reader through Cloudflare to an Astro origin"><br><b>Sequence</b></td>
-    <td align="center" width="33%"><img src="docs/assets/screenshots/service-blueprint.png" alt="Service blueprint of a trial-to-paid path, with customer and frontstage actions above a line of visibility"><br><b>Service blueprint</b></td>
-    <td align="center" width="33%"><img src="docs/assets/screenshots/sankey.png" alt="Sankey diagram of a month of CI minutes splitting into test, build and lint stages, then into outcomes"><br><b>Sankey</b></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/sequence.png" alt="Sequence diagram of borrowing a book: a reader, a kiosk, the catalogue and a mail receipt nobody waits for"><br><b>Sequence</b></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/service-blueprint.png" alt="Service blueprint of buying new glasses, with a recut lens below the line of visibility"><br><b>Service blueprint</b></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/sankey.png" alt="Sankey diagram of a house's electricity for a year, from grid and roof to warm rooms, kilometres and lost heat"><br><b>Sankey</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/screenshots/wardley.png" alt="Wardley map of an AI assistant product's value chain against evolution"><br><b>Wardley map</b></td>
-    <td align="center"><img src="docs/assets/screenshots/axonometric-plan.png" alt="Axonometric floor plan of an office level with the meeting room highlighted"><br><b>Axonometric plan</b></td>
-    <td align="center"><img src="docs/assets/screenshots/journey.png" alt="User journey of a new trial user across five stages, with a sentiment curve"><br><b>User journey</b></td>
+    <td align="center"><img src="docs/assets/screenshots/wardley.png" alt="Wardley map of what a village radio station stands on, from listeners down to electricity"><br><b>Wardley map</b></td>
+    <td align="center"><img src="docs/assets/screenshots/axonometric-plan.png" alt="Axonometric floor plan of a branch library with the reading room highlighted"><br><b>Axonometric plan</b></td>
+    <td align="center"><img src="docs/assets/screenshots/journey.png" alt="Patient journey with a bad knee over five stages, with a mood curve that is lowest at home"><br><b>User journey</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/value-stream.png" alt="Value stream map: working steps as solid blocks and the waits between them as threads on one time axis"><br><b>Value stream map</b></td>
+    <td align="center"><img src="docs/assets/screenshots/bowtie.png" alt="Bowtie: 25 attempts end at the barrier that stopped them, and 2 become leaks"><br><b>Bowtie</b></td>
+    <td align="center"><img src="docs/assets/screenshots/multi-agent.png" alt="Multi-agent topology: six tasks go to three agents, meet in one branch, and a reviewer sends one back"><br><b>Multi-agent topology</b></td>
   </tr>
 </table>
 
-<p align="center">58 types in all: see every one in the <a href="https://github.com/sriinnu/inkline/wiki/Gallery">gallery</a>.</p>
+<p align="center">In the last row, one line is one real item too.<br>58 types and 35 patterns in all: see them in the <a href="https://github.com/sriinnu/inkline/wiki/Gallery">gallery</a>.</p>
 
 ## Install
 
@@ -66,11 +71,11 @@ One skill folder (`skills/inkline/`) serves every host; each host gets only the 
 
 | Host | Install | Commands |
 |---|---|---|
-| **Claude Code** | `claude plugin marketplace add sriinnu/inkline` then `claude plugin install inkline@inkline` | `/inkline:export-diagram`, `/inkline:import-*`, `/inkline:profile`, `/inkline:doctor` |
+| **Claude Code** | `claude plugin marketplace add sriinnu/inkline` then `claude plugin install inkline@inkline` | `/inkline:export-diagram`, `/inkline:import-*`, `/inkline:from-repo`, `/inkline:diff`, `/inkline:profile`, `/inkline:doctor` |
 | **Codex** | `codex plugin marketplace add sriinnu/inkline` then `codex plugin add inkline@inkline` | skill only; ask in chat |
-| **Pi** | `pi install git:github.com/sriinnu/inkline` | `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/import-tldraw`, `/import-visio`, `/import-structurizr`, `/import-bpmn`, `/import-plantuml`, `/import-dot`, `/import-infra`, `/import-schema`, `/import-ci`, `/import-api`, `/diff`, `/profile`, `/doctor` |
+| **Pi** | `pi install git:github.com/sriinnu/inkline` | `/export-diagram`, `/import-mermaid`, `/import-drawio`, `/import-excalidraw`, `/import-tldraw`, `/import-visio`, `/import-structurizr`, `/import-bpmn`, `/import-plantuml`, `/import-dot`, `/import-infra`, `/import-schema`, `/import-ci`, `/import-api`, `/from-repo`, `/diff`, `/profile`, `/doctor` |
 | **OpenChamber / OpenCode** | `python scripts/install-skill.py opencode` | skill only; ask in chat |
-| **ribhu** | `/skills add sriinnu/inkline --skill inkline` inside ribhu, or `python scripts/install-skill.py ribhu` then `/skills allow inkline` | `/inkline-export`, `/inkline-import-*`, `/inkline-profile`, `/inkline-doctor` |
+| **ribhu** | `/skills add sriinnu/inkline --skill inkline` inside ribhu, or `python scripts/install-skill.py ribhu` then `/skills allow inkline` | `/inkline-export`, `/inkline-import-*`, `/inkline-from-repo`, `/inkline-diff`, `/inkline-profile`, `/inkline-doctor` |
 | **Kiro / Qwen Code / Cline** | `python scripts/install-skill.py kiro` (or `qwen`, `cline`) | skill only |
 | **Anything that reads `~/.agents/skills`** (Gemini CLI, Copilot, Cursor, Windsurf, …) | `python scripts/install-skill.py agents` | skill only |
 
@@ -121,6 +126,12 @@ beeswarm, heatmap, treemap, marimekko, Sankey, fishbone, Wardley map, trace wate
 distribution, causal loop, flame graph, schematic map, value stream map, P&ID, electrical single-line, fan chart,
 quantum circuit, and more.
 
+**35 patterns** put a behaviour on top of a type: threat model, RAG pipeline, incident timeline, multi-agent topology,
+agent permissions, safety case, SBOM exposure and more ([`semantic-patterns.md`](skills/inkline/references/semantic-patterns.md)).
+
+**Counted flows:** give the numbers ("32 requests, 4 need a manager") and Inkline can draw one line for each real item
+([`primitive-threads.md`](skills/inkline/references/primitive-threads.md)).
+
 ## The Inkline look
 
 | Token | Light | Dark | Role |
@@ -131,8 +142,8 @@ quantum circuit, and more.
 | `accent` | `#0d7a6a` teal-ink | `#4cc4ad` | The one focal element |
 | `link` | `#3b4fb8` | `#8b9cf0` | External / API calls |
 
-Type: **Fraunces** for titles, **IBM Plex Sans** for labels, **IBM Plex Mono** for technical detail.
-One accent per diagram, hairline rules, generous whitespace.
+Type: **Fraunces** for titles, **IBM Plex Sans** for labels, **Paper Mono** for technical detail.
+One accent color, on one or two elements, hairline rules, generous whitespace.
 
 ## How Inkline picks a diagram
 
@@ -141,7 +152,7 @@ curated catalog (`references/catalog.json`: keywords per type, behavior patterns
 generated from each reference) and names the 2–3 files to load. When it isn't confident it says so, and the agent reads
 the one-page `references/catalog.md` instead. Routing is measured on two independent, frozen request sets
 (`scripts/fixtures/pick-type-blind2.json` and `blind3.json`, the second in four languages): the first pick is right
-for **68% and 71%**, and **93–94% when the router is confident**. About half of requests fall below the
+for **72% and 71%**, and **93–94% when the router is confident**. About half of requests fall below the
 confidence bar, and for those the agent reads the catalog page.
 
 **Industrial pack:** UNS / MQTT topic tree, Purdue / ISA-95 levels, ISA-18.2 alarm lifecycle
@@ -151,14 +162,14 @@ confidence bar, and for those the agent reads the catalog page.
 
 - **Restyle:** every color and font lives in [`skills/inkline/references/style-guide.md`](skills/inkline/references/style-guide.md). Change it there, then run `python scripts/verify-contrast.py`.
 - **Per-client looks:** use `/inkline:profile` instead of editing the default.
-- **Better routing:** add trigger phrases to `skills/inkline/references/catalog.json`, run `python scripts/build-catalog.py`, then `python scripts/test-pick-type.py`. Never tune on `pick-type-blind2.json`; it is the honest score.
+- **Better routing:** add trigger phrases to `skills/inkline/references/catalog.json`, run `python scripts/build-catalog.py`, then `python scripts/test-pick-type.py`. Never tune on `pick-type-blind2.json` or `pick-type-blind3.json`; they are the honest score.
 - **Draw in code:** `skills/inkline/scripts/inkline_draw.py` (see its docstring) enforces the connector rules and writes light, dark or auto-theme files.
-- **New diagram type:** add `skills/inkline/references/type-<name>.md` (layout rules) and `skills/inkline/assets/example-<name>.html` (a reference rendering), then add it to `skills/inkline/references/catalog.json` and run `python scripts/build-catalog.py`. Copy an existing type as a starting point.
+- **New diagram type or pattern:** [`AGENTS.md`](AGENTS.md) lists every file it needs. Copy an existing type as a starting point, and run `python scripts/build-catalog.py` after you change the catalog.
 
 ## Develop
 
 Python 3.10+, standard library only. Every check lives in `scripts/`, and one command runs them all; CI runs the same
-command on every push and pull request (`.github/workflows/checks.yml`):
+command on every pull request and every push to `main` (`.github/workflows/checks.yml`):
 
 ```bash
 python scripts/run-all.py          # every verify, test and lint script (-k <name> to filter, --list to preview)

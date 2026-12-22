@@ -1,110 +1,65 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Good design · Desirable × Feasible × Viable</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>What earns a place on the wall</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f7f5f0;
-      --color-ink:     #1b2733;
-      --color-muted:   #475a6b;
-      --color-accent:  #0d7a6a;
-      --font-sans:     'IBM Plex Sans', system-ui, sans-serif;
-      --font-serif:    'Fraunces', serif;
-      --font-mono:     'IBM Plex Mono', ui-monospace, monospace;
+      --color-paper: #f7f5f0; --color-paper-2: #ece9e1; --color-ink: #1b2733; --color-muted: #475a6b; --color-soft: #56687a; --color-rule: rgba(27,39,51,0.12); --color-accent: #0d7a6a; --color-link: #3b4fb8;
+      --font-sans: 'IBM Plex Sans', system-ui, sans-serif; --font-serif: 'Fraunces', serif; --font-mono: 'Paper Mono', ui-monospace, monospace;
     }
-
-    body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 2rem;
-    }
-
-    .frame { max-width: 1200px; width: 100%; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--color-ink);
-      margin-bottom: 1.5rem;
-    }
-
-    svg { width: 100%; min-width: 900px; display: block; }
+    @font-face { font-family: 'Paper Mono'; src: url("https://cdn.jsdelivr.net/gh/paper-design/paper-mono@v1.000/fonts/webfonts/PaperMono%5Bwght%5D.woff2") format('woff2'); font-weight: 100 800; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: clamp(24px, 4vw, 56px); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    .sheet { width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; }
+    .masthead { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: baseline; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
+    .masthead::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 72px; height: 3px; background: var(--color-ink); }
+    .masthead h1 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.15 var(--font-serif); text-wrap: balance; }
+    .kicker { grid-area: 1 / 2; margin: 0; color: var(--color-muted); font: 500 12px/1.4 var(--font-mono); }
+    .lede { grid-column: 1 / -1; max-width: 64ch; margin: 0; color: var(--color-muted); font-size: 16px; line-height: 1.5; }
+    .plate { margin: 0; overflow-x: auto; }
+    .plate > svg { display: block; width: 100%; min-width: 1000px; }
+    @media (max-width: 640px) { .masthead { grid-template-columns: 1fr; } .kicker { grid-area: auto; } }
+    @media print { .plate { overflow: visible; } .plate > svg { min-width: 0; } }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <p class="eyebrow">Venn · Inkline</p>
-    <h1>Good design · Desirable × Feasible × Viable</h1>
-
-    <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="venn-title venn-desc">
-      <title id="venn-title">Good design · Desirable × Feasible × Viable</title>
-      <desc id="venn-desc">Venn diagram showing desirable, feasible, and viable product qualities intersecting at shippable.</desc>
-        <defs>
-          <!-- Chained clips isolate the all-three intersection: clip to Desirable, then to Feasible, then fill via the third circle. -->
-          <clipPath id="clip-desirable">
-            <circle cx="500" cy="180" r="140"/>
-          </clipPath>
-          <clipPath id="clip-feasible">
-            <circle cx="428" cy="320" r="140"/>
-          </clipPath>
-        </defs>
-
+  <main class="sheet">
+    <header class="masthead">
+      <h1>What earns a place on the wall</h1>
+      <p class="kicker">Venn</p>
+    </header>
+    <figure class="plate">
+      <svg viewBox="0 0 1000 524" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="venn-title venn-desc">
+        <title id="venn-title">What earns a place on the wall</title>
+        <desc id="venn-desc">Venn diagram of true, asked for and short; a museum label sits where all three meet.</desc>
         <rect width="100%" height="100%" fill="#f7f5f0"/>
-
-        <!-- Three set circles (stroke + very-low-opacity tint; tints compound in overlaps) -->
-        <!-- Desirable — top, ink -->
-        <circle cx="500" cy="180" r="140" fill="rgba(27,39,51,0.04)" stroke="#1b2733" stroke-width="1"/>
-        <!-- Feasible — bottom-left, muted -->
-        <circle cx="428" cy="320" r="140" fill="rgba(71,90,107,0.05)" stroke="#475a6b" stroke-width="1"/>
-        <!-- Viable — bottom-right, soft -->
-        <circle cx="572" cy="320" r="140" fill="rgba(86,104,122,0.05)" stroke="#56687a" stroke-width="1"/>
-
-        <!-- Focal: solid-ink triple intersection (dark fill for white text to read against) -->
-        <g clip-path="url(#clip-desirable)">
-          <g clip-path="url(#clip-feasible)">
-            <circle cx="572" cy="320" r="140" fill="#1b2733"/>
-          </g>
-        </g>
-
-        <!-- Set labels — positioned INSIDE each circle's non-overlapping lobe, so the diagram reads like a classic Venn -->
-        <!-- Desirable — top lobe (centered inside top of Desirable circle) -->
-        <text x="500" y="96" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Desirable</text>
-        <text x="500" y="112" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">PEOPLE WANT IT</text>
-
-        <!-- Feasible — bottom-left lobe -->
-        <text x="340" y="386" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Feasible</text>
-        <text x="340" y="402" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">WE CAN BUILD IT</text>
-
-        <!-- Viable — bottom-right lobe -->
-        <text x="660" y="386" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Viable</text>
-        <text x="660" y="402" fill="#475a6b" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">BUSINESS SUSTAINS</text>
-
-        <!-- Focal label: white text on the dark intersection -->
-        <text x="500" y="268" fill="#ffffff" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Shippable</text>
-        <text x="500" y="284" fill="rgba(247,245,240,0.75)" font-size="9" font-family="'IBM Plex Mono', monospace" text-anchor="middle" letter-spacing="0.14em">THE SWEET SPOT</text>
+        <clipPath id="venn-c0"><circle cx="432" cy="172" r="132"/></clipPath><clipPath id="venn-c1"><circle cx="568" cy="172" r="132"/></clipPath>
+        <circle cx="432" cy="172" r="132" fill="rgba(27,39,51,0.05)" stroke="#1b2733" stroke-width="1"/>
+        <circle cx="568" cy="172" r="132" fill="rgba(71,90,107,0.05)" stroke="#475a6b" stroke-width="1"/>
+        <circle cx="500" cy="292" r="132" fill="rgba(86,104,122,0.05)" stroke="#56687a" stroke-width="1"/>
+        <g clip-path="url(#venn-c0)"><g clip-path="url(#venn-c1)"><circle cx="500" cy="292" r="132" fill="#0d7a6a"/></g></g>
+        <text x="284" y="120" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="end">True</text>
+        <text x="284" y="136" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="end">a curator would sign it</text>
+        <text x="716" y="120" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">Asked for</text>
+        <text x="716" y="136" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="start">visitors really wonder about it</text>
+        <text x="500" y="448" fill="#1b2733" font-size="14" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">Short</text>
+        <text x="500" y="464" fill="#475a6b" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">read standing up, in twelve seconds</text>
+        <text x="500" y="212" fill="#f7f5f0" font-size="13" font-weight="600" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">The label</text>
+        <text x="500" y="228" fill="#f7f5f0" font-size="9" font-weight="400" font-family="'Paper Mono', monospace" text-anchor="middle">on the wall</text>
+        <text x="500" y="124" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">the catalogue</text>
+        <text x="422" y="262" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">the plaque</text>
+        <text x="578" y="262" fill="#475a6b" font-size="12" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="middle">the rumour</text>
+        <line x1="40" y1="480" x2="960" y2="480" stroke="rgba(27,39,51,0.12)" stroke-width="0.8"/>
+        <text x="40" y="504" fill="#475a6b" font-size="8" font-weight="500" font-family="'Paper Mono', monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text>
+        <rect x="120" y="495" width="24" height="12" rx="2" fill="#0d7a6a"/>
+        <text x="152" y="504" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">All three at once</text>
+        <rect x="267.8" y="495" width="24" height="12" rx="2" fill="rgba(27,39,51,0.05)" stroke="#1b2733" stroke-width="1"/>
+        <text x="299.8" y="504" fill="#475a6b" font-size="10" font-weight="400" font-family="'IBM Plex Sans', sans-serif" text-anchor="start">One condition; circle size means nothing</text>
       </svg>
-  </div>
+    </figure>
+  </main>
 </body>
 </html>
